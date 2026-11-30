@@ -62,7 +62,17 @@ def _make_argument_parser():
     parser.add_argument("--opset", type=int, help="ONNX opset version")
     parser.add_argument("--workspace", type=float, help="TensorRT workspace size in GiB")
     parser.add_argument("--rknn-target", dest="rknn_target", help="Rockchip NPU target (for example rk3588)")
-    for option in ("half", "dynamic", "simplify", "optimize", "int8", "nms", "keras", "exist-ok"):
+    # Precision is one choice, not two switches. The project stores it as a half/int8
+    # pair, which is why the pair is translated below instead of being exposed directly:
+    # two booleans cannot express "exactly one of them", and the project default for half
+    # is already true, so asking for INT8 through a second switch collided with it.
+    parser.add_argument(
+        "--bits",
+        choices=["FP32", "FP16", "INT8"],
+        default=None,
+        help="Export precision; overrides the project's half/int8 pair",
+    )
+    for option in ("dynamic", "simplify", "optimize", "nms", "keras", "exist-ok"):
         dest = option.replace("-", "_")
         # Bare switch: present turns it on, absent leaves the project setting in charge.
         # `simplify` is the only one whose project default is on, so it is also the only one
@@ -191,12 +201,19 @@ def run(argv=None) -> int:
     if args.device is not None:
         overrides["common.device"] = args.device
     for name in (
-        "opset", "workspace", "rknn_target", "half", "dynamic", "simplify",
-        "optimize", "int8", "nms", "keras",
+        "opset", "workspace", "rknn_target", "dynamic", "simplify",
+        "optimize", "nms", "keras",
     ):
         value = getattr(args, name)
         if value is not None:
             overrides[f"export.{name}"] = value
+    # --bits is one choice; the config keys stay two booleans, so translate here where
+    # only the command line is being folded in. Both keys are written so an explicit
+    # FP32 also clears a project-level half: true.
+    bits = str(getattr(args, "bits", "") or "").upper()
+    if bits:
+        overrides["export.half"] = bits == "FP16"
+        overrides["export.int8"] = bits == "INT8"
     # ``exist_ok`` only decides whether an existing output directory may be reused.
     # It is not part of the resolved configuration, so it must not go through the
     # override table -- doing that raised "export.exist_ok is not a registered key".
@@ -344,6 +361,8 @@ def run(argv=None) -> int:
 
     half = bool(values.get("half", False))
     if half and bool(values.get("int8", False)):
+        # Still possible if a hand-edited runtime.yaml sets both; keep the check local to
+        # the config rather than the command line, where --bits makes it unreachable.
         raise ValueError("half and int8 are mutually exclusive: pick one precision")
     if export_format == "imx" and half:
         raise ValueError("Sony IMX500 export uses an INT8 quantized graph; half=true does not apply")

@@ -69,13 +69,15 @@ BACKBONES = {
         loader=_dinov2("dinov2_vits14"),
         mean=IMAGENET_MEAN,
         std=IMAGENET_STD,
-        take=lambda out: out["x_norm_clstoken"],
+        # the hub wrapper's forward already returns the pooled CLS token as (N, D)
+        take=lambda out: out,
     ),
     "dinov2_vitb14": Backbone(
         loader=_dinov2("dinov2_vitb14"),
         mean=IMAGENET_MEAN,
         std=IMAGENET_STD,
-        take=lambda out: out["x_norm_clstoken"],
+        # the hub wrapper's forward already returns the pooled CLS token as (N, D)
+        take=lambda out: out,
     ),
     # CNN, supervised: the head-less network already ends in a global average pool.
     "resnet50": Backbone(

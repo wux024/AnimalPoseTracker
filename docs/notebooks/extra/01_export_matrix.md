@@ -71,13 +71,15 @@ exporter's exit code.
 
 ### 5. Precision and graph options
 
-`--half` (FP16) and `--int8` shrink and speed up the artifact where the format supports it;
-unsupported precision requests are rejected rather than silently ignored. `--int8` covers
-onnx (static QDQ), openvino (nncf), TensorRT (entropy calibrator, cache kept beside the
-engine), TFLite, Edge TPU, MNN and IMX500. The two never combine — `--half` with `--int8`
-is rejected. Calibration reads the first 200 training images and preprocesses them exactly
-as inference does; for onnx the FP32 graph is an intermediate and only the `_int8` artifact
-is kept. `--dynamic` requests dynamic input axes for families whose export graph allows it;
+`--bits {FP32,FP16,INT8}` picks the precision in one word — the same flag `infer` uses, so
+the two entry points read alike. FP16 and INT8 shrink and speed up the artifact where the
+format supports it; unsupported requests are rejected rather than silently ignored. INT8
+covers onnx (static QDQ), openvino (nncf), TensorRT (entropy calibrator, cache kept beside
+the engine), TFLite, Edge TPU, MNN and IMX500. The project stores the choice as a
+`half`/`int8` pair, and `--bits` writes both keys, so asking for `FP32` also clears a
+project-level `half: true`. Calibration reads the first 200 training images and preprocesses
+them exactly as inference does; for onnx the FP32 graph is an intermediate and only the
+`_int8` artifact is kept. `--dynamic` requests dynamic input axes for families whose export graph allows it;
 `--simplify` runs the ONNX graph optimizer. The defaults are the safe path — change one flag
 at a time and re-run step 4.
 
