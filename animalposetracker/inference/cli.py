@@ -452,8 +452,10 @@ def run(argv=None) -> int:
     trails = {}
     frame_index = 0
     started_at = time.time()
-    stage_keys = ("preprocess", "inference", "postprocess")
-    stage_totals = {key: 0.0 for key in stage_keys}
+    # Detector is only present in two-stage runs; it is accumulated when it appears so
+    # bottom-up runs do not print a permanent "detector 0.000 ms".
+    stage_order = ("detector", "preprocess", "inference", "postprocess")
+    stage_totals = {key: 0.0 for key in stage_order if key != "detector"}
     stage_frames = 0
     frame_progress = tqdm(
         total=frame_total or None,
@@ -475,8 +477,10 @@ def run(argv=None) -> int:
             # contribute the same way.
             frame_timings = getattr(pipeline, "last_timings", None) or {}
             if frame_timings:
-                for key in stage_keys:
-                    stage_totals[key] += float(frame_timings.get(key, 0.0))
+                for key in stage_order:
+                    if key in frame_timings:
+                        stage_totals.setdefault(key, 0.0)
+                        stage_totals[key] += float(frame_timings[key])
                 stage_frames += 1
             records.append({"frame": frame_index, "predictions": detections})
             if writer is not None or args.show:
@@ -547,15 +551,18 @@ def run(argv=None) -> int:
         f"({frame_index / elapsed:.1f} fps)"
     )
     if stage_frames:
-        averaged = {key: stage_totals[key] / stage_frames for key in stage_keys}
+        averaged = {
+            key: stage_totals[key] / stage_frames
+            for key in stage_order
+            if key in stage_totals
+        }
         total_seconds = sum(averaged.values())
+        pieces = [
+            f"{key} {value * 1000:.3f} ms" for key, value in averaged.items()
+        ] + [f"total {total_seconds * 1000:.3f} ms ({1.0 / total_seconds:.1f} fps)"]
         print(
-            "Stage averages: "
-            f"preprocess {averaged['preprocess'] * 1000:.3f} ms | "
-            f"inference {averaged['inference'] * 1000:.3f} ms | "
-            f"postprocess {averaged['postprocess'] * 1000:.3f} ms | "
-            f"total {total_seconds * 1000:.3f} ms "
-            f"({1.0 / total_seconds:.1f} fps)" if total_seconds > 0 else "Stage averages: n/a"
+            "Stage averages: " + " | ".join(pieces)
+            if total_seconds > 0 else "Stage averages: n/a"
         )
     return 0
 
