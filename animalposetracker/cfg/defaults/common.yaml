@@ -1,0 +1,7 @@
+# Common scope defaults: device, project name, weights selection.
+
+device: auto
+project: results
+name: train
+exist_ok: false
+selected_weights: null

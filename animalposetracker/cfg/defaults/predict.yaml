@@ -1,0 +1,33 @@
+# Predict scope defaults: source, thresholds, rendering, tracking, filtering.
+
+source: null
+split: auto
+confidence: 0.25
+iou: 0.7
+max_det: 300
+agnostic_nms: false
+keypoint_confidence: 0.25
+dnn: false
+show_labels: true
+show_conf: true
+show_boxes: true
+show_keypoints: true
+show_skeletons: false
+line_width: 2
+point_radius: 4
+tracking:
+  enabled: false
+  algorithm: bytetrack
+  with_reid: false
+  model: ''
+  proximity_thresh: 0.5
+  appearance_thresh: 0.8
+pose_filter:
+  method: none
+  window_length: 5
+  polyorder: 2
+  max_gap: 0
+  confidence_threshold: null
+oks_nms_threshold: 0.9
+keypoint_score_threshold: 0.2
+flip_tta: false

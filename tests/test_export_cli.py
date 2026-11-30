@@ -51,7 +51,7 @@ def test_model_options_still_become_overrides(tmp_path, monkeypatch):
         )
 
     assert captured["overrides"]["export.opset"] == 17
-    assert captured["overrides"]["export.half"] is True
+    assert captured["overrides"]["export.bits"] == "fp16"
 
 
 def test_bits_int8_does_not_collide_with_the_project_half_default(tmp_path, monkeypatch):
@@ -74,8 +74,7 @@ def test_bits_int8_does_not_collide_with_the_project_half_default(tmp_path, monk
             ["--config", str(project), "--weights", "weights/best.pt", "--bits", "INT8"]
         )
 
-    assert captured["overrides"]["export.int8"] is True
-    assert captured["overrides"]["export.half"] is False
+    assert captured["overrides"]["export.bits"] == "int8"
 
 
 def test_parser_treats_exist_ok_as_a_bare_switch():

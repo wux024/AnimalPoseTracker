@@ -107,7 +107,7 @@ class ProjectWeightsMixin:
         Detects if a pre-trained model is available for the current project.
         If so, it updates the "pretrain" parameter in the "other" config.
         """
-        pretrained = self.get_runtime_value("train.shared.runtime.pretrained")
+        pretrained = self.get_runtime_value("train.runtime.pretrained")
         if not pretrained:
             return
 
@@ -144,7 +144,7 @@ class ProjectWeightsMixin:
                         pretrained_urls = (yaml.safe_load(stream) or {}).get("pretrained_urls", {})
             url = pretrained_urls.get(str(model_scale).lower())
             if url is None:
-                self.set_runtime_value("train.shared.runtime.pretrained", False)
+                self.set_runtime_value("train.runtime.pretrained", False)
                 self.save_configs("runtime")
                 return
             try:
@@ -155,7 +155,7 @@ class ProjectWeightsMixin:
                     f"Failed to download AnimalRTPose-{model_scale} pretrained weights from {url}: {exc}"
                 ) from exc
 
-        self.set_runtime_value("train.shared.runtime.pretrained", str(weights_path))
+        self.set_runtime_value("train.runtime.pretrained", str(weights_path))
         self.save_configs("runtime")
 
     def _resolve_project_weights(self, allow_onnx: bool = False) -> Path:

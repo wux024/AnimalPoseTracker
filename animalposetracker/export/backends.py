@@ -106,7 +106,7 @@ def _export_tensorrt(onnx_path: Path, output_path: Path, metadata, values, dummy
         config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, workspace_bytes)
     else:
         config.max_workspace_size = workspace_bytes
-    if bool(values.get("half", False)) and builder.platform_has_fast_fp16:
+    if str(values.get("bits") or "fp32").lower() == "fp16" and builder.platform_has_fast_fp16:
         config.set_flag(trt.BuilderFlag.FP16)
     if int8:
         if not builder.platform_has_fast_int8:

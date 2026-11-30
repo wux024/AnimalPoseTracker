@@ -20,7 +20,7 @@ class ProjectJobsMixin:
         """
         if model:
             pretrained = False
-        self.set_runtime_value("train.shared.runtime.pretrained", pretrained)
+        self.set_runtime_value("train.runtime.pretrained", pretrained)
         self.set_runtime_value("common.name", name)
         self.save_configs("runtime")
 
@@ -33,7 +33,7 @@ class ProjectJobsMixin:
         """Train the model with AnimalPoseTracker's own PyTorch training worker."""
         from animalposetracker.project.model_context import unique_output_directory
 
-        pretrained = self.get_runtime_value("train.shared.runtime.pretrained")
+        pretrained = self.get_runtime_value("train.runtime.pretrained")
         self._update_and_save_config("train", pretrained=pretrained)
         self._detect_pretrained()
         run_root = Path(self.get_runtime_value("common.project", "results")).expanduser()

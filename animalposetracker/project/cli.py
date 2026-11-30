@@ -286,8 +286,8 @@ def _create_project(args: argparse.Namespace) -> AnimalPoseTrackerProject:
         project.dataset_config["flip_idx"] = [int(index) for index in template_flip]
     project.dataset_config["path"] = str(dataset_root)
     # Defaults the create flow pins for this project's training runs.
-    project.set_runtime_value("train.shared.runtime.validation_enabled", True)
-    project.set_runtime_value("train.shared.runtime.plots", True)
+    project.set_runtime_value("train.runtime.validation_enabled", True)
+    project.set_runtime_value("train.runtime.plots", True)
     project.set_runtime_value("common.project", "results")
     project.set_runtime_value("common.name", "train")
     project.set_runtime_value("common.exist_ok", False)
@@ -307,7 +307,7 @@ def _print_create_banner(args, project: AnimalPoseTrackerProject, dataset_root: 
     kpt_shape = project.dataset_config.get("kpt_shape") or [None]
     keypoints = kpt_shape[0]
     train_tree = project.runtime_config.get("train") or {}
-    runtime_shared = (train_tree.get("shared") or {}).get("runtime") or {}
+    runtime_shared = train_tree.get("runtime") or {}
     model_type = str(project.project_config.get("model_type") or "AnimalRTPose")
     profile = ((train_tree.get("models") or {}).get(model_type) or {}).get("training") or {}
     common = project.runtime_config.get("common") or {}

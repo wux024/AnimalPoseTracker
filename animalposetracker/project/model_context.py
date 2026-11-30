@@ -148,7 +148,7 @@ def load_project_runtime_context(
         "data": str(data_path),
         "device": resolved.value("common.device", "auto"),
         "image_size": image_size,
-        "single_cls": resolved.value("train.shared.training.single_cls", False),
+        "single_cls": resolved.value("train.schedule.single_cls", False),
     }
     config = TrainingConfig.from_mapping(values, project_dir=project_dir)
     if config.model is None or not config.model.is_file():

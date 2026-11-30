@@ -207,13 +207,10 @@ def run(argv=None) -> int:
         value = getattr(args, name)
         if value is not None:
             overrides[f"export.{name}"] = value
-    # --bits is one choice; the config keys stay two booleans, so translate here where
-    # only the command line is being folded in. Both keys are written so an explicit
-    # FP32 also clears a project-level half: true.
+    # --bits is the config key itself; no translation needed any more.
     bits = str(getattr(args, "bits", "") or "").upper()
     if bits:
-        overrides["export.half"] = bits == "FP16"
-        overrides["export.int8"] = bits == "INT8"
+        overrides["export.bits"] = bits.lower()
     # ``exist_ok`` only decides whether an existing output directory may be reused.
     # It is not part of the resolved configuration, so it must not go through the
     # override table -- doing that raised "export.exist_ok is not a registered key".
@@ -247,15 +244,15 @@ def run(argv=None) -> int:
     if bool(values.get("nms", False)):
         raise NotImplementedError("Embedding NMS in the exported graph is not implemented")
     format_options = {
-        "torchscript": {"half", "optimize"},
-        "onnx": {"dynamic", "half", "opset", "simplify", "int8"},
-        "openvino": {"dynamic", "half", "opset", "simplify", "int8"},
-        "engine": {"dynamic", "half", "opset", "simplify", "workspace", "int8"},
-        "coreml": {"half"},
+        "torchscript": {"bits", "optimize"},
+        "onnx": {"dynamic", "bits", "opset", "simplify"},
+        "openvino": {"dynamic", "bits", "opset", "simplify"},
+        "engine": {"dynamic", "bits", "opset", "simplify", "workspace"},
+        "coreml": {"bits"},
         "saved_model": {"opset", "simplify"},
         "pb": {"opset", "simplify"},
-        "tflite": {"half", "opset", "simplify", "int8"},
-        "edgetpu": {"opset", "simplify", "int8"},
+        "tflite": {"bits", "opset", "simplify"},
+        "edgetpu": {"opset", "simplify", "bits"},
         "tfjs": {"half", "opset", "simplify"},
         "paddle": set(),
         "mnn": {"half", "int8", "opset", "simplify"},
@@ -359,11 +356,11 @@ def run(argv=None) -> int:
         print(format_summary_block(rows))
         print()
 
-    half = bool(values.get("half", False))
-    if half and bool(values.get("int8", False)):
-        # Still possible if a hand-edited runtime.yaml sets both; keep the check local to
-        # the config rather than the command line, where --bits makes it unreachable.
-        raise ValueError("half and int8 are mutually exclusive: pick one precision")
+    bits_value = str(values.get("bits") or "fp32").lower()
+    if bits_value not in {"fp32", "fp16", "int8"}:
+        raise ValueError(f"unknown export precision {bits_value!r}; expected fp32, fp16 or int8")
+    half = bits_value == "fp16"
+    int8 = bits_value == "int8"
     if export_format == "imx" and half:
         raise ValueError("Sony IMX500 export uses an INT8 quantized graph; half=true does not apply")
     if half and context["device"].type != "cuda" and export_format in {"torchscript", "onnx"}:

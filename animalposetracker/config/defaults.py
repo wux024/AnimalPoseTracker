@@ -1,10 +1,9 @@
 """Default values: the read side of the defaults files.
 
-Values live in exactly two package files. ``cfg/training.yaml`` carries the
-``train`` scope (existing file, unchanged here); ``cfg/runtime_defaults.yaml``
-carries ``common`` / ``predict`` / ``export``. This module is the one access
-point -- callers ask it for a scope's default subtree instead of reading the
-YAML themselves, so "where does the default come from" has a single answer.
+One file per scope under ``cfg/defaults/``: ``train.yaml``, ``common.yaml``,
+``predict.yaml``, ``export.yaml``. This module is the one access point --
+callers ask it for a scope's default subtree instead of reading the YAML
+themselves, so "where does the default come from" has a single answer.
 
 The ``infer`` pipeline is deliberately absent: it reads no project files and
 its defaults live in the neutral constants (``postprocessing/nms_params.py``
@@ -23,7 +22,7 @@ import yaml
 from animalposetracker.cfg import TRAINING_CFG_PATH
 
 __all__ = [
-    "RUNTIME_DEFAULTS_PATH",
+    "DEFAULTS_DIR",
     "MODEL_SEED_DEFAULTS",
     "runtime_defaults",
     "training_defaults",
@@ -32,13 +31,13 @@ __all__ = [
     "orphan_default_paths",
 ]
 
-RUNTIME_DEFAULTS_PATH = Path(TRAINING_CFG_PATH).parent / "runtime_defaults.yaml"
+DEFAULTS_DIR = Path(TRAINING_CFG_PATH).parent
 
 #: Recipes whose own training setup seeds differently. `create` writes the value into the one
-#: `train.shared.runtime.seed` key, so a project has a single seed to read and edit.
+#: `train.runtime.seed` key, so a project has a single seed to read and edit.
 MODEL_SEED_DEFAULTS: Dict[str, int] = {"AnimalViTPose": 21}
 
-_RUNTIME_SCOPES: Tuple[str, ...] = ("common", "predict", "export")
+_RUNTIME_SCOPES: Tuple[str, ...] = ("common", "predict", "export", "metrics")
 
 
 @lru_cache(maxsize=None)
@@ -48,8 +47,15 @@ def _read(path: Path) -> Mapping[str, Any]:
 
 
 def runtime_defaults() -> Mapping[str, Any]:
-    """The whole runtime defaults tree (common / predict / export)."""
-    return _read(RUNTIME_DEFAULTS_PATH)
+    """The whole runtime defaults tree (common / predict / export).
+
+    Each scope lives in its own file; this stitches them back into the shape
+    callers already expect, so the split is invisible above this function.
+    """
+    merged: Dict[str, Any] = {}
+    for scope in _RUNTIME_SCOPES:
+        merged[scope] = _read(DEFAULTS_DIR / f"{scope}.yaml")
+    return merged
 
 
 def training_defaults() -> Mapping[str, Any]:

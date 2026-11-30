@@ -4,7 +4,8 @@ FILE_DIR = Path(__file__).resolve()
 CFG_DIR = FILE_DIR.parent
 DATA_DIR = CFG_DIR / 'datasets'
 MODEL_DIR = CFG_DIR /'models'
-TRAINING_CFG_PATH = CFG_DIR / 'training.yaml'
+DEFAULTS_DIR = CFG_DIR / 'defaults'
+TRAINING_CFG_PATH = DEFAULTS_DIR / 'train.yaml'
 
 MODEL_YAML_PATHS = {
     'AnimalRTPose': MODEL_DIR / 'animalrtpose.yaml',

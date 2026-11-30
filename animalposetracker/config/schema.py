@@ -14,14 +14,14 @@ Terminology (mirrors the W0 concept dictionary, 2026-10-14):
 
 - ``scope``: which flow group the key belongs to -- ``train`` (training and
   its validation mode), ``common`` (shared across flows), ``predict``,
-  ``export``. The ``infer`` pipeline deliberately has no scope: it reads no
+  ``export``, ``metrics`` (scoring conventions, used by evaluate and predict
+  alike). The ``infer`` pipeline deliberately has no scope: it reads no
   project files (see the refactor plan, section 2.3).
 - ``group``: the sub-section inside a scope. Train keys live under
-  ``shared.runtime`` / ``shared.training`` / ``models.training`` /
-  ``models.loss`` / ``models.augmentation`` / ``models.validation`` /
-  ``metrics``; the ``models.*`` groups nest under the active model's profile.
-  Predict keys mostly sit at the top of the section; ``tracking.*`` and
-  ``pose_filter.*`` are mapping blocks.
+  ``runtime`` / ``schedule`` / ``models.training`` / ``models.loss`` /
+  ``models.augmentation``; the ``models.*`` groups nest under the active
+  model's profile. Predict keys mostly sit at the top of the section;
+  ``render.*``, ``tracking.*`` and ``pose_filter.*`` are mapping blocks.
 - ``apply``: when a change takes effect for a live run -- ``build`` (session
   must be rebuilt), ``live`` (read fresh every frame), ``run_end`` (applied
   when the run finishes).
@@ -53,18 +53,16 @@ __all__ = [
 ]
 
 
-SCOPES: Tuple[str, ...] = ("train", "common", "predict", "export")
+SCOPES: Tuple[str, ...] = ("train", "common", "predict", "export", "metrics")
 APPLY_MODES: Tuple[str, ...] = ("build", "live", "run_end")
 VISIBILITIES: Tuple[str, ...] = ("form", "advanced", "hidden")
 
 TRAIN_GROUPS: Tuple[str, ...] = (
-    "shared.runtime",
-    "shared.training",
+    "runtime",
+    "schedule",
     "models.training",
     "models.loss",
     "models.augmentation",
-    "models.validation",
-    "metrics",
 )
 
 
@@ -122,43 +120,43 @@ def _f(
 
 
 # ---------------------------------------------------------------------------
-# train -- shared.runtime (runtime settings)
+# train -- runtime (data loading and run control)
 # ---------------------------------------------------------------------------
 
 FIELDS: Tuple[Field, ...] = (
-    _f("model", "train", "shared.runtime", str, "Model graph path (derived from the project layout, not persisted)", visibility="hidden", views=("train",)),
-    _f("data", "train", "shared.runtime", str, "Dataset path (derived from the project layout, not persisted)", visibility="hidden", views=("train", "evaluate", "export")),
-    _f("num_workers", "train", "shared.runtime", int, "Data loading worker count", visibility="form", views=("train", "evaluate")),
-    _f("time_hours", "train", "shared.runtime", float, "Training time cap in hours; overrides epochs when set", visibility="advanced", views=("train",)),
-    _f("cache", "train", "shared.runtime", (bool, str), "Data cache: false / true (ram) / ram / disk", visibility="form", views=("train",)),
-    _f("fraction", "train", "shared.runtime", float, "Fraction of the training set to use", visibility="form", views=("train", "export")),
-    _f("profile", "train", "shared.runtime", bool, "Per-stage timing profile", visibility="advanced", views=("train", "evaluate")),
-    _f("plots", "train", "shared.runtime", bool, "Save training curve plots", visibility="form", views=("train", "evaluate")),
-    _f("validation_enabled", "train", "shared.runtime", bool, "Run validation during training", visibility="form", views=("train",)),
-    _f("seed", "train", "shared.runtime", int, "Random seed; ViTPose projects start at 21", visibility="form", views=("train",)),
-    _f("deterministic", "train", "shared.runtime", bool, "Deterministic algorithms", visibility="advanced"),
-    _f("save", "train", "shared.runtime", bool, "Save checkpoints", visibility="form", views=("train", "infer")),
-    _f("save_period", "train", "shared.runtime", int, "Save an epoch checkpoint every N epochs; 0 = off", visibility="advanced", views=("train",)),
-    _f("pretrained", "train", "shared.runtime", bool, "Start from pretrained weights", visibility="form", views=("train",)),
-    _f("pretrained_weights", "train", "shared.runtime", str, "Explicit pretrained weights path", visibility="advanced"),
-    _f("verbose", "train", "shared.runtime", bool, "Verbose logging", visibility="advanced", views=("evaluate", "infer")),
-    _f("resume", "train", "shared.runtime", (bool, str), "Resume from the latest checkpoint", visibility="form", views=("train",)),
-    _f("resume_from", "train", "shared.runtime", str, "Resume from a specific full checkpoint", visibility="hidden"),
-    _f("channels_last", "train", "shared.runtime", bool, "Explicit channels_last switch; null = auto", visibility="advanced"),
+    _f("model", "train", "runtime", str, "Model graph path (derived from the project layout, not persisted)", visibility="hidden", views=("train",)),
+    _f("data", "train", "runtime", str, "Dataset path (derived from the project layout, not persisted)", visibility="hidden", views=("train", "evaluate", "export")),
+    _f("num_workers", "train", "runtime", int, "Data loading worker count", visibility="form", views=("train", "evaluate")),
+    _f("time_hours", "train", "runtime", float, "Training time cap in hours; overrides epochs when set", visibility="advanced", views=("train",)),
+    _f("cache", "train", "runtime", (bool, str), "Data cache: false / true (ram) / ram / disk", visibility="form", views=("train",)),
+    _f("fraction", "train", "runtime", float, "Fraction of the training set to use", visibility="form", views=("train", "export")),
+    _f("profile", "train", "runtime", bool, "Per-stage timing profile", visibility="advanced", views=("train", "evaluate")),
+    _f("plots", "train", "runtime", bool, "Save training curve plots", visibility="form", views=("train", "evaluate")),
+    _f("validation_enabled", "train", "runtime", bool, "Run validation during training", visibility="form", views=("train",)),
+    _f("seed", "train", "runtime", int, "Random seed; ViTPose projects start at 21", visibility="form", views=("train",)),
+    _f("deterministic", "train", "runtime", bool, "Deterministic algorithms", visibility="advanced"),
+    _f("save", "train", "runtime", bool, "Save checkpoints", visibility="form", views=("train", "infer")),
+    _f("save_period", "train", "runtime", int, "Save an epoch checkpoint every N epochs; 0 = off", visibility="advanced", views=("train",)),
+    _f("pretrained", "train", "runtime", bool, "Start from pretrained weights", visibility="form", views=("train",)),
+    _f("pretrained_weights", "train", "runtime", str, "Explicit pretrained weights path", visibility="advanced"),
+    _f("verbose", "train", "runtime", bool, "Verbose logging", visibility="advanced", views=("evaluate", "infer")),
+    _f("resume", "train", "runtime", (bool, str), "Resume from the latest checkpoint", visibility="form", views=("train",)),
+    _f("resume_from", "train", "runtime", str, "Resume from a specific full checkpoint", visibility="hidden"),
+    _f("channels_last", "train", "runtime", bool, "Explicit channels_last switch; null = auto", visibility="advanced"),
     _f("gradient_accumulation_steps", "train", "models.training", int, "Gradient accumulation steps", visibility="advanced"),
     _f("gradient_clip_norm", "train", "models.training", float, "Gradient clipping norm; null = off", visibility="advanced"),
     _f("lr_milestones", "train", "models.training", list, "MultiStep learning-rate milestones", visibility="advanced"),
-    _f("lr_gamma", "train", "shared.training", float, "Learning-rate decay at milestones", visibility="advanced"),
+    _f("lr_gamma", "train", "schedule", float, "Learning-rate decay at milestones", visibility="advanced"),
     _f("validation_interval", "train", "models.training", int, "Run validation every N epochs", visibility="advanced"),
     _f("log_interval", "train", "models.training", int, "Log every N batches", visibility="advanced"),
-    _f("best_metric", "train", "shared.training", str, "Best-checkpoint metric (COCO/AP or YOLO/AP)", visibility="advanced"),
-    _f("best_metric_mode", "train", "shared.training", str, "Selection direction: max / min", visibility="advanced"),
-    _f("early_stopping_patience", "train", "shared.training", int, "Early-stopping patience in epochs", visibility="form", views=("train",)),
+    _f("best_metric", "train", "schedule", str, "Best-checkpoint metric (COCO/AP or YOLO/AP)", visibility="advanced"),
+    _f("best_metric_mode", "train", "schedule", str, "Selection direction: max / min", visibility="advanced"),
+    _f("early_stopping_patience", "train", "schedule", int, "Early-stopping patience in epochs", visibility="form", views=("train",)),
 
-    # train -- shared.training
-    _f("single_cls", "train", "shared.training", bool, "Train multi-class data as a single class", visibility="advanced", views=("evaluate",)),
-    _f("multi_scale", "train", "shared.training", float, "Multi-scale jitter half-width (0 disables; 0.2 means image_size * (1 +/- 0.2))", visibility="advanced"),
-    _f("freeze", "train", "shared.training", (int, list), "Freeze the first n layers, or explicit layer indices", visibility="advanced"),
+    # train -- schedule (stopping, saving, weight selection)
+    _f("single_cls", "train", "schedule", bool, "Train multi-class data as a single class", visibility="advanced", views=("evaluate",)),
+    _f("multi_scale", "train", "schedule", float, "Multi-scale jitter half-width (0 disables; 0.2 means image_size * (1 +/- 0.2))", visibility="advanced"),
+    _f("freeze", "train", "schedule", (int, list), "Freeze the first n layers, or explicit layer indices", visibility="advanced"),
 
     # train -- models.training (the per-model recipe)
     _f("epochs", "train", "models.training", int, "Training epochs", visibility="form", views=("train",)),
@@ -216,21 +214,17 @@ FIELDS: Tuple[Field, ...] = (
     _f("bbox_rotation_probability", "train", "models.augmentation", float, "Box rotation probability", visibility="advanced"),
     _f("bbox_rotation_factor", "train", "models.augmentation", float, "Box rotation factor (degrees)", visibility="advanced"),
 
-    # train -- models.validation
-    _f("confidence", "train", "models.validation", float, "Validation confidence threshold", visibility="advanced", views=("evaluate",)),
-    _f("iou", "train", "models.validation", float, "Validation NMS IoU", visibility="advanced", views=("evaluate",)),
-    _f("max_det", "train", "models.validation", int, "Validation max detections per image", visibility="advanced", views=("evaluate",)),
-    _f("agnostic_nms", "train", "models.validation", bool, "Validation class-agnostic NMS", visibility="advanced", views=("evaluate",)),
-    _f("oks_nms_threshold", "train", "models.validation", float, "AnimalViTPose validation OKS-NMS threshold", visibility="advanced"),
-    _f("keypoint_score_threshold", "train", "models.validation", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
-    _f("flip_tta", "train", "models.validation", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
+    # predict -- pose NMS and TTA (moved here from the per-model validation block)
+    _f("oks_nms_threshold", "predict", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
+    _f("keypoint_score_threshold", "predict", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
+    _f("flip_tta", "predict", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
 
-    # train -- metrics
-    _f("oks_area_mode", "train", "metrics", str, "OKS area basis: annotation / bbox", visibility="advanced"),
-    _f("pck_threshold", "train", "metrics", float, "PCK threshold (as a fraction of the normalized distance)", visibility="advanced"),
-    _f("auc_norm_factor", "train", "metrics", float, "AUC normalization factor", visibility="advanced"),
-    _f("auc_thresholds", "train", "metrics", int, "AUC threshold sample count", visibility="advanced"),
-    _f("coco_max_detections", "train", "metrics", int, "COCO evaluation max detections per image", visibility="advanced"),
+    # metrics -- scoring conventions shared by evaluate and predict
+    _f("oks_area_mode", "metrics", "", str, "OKS area basis: annotation / bbox", visibility="advanced"),
+    _f("pck_threshold", "metrics", "", float, "PCK threshold (as a fraction of the normalized distance)", visibility="advanced"),
+    _f("auc_norm_factor", "metrics", "", float, "AUC normalization factor", visibility="advanced"),
+    _f("auc_thresholds", "metrics", "", int, "AUC threshold sample count", visibility="advanced"),
+    _f("coco_max_detections", "metrics", "", int, "COCO evaluation max detections per image", visibility="advanced"),
 
     # ------------------------------------------------------------------
     # common
@@ -246,10 +240,10 @@ FIELDS: Tuple[Field, ...] = (
     # ------------------------------------------------------------------
     _f("source", "predict", "", str, "Default input source (image / video / directory / glob)", visibility="form", views=("infer",)),
     _f("split", "predict", "", str, "Dataset split used when no source is given: auto / train / val / test", visibility="advanced"),
-    _f("confidence", "predict", "", float, "Prediction confidence threshold", apply="live", visibility="form", views=("infer",)),
-    _f("iou", "predict", "", float, "Prediction NMS IoU", apply="live", visibility="form", views=("infer",)),
-    _f("max_det", "predict", "", int, "Max detections per image", apply="live", visibility="form", views=("infer",)),
-    _f("agnostic_nms", "predict", "", bool, "Class-agnostic NMS", apply="live", visibility="form", views=("infer",)),
+    _f("confidence", "predict", "", float, "Prediction confidence threshold", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("iou", "predict", "", float, "Prediction NMS IoU", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("max_det", "predict", "", int, "Max detections per image", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("agnostic_nms", "predict", "", bool, "Class-agnostic NMS", apply="live", visibility="form", views=("infer", "evaluate")),
     _f("keypoint_confidence", "predict", "", float, "Keypoint draw/filter threshold", apply="live", visibility="form"),
     _f("dnn", "predict", "", bool, "Infer through the OpenCV DNN backend", visibility="advanced"),
     _f("show_labels", "predict", "", bool, "Draw class labels", apply="live", visibility="form"),
@@ -274,16 +268,13 @@ FIELDS: Tuple[Field, ...] = (
     # ------------------------------------------------------------------
     # export
     # ------------------------------------------------------------------
-    _f("format", "export", "", str, "Export format (onnx / engine / rknn / ...)", visibility="form", views=("export",)),
-    _f("half", "export", "", bool, "FP16 export", visibility="form", views=("export",)),
+    _f("format", "export", "", str, "Export format (onnx / engine / rknn / ...)", visibility="form", views=("export",)),    _f("bits", "export", "", str, "Export precision: fp32 / fp16 / int8", visibility="form", views=("export",)),
     _f("dynamic", "export", "", bool, "Dynamic axes / dynamic batch", visibility="advanced", views=("export",)),
     _f("simplify", "export", "", bool, "ONNX graph simplification (onnxslim)", visibility="advanced", views=("export",)),
     _f("opset", "export", "", int, "ONNX opset version", visibility="advanced", views=("export",)),
     _f("workspace", "export", "", float, "TensorRT workspace (GiB)", visibility="advanced", views=("export",)),
     _f("rknn_target", "export", "", str, "Rockchip NPU target (e.g. rk3588)", visibility="advanced"),
-    _f("optimize", "export", "", bool, "TorchScript mobile optimization", visibility="advanced", views=("export",)),
-    _f("int8", "export", "", bool, "INT8 quantization (onnx/openvino/engine/tflite/edgetpu/mnn/imx; mutually exclusive with half; calibrates on the first 200 training images)", visibility="advanced", views=("export",)),
-    _f("keras", "export", "", bool, "Keras export (errors when unsupported)", visibility="hidden", views=("export",)),
+    _f("optimize", "export", "", bool, "TorchScript mobile optimization", visibility="advanced", views=("export",)),    _f("keras", "export", "", bool, "Keras export (errors when unsupported)", visibility="hidden", views=("export",)),
     _f("nms", "export", "", bool, "Embed NMS into the graph (errors when unsupported)", visibility="hidden", views=("export",)),
 )
 

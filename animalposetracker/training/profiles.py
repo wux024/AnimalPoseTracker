@@ -151,13 +151,11 @@ def train_scope_prefixes(model_type: Optional[str]) -> Tuple[Tuple[str, str], ..
     """
     model = "AnimalViTPose" if str(model_type or "").casefold() == "animalvitpose" else "AnimalRTPose"
     return (
-        ("shared.runtime", "train.shared.runtime."),
-        ("shared.training", "train.shared.training."),
+        ("runtime", "train.runtime."),
+        ("schedule", "train.schedule."),
         (f"models.{model}.training", f"train.models.{model}.training."),
         (f"models.{model}.loss", f"train.models.{model}.loss."),
         (f"models.{model}.augmentation", f"train.models.{model}.augmentation."),
-        (f"models.{model}.validation", f"train.models.{model}.validation."),
-        ("metrics", "train.metrics."),
     )
 
 
@@ -198,12 +196,12 @@ def train_field_path(field, model_type: Optional[str]) -> Optional[str]:
     rows resolve their paths through it too, so both stay on one rule.
     """
     model = "AnimalViTPose" if str(model_type or "").casefold() == "animalvitpose" else "AnimalRTPose"
-    if field.group == "shared.runtime":
-        return f"train.shared.runtime.{field.key}"
-    if field.group == "shared.training":
-        return f"train.shared.training.{field.key}"
-    if field.group == "metrics":
-        return f"train.metrics.{field.key}"
+    if field.scope == "metrics":
+        return f"metrics.{field.key}"
+    if field.group == "runtime":
+        return f"train.runtime.{field.key}"
+    if field.group == "schedule":
+        return f"train.schedule.{field.key}"
     if field.group.startswith("models."):
         section = field.group.split(".", 1)[1]
         return f"train.models.{model}.{section}.{field.key}"

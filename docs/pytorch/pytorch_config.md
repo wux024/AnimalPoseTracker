@@ -51,7 +51,7 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 
 ### Scope `train`
 
-**`train.shared.runtime`**
+**`train.runtime`**
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
@@ -105,7 +105,7 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `close_mosaic` | int | 10 / — (RTPose / ViTPose) | build | form | Disable mosaic for the last N epochs |
 | `layer_decay_rate` | float | `null` / — (RTPose / ViTPose) | build | advanced | ViT layer decay rate |
 
-**`train.shared.training`**
+**`train.schedule`**
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
@@ -168,7 +168,7 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `keypoint_score_threshold` | float | — / 0.2 (RTPose / ViTPose) | build | advanced | AnimalViTPose validation keypoint filter threshold |
 | `flip_tta` | bool | — / False (RTPose / ViTPose) | build | advanced | AnimalViTPose validation flip TTA |
 
-**`train.metrics`**
+**`metrics`**
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|

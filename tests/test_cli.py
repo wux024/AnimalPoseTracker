@@ -103,7 +103,7 @@ class CommandDispatcherTests(unittest.TestCase):
             saved_runtime = yaml.safe_load((project / "configs" / "runtime.yaml").read_text(encoding="utf-8"))
             # `create` no longer takes training flags, so the runtime file carries the profile
             # default rather than an override the caller passed.
-            self.assertTrue(saved_runtime["train"]["shared"]["runtime"]["pretrained"])
+            self.assertTrue(saved_runtime["train"]["runtime"]["pretrained"])
 
     def test_project_create_keeps_the_templates_flip_table(self):
         # The create flow carries the template's shape keys into the project; flip_idx has to
@@ -379,7 +379,7 @@ class ProjectCreatePretrainedTests(unittest.TestCase):
             ):
                 result, saved_runtime = _run_create(root)
             self.assertEqual(result, 0)
-            self.assertTrue(saved_runtime["train"]["shared"]["runtime"]["pretrained"])
+            self.assertTrue(saved_runtime["train"]["runtime"]["pretrained"])
 
 
 class DefaultPretrainedResolutionTests(unittest.TestCase):

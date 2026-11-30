@@ -41,15 +41,16 @@ class RegistryShapeTests(unittest.TestCase):
             seen.add(address)
 
     def test_the_registry_covers_the_audited_key_set(self):
-        # 92 train + 5 common + 26 predict + 11 export = 134 (the concept
-        # dictionary, sections 2-5, plus common.selected_weights for the GUI and
-        # predict.split, which the GUI project runner already reads).
+        # 80 train + 5 common + 29 predict + 10 export + 5 metrics = 129.
+        # The drop from 134 is the four duplicated validation thresholds that
+        # predict already owns, plus half/int8 collapsing into export.bits.
         # Update both the registry and this count together.
-        self.assertEqual(len(FIELDS), 134)
-        self.assertEqual(len(fields(scope="train")), 92)
+        self.assertEqual(len(FIELDS), 129)
+        self.assertEqual(len(fields(scope="train")), 80)
         self.assertEqual(len(fields(scope="common")), 5)
-        self.assertEqual(len(fields(scope="predict")), 26)
-        self.assertEqual(len(fields(scope="export")), 11)
+        self.assertEqual(len(fields(scope="predict")), 29)
+        self.assertEqual(len(fields(scope="export")), 10)
+        self.assertEqual(len(fields(scope="metrics")), 5)
 
     def test_field_lookup_and_cli_spelling(self):
         field = field_for("batch_size", "train", "models.training")

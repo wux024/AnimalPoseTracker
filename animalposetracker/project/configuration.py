@@ -201,7 +201,7 @@ class ProjectConfigurationMixin:
         # and a project that wants another number edits the same line everyone else edits.
         recipe_seed = MODEL_SEED_DEFAULTS.get(str(self.project_config.get("model_type")))
         if recipe_seed is not None:
-            self.runtime_config["train"]["shared"]["runtime"]["seed"] = recipe_seed
+            self.runtime_config["train"]["runtime"]["seed"] = recipe_seed
         self._save_config("runtime")
 
     def set_runtime_value(self, dotted_path: str, value: Any) -> None:
@@ -237,6 +237,6 @@ class ProjectConfigurationMixin:
             if key in ("device", "project", "name", "exist_ok"):
                 self.set_runtime_value(f"common.{key}", value)
             elif key in ("pretrained", "pretrained_weights"):
-                self.set_runtime_value(f"train.shared.runtime.{key}", value)
+                self.set_runtime_value(f"train.runtime.{key}", value)
             elif key in targets:
                 self.set_runtime_value(targets[key], value)

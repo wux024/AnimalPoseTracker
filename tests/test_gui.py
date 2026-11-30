@@ -565,8 +565,8 @@ class ConfigureTreeTests(unittest.TestCase):
         # Smaller than the others: only the keys flagged for the export view.
         "ExportConfigure": {
             "data", "fraction", "batch_size", "image_size", "device",
-            "format", "half", "dynamic", "simplify", "opset", "workspace", "optimize",
-            "int8", "keras", "nms",
+            "format", "bits", "dynamic", "simplify", "opset", "workspace", "optimize",
+            "keras", "nms",
         },
     }
 
@@ -591,12 +591,14 @@ class ConfigureTreeTests(unittest.TestCase):
             page._runtime_path_for_gui_key("confidence", "InferenceConfigure"), "predict.confidence")
         self.assertEqual(
             page._runtime_path_for_gui_key("iou", "InferenceConfigure"), "predict.iou")
+        # The evaluate page now edits the same predict keys the inference page does;
+        # the old per-model validation block is gone.
         self.assertEqual(
             page._runtime_path_for_gui_key("confidence", "EvaluateConfigure"),
-            "train.models.AnimalRTPose.validation.confidence")
+            "predict.confidence")
         self.assertEqual(
             page._runtime_path_for_gui_key("iou", "EvaluateConfigure"),
-            "train.models.AnimalRTPose.validation.iou")
+            "predict.iou")
 
     def test_editing_any_offered_row_does_not_raise(self):
         page = AnimalPoseTrackerPage()

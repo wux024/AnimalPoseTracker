@@ -12,7 +12,7 @@ the artifact sidecar.
 """
 
 from animalposetracker.config.defaults import (
-    RUNTIME_DEFAULTS_PATH,
+    DEFAULTS_DIR,
     default_subtree,
     missing_field_defaults,
     orphan_default_paths,
@@ -56,7 +56,7 @@ __all__ = [
     "to_cli_name",
     "display_path",
     # defaults
-    "RUNTIME_DEFAULTS_PATH",
+    "DEFAULTS_DIR",
     "runtime_defaults",
     "training_defaults",
     "default_subtree",
