@@ -46,7 +46,11 @@ _BOX_FORMATS = ("cxcywh", "xyxy")
 #: plain CPU otherwise. A two-stage stream on a CPU-only build spends most of
 #: the frame in the detector, so getting this right is what makes a server run
 #: fast.
-_PREFERRED_PROVIDERS = ("CUDAExecutionProvider", "CPUExecutionProvider")
+_PREFERRED_PROVIDERS = (
+    "TensorrtExecutionProvider",
+    "CUDAExecutionProvider",
+    "CPUExecutionProvider",
+)
 
 
 def _default_providers(available) -> list:

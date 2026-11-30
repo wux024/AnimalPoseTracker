@@ -151,14 +151,16 @@ class DetectorProviderSelectionTests(unittest.TestCase):
     while the pose model runs on the GPU.
     """
 
-    def test_cuda_is_preferred_when_offered(self):
+    def test_tensorrt_is_preferred_when_offered(self):
         from animalposetracker.inference.detector_adapter import _default_providers
 
+        # The detector runs on TensorRT when the build offers it: the detector is 88% of
+        # a top-down run's time, so leaving it on plain CUDA was the bottleneck.
         self.assertEqual(
             _default_providers(
                 ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]
             ),
-            ["CUDAExecutionProvider", "CPUExecutionProvider"],
+            ["TensorrtExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"],
         )
 
     def test_a_cpu_only_build_falls_back_to_cpu(self):
