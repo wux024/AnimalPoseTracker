@@ -368,7 +368,15 @@ def run(argv=None) -> int:
         raise ValueError("Sony IMX500 export uses an INT8 quantized graph; half=true does not apply")
     if half and context["device"].type != "cuda" and export_format in {"torchscript", "onnx"}:
         raise ValueError(f"half=true requires a CUDA export device for {export_format}")
-    dtype = torch.float16 if half and context["device"].type == "cuda" else torch.float32
+    # Only the ONNX artifact itself can carry a half-precision graph. Engine formats get
+    # their FP16 from TensorRT's build flags, so their intermediate ONNX stays float32 --
+    # tracing a half-precision graph trips over tensors that have no half-precision CPU
+    # kernel ("tensor does not have a device") for no benefit.
+    dtype = (
+        torch.float16
+        if half and export_format == "onnx" and context["device"].type == "cuda"
+        else torch.float32
+    )
     model = model.to(device=context["device"], dtype=dtype).eval()
     # Fold Conv + BatchNorm before tracing, exactly as ultralytics' Exporter does, so the
     # exported graph carries no BN nodes. Numerically identical (BN folding is exact up to
