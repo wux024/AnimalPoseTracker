@@ -486,8 +486,11 @@ class StreamInferencePipeline:
             inference_seconds += crop_inferred - crop_preprocessed
             postprocess_seconds += crop_done - crop_inferred
             instances.append(pose)
+        # Detector and crop preprocess are timed apart: for a two-stage run the detector
+        # dominates, and folding it into preprocess hid that.
         self.last_timings = {
-            "preprocess": (after_detector - start) + preprocess_seconds,
+            "detector": after_detector - start,
+            "preprocess": preprocess_seconds,
             "inference": inference_seconds,
             "postprocess": postprocess_seconds,
         }

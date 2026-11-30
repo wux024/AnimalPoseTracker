@@ -549,13 +549,18 @@ def run(argv=None) -> int:
     if stage_frames:
         averaged = {key: stage_totals[key] / stage_frames for key in stage_keys}
         total_seconds = sum(averaged.values())
+        pieces = []
+        if "detector" in averaged:
+            pieces.append(f"detector {averaged['detector'] * 1000:.3f} ms")
+        pieces.extend([
+            f"preprocess {averaged['preprocess'] * 1000:.3f} ms",
+            f"inference {averaged['inference'] * 1000:.3f} ms",
+            f"postprocess {averaged['postprocess'] * 1000:.3f} ms",
+            f"total {total_seconds * 1000:.3f} ms ({1.0 / total_seconds:.1f} fps)",
+        ])
         print(
-            "Stage averages: "
-            f"preprocess {averaged['preprocess'] * 1000:.3f} ms | "
-            f"inference {averaged['inference'] * 1000:.3f} ms | "
-            f"postprocess {averaged['postprocess'] * 1000:.3f} ms | "
-            f"total {total_seconds * 1000:.3f} ms "
-            f"({1.0 / total_seconds:.1f} fps)" if total_seconds > 0 else "Stage averages: n/a"
+            "Stage averages: " + " | ".join(pieces)
+            if total_seconds > 0 else "Stage averages: n/a"
         )
     return 0
 
