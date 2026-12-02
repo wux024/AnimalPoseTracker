@@ -202,6 +202,14 @@ class ProjectConfigurationMixin:
         recipe_seed = MODEL_SEED_DEFAULTS.get(str(self.project_config.get("model_type")))
         if recipe_seed is not None:
             self.runtime_config["train"]["runtime"]["seed"] = recipe_seed
+        # Keep only the active model's profile. The package defaults carry every model so
+        # that a ViTPose project can seed from the same file, but copying that tree whole
+        # put the unused profile into every project, where it reads like an active setting
+        # and makes edits ambiguous.
+        model_type = str(self.project_config.get("model_type") or "")
+        profiles = self.runtime_config.get("train", {}).get("models")
+        if isinstance(profiles, dict) and model_type in profiles:
+            self.runtime_config["train"]["models"] = {model_type: profiles[model_type]}
         self._save_config("runtime")
 
     def set_runtime_value(self, dotted_path: str, value: Any) -> None:
