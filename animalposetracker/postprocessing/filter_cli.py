@@ -23,7 +23,7 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
         prog=f"animalpose-cli filter-{kind}",
         description=f"Smooth the {kind} keypoint table column by column.",
     )
-    parser.add_argument("--config", required=True,
+    parser.add_argument("--config", default="configs/runtime.yaml",
                         help="project directory or its configs/runtime.yaml")
     parser.add_argument("--input",
                         help="table to smooth (default: the project's existing tables)")

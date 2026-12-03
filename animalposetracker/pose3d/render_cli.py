@@ -138,10 +138,35 @@ def run(kind: str, argv=None) -> int:
         if not tables_2d:
             print(f"no 2D tables under {project / 'results' / 'pose2d'}; run pose2d first")
             return 1
-        video_dir = project / "results" / "pose3d" / "videos"
+        video_dir = project / "results" / "pose2d" / "videos"
         for table in tables_2d:
             target = render_2d(table, video_dir, skeleton, args.max_width)
             print(f"wrote {target}")
+        return 0
+
+    if kind == "combined":
+        # Stack what the two earlier stages already wrote: the 2D pass drew the keypoints
+        # onto the camera video, the 3D pass rendered the space view. Combining should not
+        # re-render either of them.
+        pose2d_videos = project / "results" / "pose2d" / "videos"
+        pose3d_videos = project / "results" / "pose3d" / "videos"
+        clips = [table.stem for table in _tables(project, False)]
+        if getattr(args, "clips", None):
+            wanted = {str(clip) for clip in args.clips}
+            clips = [clip for clip in clips if clip in wanted]
+        if not clips:
+            print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
+            return 1
+        for clip in clips:
+            left = pose2d_videos / f"{clip}_camA-2d.mp4"
+            right = pose3d_videos / f"{clip}-3d.mp4"
+            if not left.is_file() or not right.is_file():
+                print(f"skip {clip}: needs {left.name} and {right.name}; "
+                      "run pose2d --render-2d and pose3d --render-3d first")
+                continue
+            target = pose3d_videos / f"{clip}-combined.mp4"
+            frames = _combine_videos(left, right, target)
+            print(f"wrote {target} ({frames} frames)")
         return 0
 
     tables = [Path(args.poses).expanduser()] if args.poses else _tables(project, args.filtered)
@@ -169,13 +194,6 @@ def run(kind: str, argv=None) -> int:
         written = _render_videos(payload, project, render_args, stem=table.stem)
         for path, frames in written:
             print(f"wrote {path} ({frames} frames)")
-        if kind == "combined" and written:
-            overlay = next((p for p, _ in written if "-2d" in p.name), None)
-            space = next((p for p, _ in written if "-3d" in p.name), None)
-            if overlay and space:
-                target = project / "results" / "pose3d" / "videos" / f"{table.stem}-combined.mp4"
-                combined_frames = _combine_videos(Path(overlay), Path(space), target)
-                print(f"wrote {target} ({combined_frames} frames)")
         if args.plot:
             from .export import write_plot
 
