@@ -173,9 +173,10 @@ def run(kind: str, argv=None) -> int:
 
     tables = _tables(project)
     if getattr(args, "clips", None):
+        from .angles_cli import _clip_of
+
         wanted = {str(clip) for clip in args.clips}
-        tables = [table for table in tables
-                  if table.stem in wanted or table.stem.rsplit("-", 1)[0] in wanted]
+        tables = [table for table in tables if _clip_of(table.stem) in wanted]
     if not tables:
         print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
         return 1

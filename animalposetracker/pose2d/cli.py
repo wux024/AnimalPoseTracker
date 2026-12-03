@@ -530,6 +530,9 @@ def _make_argument_parser():
     ):
         parser.add_argument(f"--{option}", dest=config_key, action="store_true", default=None)
         parser.add_argument(f"--no-{option}", dest=config_key, action="store_false", default=None)
+    parser.add_argument("--line-width", type=int, help="skeleton line width in pixels")
+    parser.add_argument("--point-radius", dest="point_radius", type=int,
+                        help="keypoint dot radius in pixels")
     return parser
 
 

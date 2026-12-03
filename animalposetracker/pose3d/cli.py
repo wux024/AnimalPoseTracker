@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import List, Optional, Sequence
 
+from animalposetracker.config.resolver import project_dir_from
+
 from .calibration import CalibrationError
 from .reconstruct import reconstruct_project
 
