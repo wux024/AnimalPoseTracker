@@ -38,14 +38,10 @@ def _discover_sessions(project: Path, views: Sequence[str], filtered: bool = Fal
     root = project / "results" / "pose2d"
     if not root.is_dir():
         return {}
-    suffix = "-filter" if filtered else ""
+    wanted = "2d-filtered" if filtered else "2d-unfiltered"
     grouped = {}
-    for table in sorted(root.glob("*.csv")):
-        stem = table.stem
-        if not stem.endswith(suffix) or (not filtered and stem.endswith("-filter")):
-            continue
-        if suffix:
-            stem = stem[: -len(suffix)]
+    for table in sorted(root.glob(f"*-{wanted}.csv")):
+        stem = table.stem[: -len(f"-{wanted}")]
         head, separator, tail = stem.rpartition("_")
         if not separator or not tail.lower().startswith("cam"):
             continue
@@ -90,8 +86,9 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-views", type=int, default=2)
     parser.add_argument("--clips", nargs="+",
                         help="only triangulate these recordings, e.g. --clips hand_0 hand_1")
-    parser.add_argument("--filtered", action="store_true",
-                        help="triangulate the smoothed 2D tables (<clip>_<cam>-filter.csv)")
+    parser.add_argument("--input-filter", choices=("raw", "filtered"), default="raw",
+                        help="which 2D tables to triangulate: raw or the smoothed "
+                             "(<clip>_<cam>-filter.csv) ones")
     parser.add_argument("--render-3d", action="store_true",
                         help="also render the 3D view")
     parser.add_argument("--check-sync", action="store_true",
@@ -102,7 +99,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     pose_filter = None
 
     try:
-        sessions = _discover_sessions(project_dir, args.views, filtered=args.filtered)
+        sessions = _discover_sessions(project_dir, args.views, filtered=args.input_filter == "filtered")
         if args.clips:
             wanted = {str(clip) for clip in args.clips}
             sessions = {name: views for name, views in sessions.items() if name in wanted}
@@ -115,7 +112,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
             reports.append((session, reconstruct_project(
                 project_dir,
                 session=session,
-                filtered_input=bool(args.filtered),
+                filtered_input=args.input_filter == "filtered",
                 calibration_path=args.calibration,
                 views=views,
                 association=args.association,

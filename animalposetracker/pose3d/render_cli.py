@@ -25,8 +25,8 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
     parser.add_argument("--config", default="configs/runtime.yaml",
                         help="project directory or its configs/runtime.yaml")
     parser.add_argument("--poses", help="3D table (default: results/pose3d/poses3d.csv)")
-    parser.add_argument("--filtered", action="store_true",
-                        help="read results/pose3d/poses3d-filter.csv instead")
+    parser.add_argument("--input-filter", choices=("raw", "filtered"), default="raw",
+                        help="read the raw tables or the smoothed ones")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--fps", type=float, default=30.0)
@@ -95,18 +95,17 @@ def _combine_videos(overlay_path: Path, space_path: Path, output_path: Path) -> 
     return frames
 
 
-def _tables(project: Path, filtered: bool) -> list:
+def _tables(project: Path) -> list:
     """Every 3D table under results/pose3d, skipping the derived ones."""
     root = project / "results" / "pose3d"
     if not root.is_dir():
         return []
+    states = ("-2d-unfiltered", "-2d-filtered", "-3d-filtered")
     tables = []
     for table in sorted(root.glob("*.csv")):
-        stem = table.stem
-        if stem.endswith("-angles"):
+        if table.stem.endswith("-angles"):
             continue
-        is_filtered = stem.endswith("-filter")
-        if is_filtered != bool(filtered):
+        if not any(table.stem.endswith(state) for state in states):
             continue
         tables.append(table)
     return tables
@@ -126,15 +125,12 @@ def run(kind: str, argv=None) -> int:
         from .render import load_skeleton, render_2d
 
         skeleton = load_skeleton(project)
-        tables_2d = sorted((project / "results" / "pose2d").glob("*.csv"))
-        if args.filtered:
-            tables_2d = [table for table in tables_2d if table.stem.endswith("-filter")]
-        else:
-            tables_2d = [table for table in tables_2d if not table.stem.endswith("-filter")]
+        wanted_state = "-2d-filtered" if args.input_filter == "filtered" else "-2d-unfiltered"
+        tables_2d = sorted((project / "results" / "pose2d").glob(f"*{wanted_state}.csv"))
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
             tables_2d = [table for table in tables_2d
-                         if table.stem.rsplit("_", 1)[0] in wanted]
+                         if table.stem[: -len(wanted_state)].rsplit("_", 1)[0] in wanted]
         if not tables_2d:
             print(f"no 2D tables under {project / 'results' / 'pose2d'}; run pose2d first")
             return 1
@@ -150,7 +146,9 @@ def run(kind: str, argv=None) -> int:
         # re-render either of them.
         pose2d_videos = project / "results" / "pose2d" / "videos"
         pose3d_videos = project / "results" / "pose3d" / "videos"
-        clips = [table.stem for table in _tables(project, False)]
+        state = "2d-filtered" if args.input_filter == "filtered" else "2d-unfiltered"
+        clips = [table.stem[: -len(f"-{state}")]
+                 for table in _tables(project) if table.stem.endswith(f"-{state}")]
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
             clips = [clip for clip in clips if clip in wanted]
@@ -158,18 +156,19 @@ def run(kind: str, argv=None) -> int:
             print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
             return 1
         for clip in clips:
-            left = pose2d_videos / f"{clip}_camA-2d.mp4"
-            right = pose3d_videos / f"{clip}-3d.mp4"
+            state = "2d-filtered" if args.input_filter == "filtered" else "2d-unfiltered"
+            left = pose2d_videos / f"{clip}_camA-{state}.mp4"
+            right = pose3d_videos / f"{clip}-{state}.mp4"
             if not left.is_file() or not right.is_file():
                 print(f"skip {clip}: needs {left.name} and {right.name}; "
                       "run pose2d --render-2d and pose3d --render-3d first")
                 continue
-            target = pose3d_videos / f"{clip}-combined.mp4"
+            target = pose3d_videos / f"{clip}-{state}-combined.mp4"
             frames = _combine_videos(left, right, target)
             print(f"wrote {target} ({frames} frames)")
         return 0
 
-    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project, args.filtered)
+    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project)
     if getattr(args, "clips", None):
         wanted = {str(clip) for clip in args.clips}
         tables = [table for table in tables
@@ -178,14 +177,14 @@ def run(kind: str, argv=None) -> int:
         print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
         return 1
 
-    video_kind = {"2d": "overlay", "3d": "space", "combined": "both"}.get(kind, "space")
+    video_kind = "space"
     for table in tables:
         if not table.is_file():
             print(f"skip missing {table}")
             continue
         payload = load_poses(table)
         render_args = SimpleNamespace(
-            video=video_kind, filtered=args.filtered, images=args.images, fps=args.fps,
+            video=video_kind, filtered=args.input_filter == "filtered", images=args.images, fps=args.fps,
             stride=args.stride, layout="horizontal", max_width=args.max_width,
             width=args.width, height=args.height, revolve=args.revolve,
             calibration=None, views=[], view_camera=args.view_camera,

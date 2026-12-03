@@ -1,13 +1,11 @@
-"""Render a triangulated sequence: back onto the cameras, or as a 3D turntable.
+"""Draw a pose table back onto the video it came from, or into a 3D view.
 
-The 3D stage writes numbers; these two renderers turn them into something you can watch.
-``render_overlay`` projects every 3D keypoint through the calibration onto the camera that
-recorded it, so a correct rig makes the skeleton sit exactly on the animal -- a wrong rig
-shows it sliding off, which no report column makes as obvious. ``render_space`` draws the
-skeletons in world space and revolves around them, for figures and talks.
+``render_2d`` reads a pose2d table and replays its source video with the keypoints drawn
+on top -- what the model found, frame by frame. ``render_space`` takes a pose3d table and
+draws the skeletons in world space, for figures and talks.
 
-Both take the ``poses3d.json`` payload and write one video per call; nothing here reads or
-writes the project's configuration.
+Both take a table path and write one video per call; nothing here reads or writes the
+project's configuration.
 """
 
 from __future__ import annotations
@@ -133,7 +131,7 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
         width = max_width
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    target = output_dir / f"{table.stem}-2d.mp4"
+    target = output_dir / f"{table.stem}.mp4"
     writer = cv2.VideoWriter(str(target), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
     frame_index = 0
     while True:
@@ -179,70 +177,6 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
     return target
 
 
-def _tile(frames: Sequence[np.ndarray], max_width: int, layout: str) -> np.ndarray:
-    """Scale every view to the same width and stack them side by side (or one above another)."""
-    import cv2
-
-    scaled = []
-    for frame in frames:
-        height, width = frame.shape[:2]
-        if width > max_width:
-            ratio = max_width / float(width)
-            frame = cv2.resize(frame, (max_width, int(round(height * ratio))),
-                               interpolation=cv2.INTER_AREA)
-        scaled.append(frame)
-    if not scaled:
-        raise ValueError("No frames to tile")
-    if layout == "vertical":
-        width = max(frame.shape[1] for frame in scaled)
-        padded = []
-        for frame in scaled:
-            if frame.shape[1] != width:
-                canvas = np.zeros((frame.shape[0], width, 3), dtype=np.uint8)
-                canvas[:, :frame.shape[1]] = frame
-                frame = canvas
-            padded.append(frame)
-        return np.vstack(padded)
-    height = max(frame.shape[0] for frame in scaled)
-    padded = []
-    for frame in scaled:
-        if frame.shape[0] != height:
-            canvas = np.zeros((height, frame.shape[1], 3), dtype=np.uint8)
-            canvas[:frame.shape[0], :] = frame
-            frame = canvas
-        padded.append(frame)
-    return np.hstack(padded)
-
-
-class _SequentialReader:
-    """Read one video forward, grabbing past frames until the requested index is reached."""
-
-    def __init__(self, path: Path):
-        import cv2
-
-        self.path = Path(path)
-        self.capture = cv2.VideoCapture(str(self.path))
-        if not self.capture.isOpened():
-            raise ValueError(f"Cannot open video: {self.path}")
-        self.position = 0    # index of the next frame `read` will return
-
-    def frame(self, index: int) -> Optional[np.ndarray]:
-        if index < 0:
-            return None
-        while self.position < index:
-            if not self.capture.grab():
-                return None
-            self.position += 1
-        ok, frame = self.capture.read()
-        if not ok:
-            return None
-        self.position += 1
-        return frame
-
-    def release(self) -> None:
-        self.capture.release()
-
-
 def _open_writer(path: Path, fps: float, size: Tuple[int, int]):
     import cv2
 
@@ -262,80 +196,6 @@ def _write_still(directory: Optional[Path], index: int, frame: np.ndarray) -> No
         return
     directory.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(directory / f"frame_{index:05d}.jpg"), frame)
-
-
-def render_overlay(
-    payload: Mapping[str, Any],
-    rig: CameraRig,
-    sources: Mapping[str, Path],
-    output: Path | str,
-    *,
-    skeleton: Sequence[Tuple[int, int]] = (),
-    fps: float = 30.0,
-    stride: int = 1,
-    layout: str = "horizontal",
-    max_width: int = 640,
-    images_dir: Optional[Path] = None,
-) -> int:
-    """Project the 3D keypoints back onto each camera's video and tile them into one file.
-
-    ``sources`` maps a camera to the video the 2D stage read. The camera's declared frame
-    offset is applied the same way the triangulation applied it, so frame *i* of the output
-    is frame *i + offset* of that camera. ``images_dir`` additionally keeps one JPEG per
-    written frame. Returns the number of frames written.
-    """
-    if int(stride) < 1:
-        raise ValueError("stride must be at least 1")
-    cameras = [camera for camera in rig.cameras if camera in sources]
-    if not cameras:
-        raise ValueError("render_overlay needs at least one camera with a source video")
-
-    frames = list(payload.get("frames") or [])
-    if not frames:
-        raise ValueError("poses3d payload holds no frames")
-
-    readers = {camera: _SequentialReader(Path(sources[camera])) for camera in cameras}
-    writer = None
-    written = 0
-    try:
-        for step, frame_record in enumerate(frames):
-            if step % int(stride):
-                continue
-            index = int(frame_record.get("frame", step))
-            tiles = []
-            for camera in cameras:
-                offset = int(rig.frame_offsets.get(camera, 0))
-                image = readers[camera].frame(index + offset)
-                if image is None:
-                    break
-                image = image.copy()
-                for position, instance in enumerate(frame_record.get("instances") or []):
-                    if camera not in (instance.get("views") or []):
-                        continue
-                    points, valid = _instance_points(instance)
-                    if not len(points):
-                        continue
-                    pixels = rig.cameras[camera].project_points(points)
-                    visible = valid & np.isfinite(pixels).all(axis=1)
-                    _draw_skeleton(image, pixels, visible, skeleton,
-                                   INSTANCE_COLORS[position % len(INSTANCE_COLORS)])
-                tiles.append(image)
-            if len(tiles) != len(cameras):
-                break
-            canvas = _tile(tiles, int(max_width), layout)
-            if writer is None:
-                writer = _open_writer(Path(output), fps, (canvas.shape[1], canvas.shape[0]))
-            writer.write(canvas)
-            _write_still(images_dir, written, canvas)
-            written += 1
-    finally:
-        for reader in readers.values():
-            reader.release()
-        if writer is not None:
-            writer.release()
-    if writer is None:
-        raise ValueError("No frames were written; check the source videos and frame offsets")
-    return written
 
 
 def _place_camera(plotter, center, radius: float, view: Optional[Mapping[str, Any]] = None,
@@ -479,28 +339,9 @@ def render_space(
     return written
 
 
-def source_videos(
-    predictions_by_camera: Mapping[str, Mapping[str, Any]]
-) -> Dict[str, Path]:
-    """The video each camera's prediction records came from.
-
-    ``predictions.json`` stores one summary record per video (``source`` plus ``output``);
-    per-frame records carry ``source`` and ``frame``. Either shape names the video.
-    """
-    sources: Dict[str, Path] = {}
-    for camera, records in predictions_by_camera.items():
-        for record in records:
-            source = record.get("source")
-            if source and str(source).lower().endswith((".mp4", ".avi", ".mov", ".mkv", ".m4v")):
-                sources[camera] = Path(source)
-                break
-    return sources
-
-
 __all__ = [
     "INSTANCE_COLORS",
     "load_skeleton",
-    "render_overlay",
+    "render_2d",
     "render_space",
-    "source_videos",
 ]

@@ -22,7 +22,7 @@ various behaviours. It manages multiple projects; each project is identified by 
 worker and the creation date, and it lives in a directory that holds four configuration
 files plus everything the stages write.
 
-A project does not depend on a particular model. The same `hand_0_camA.csv`, the same
+A project does not depend on a particular model. The same `hand_0_camA-2d-unfiltered.csv`, the same
 tracking records and the same 3D stage serve both model families, so switching the model
 changes one configuration key rather than the workflow.
 

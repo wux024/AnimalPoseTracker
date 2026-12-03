@@ -11,7 +11,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
 ```
 
 `--source` accepts image files, directories, recursive globs, `.txt` manifests and video
-files. Results land in `results/pose2d/`: `hand_0_camA.csv` with the per-frame keypoints,
+files. Results land in `results/pose2d/`: `hand_0_camA-2d-unfiltered.csv` with the per-frame keypoints,
 plus a rendered video or labelled images beside it. What it does not accept: camera indices
 and stream URLs — those are `infer` sources.
 
@@ -23,7 +23,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
     --tracker bytetrack --pose-filter median --filter-window 7
 ```
 
-On a video source, tracking adds `tracked_hand_0_camA.csv` (a `track_id` per detection) and
+On a video source, tracking adds `tracked_hand_0_camA-2d-unfiltered.csv` (a `track_id` per detection) and
 filtering adds `predictions-filter.json` (each track smoothed independently). The rendered
 video shows track IDs when tracking is on. The tracker and filter choices — six trackers,
 `median` vs `savgol` — are covered in the
@@ -54,7 +54,7 @@ animalpose-cli infer --poser-weights results/export/best.onnx \
 
 `infer` reads no project configuration — the artifact and its sidecar are enough. Running
 the exported model on the same clip as step 1 and comparing `check.json` against
-`hand_0_camA.csv` is the real export test: a conversion that moved keypoints shows up here,
+`hand_0_camA-2d-unfiltered.csv` is the real export test: a conversion that moved keypoints shows up here,
 not in the exporter's exit code. On a camera or stream the same command runs live
 (`--source 0`, `--max-frames 30` for a smoke test); see the
 [live inference walkthrough](../extra/02_live_stream.md).

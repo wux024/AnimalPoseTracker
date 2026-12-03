@@ -35,8 +35,8 @@ Three files can come out of one run:
 
 | File | Contents |
 |---|---|
-| `hand_0_camA.csv` | per-frame, per-instance keypoints and scores |
-| `tracked_hand_0_camA.csv` | the same records with a `track_id` added |
+| `hand_0_camA-2d-unfiltered.csv` | per-frame, per-instance keypoints and scores |
+| `tracked_hand_0_camA-2d-unfiltered.csv` | the same records with a `track_id` added |
 | `predictions-filter.json` | the smoothed sequence (only with `--pose-filter`) |
 
 Each video gets a fresh tracker instance, so track IDs are local to that video — ID 3 in one
@@ -74,7 +74,7 @@ import json
 from animalposetracker.tracking import create_tracker
 from animalposetracker.postprocessing.workflows import track_frame_predictions
 
-records = json.loads(open("results/pose2d/hand_0_camA.csv").read())
+records = json.loads(open("results/pose2d/hand_0_camA-2d-unfiltered.csv").read())
 tracker = create_tracker("ocsort")
 tracked = [
     {"frame": entry["frame"],

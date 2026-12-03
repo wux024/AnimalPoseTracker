@@ -111,7 +111,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
-`results/pose2d/hand_0_camA.csv` records the keypoints; the rendered video lands beside it.
+`results/pose2d/hand_0_camA-2d-unfiltered.csv` records the keypoints; the rendered video lands beside it.
 
 ### 10. Filter predictions
 
@@ -122,7 +122,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
 ```
 
 Tracking adds identities across frames, filtering smooths each track. Both write sibling
-files and leave `hand_0_camA.csv` untouched.
+files and leave `hand_0_camA-2d-unfiltered.csv` untouched.
 
 ### 11. Summarize results
 

@@ -43,16 +43,16 @@ def _default_targets(kind: str, project: Path, clips=()) -> list:
     """Every table the stage before produced, narrowed to the requested clips."""
     wanted = set(clips or ())
     if kind == "2d":
-        targets = sorted((project / "results" / "pose2d").glob("*.csv"))
+        targets = sorted((project / "results" / "pose2d").glob("*-2d-unfiltered.csv"))
         if wanted:
             targets = [table for table in targets
                        if table.stem.rsplit("_", 1)[0] in wanted]
         return targets
     root = project / "results" / "pose3d"
-    targets = [table for table in sorted(root.glob("*.csv"))
-               if not table.stem.endswith(("-filter", "-angles"))]
+    targets = sorted(root.glob("*-2d-unfiltered.csv"))
     if wanted:
-        targets = [table for table in targets if table.stem in wanted]
+        targets = [table for table in targets
+                   if table.stem.rsplit("-2d-unfiltered", 1)[0] in wanted]
     return targets
 
 
@@ -68,10 +68,13 @@ def run(kind: str, argv=None) -> int:
         if not source.is_file():
             print(f"skip missing {source}")
             continue
-        destination = (
-            Path(args.output).expanduser() if args.output
-            else source.with_name(f"{source.stem}-filter{source.suffix}")
-        )
+        if args.output:
+            destination = Path(args.output).expanduser()
+        elif kind == "2d":
+            base = source.stem[: -len("-2d-unfiltered")]
+            destination = source.with_name(f"{base}-2d-filtered{source.suffix}")
+        else:
+            destination = source.with_name(f"{source.stem}-3d-filtered{source.suffix}")
         rows = filter_table(source, destination, method=args.method,
                             window=args.window, polyorder=args.polyorder)
         print(f"{source} -> {destination} ({rows} rows, {args.method} w={args.window})")

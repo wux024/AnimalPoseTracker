@@ -411,8 +411,7 @@ def _configured_angles(project: Path) -> Optional[Dict[str, List[Any]]]:
 def _render_videos(payload, project: Path, args, stem: str = "poses3d") -> list:
     """Render what --video asked for; returns ``(path, frame count)`` pairs."""
     from .calibration import load_camera_rig
-    from .render import (SPACE_AZIMUTH, SPACE_ELEVATION, load_skeleton, render_overlay,
-                         render_space, source_videos)
+    from .render import SPACE_AZIMUTH, SPACE_ELEVATION, load_skeleton, render_space
 
     suffix = "-filter" if args.filtered else ""
     root = project / "results" / "pose3d"
@@ -421,21 +420,8 @@ def _render_videos(payload, project: Path, args, stem: str = "poses3d") -> list:
     skeleton = load_skeleton(project)
     rig = None
     written = []
-    if args.video in ("overlay", "both"):
-        rig = load_camera_rig(Path(args.calibration or project / "configs" / "cameras.yaml"))
-        sources = source_videos(_view_records(project, rig, args.views))
-        if not sources:
-            raise ValueError(
-                "No camera video found for the overlay: point --views at predictions made "
-                "from videos, or render only the 3D view with --video space"
-            )
-        target = video_dir / f"{stem}-2d.mp4"
-        written.append((target, render_overlay(
-            payload, rig, sources, target, skeleton=skeleton, images_dir=image_dir,
-            fps=args.fps, stride=args.stride, layout=args.layout, max_width=args.max_width,
-        )))
-    if args.video in ("space", "both"):
-        target = video_dir / f"{stem}-3d.mp4"
+    if args.video == "space":
+        target = video_dir / f"{stem}.mp4"
         view = _space_view(project, args, rig, load_camera_rig)
         written.append((target, render_space(
             payload, target, skeleton=skeleton, images_dir=image_dir, fps=args.fps,

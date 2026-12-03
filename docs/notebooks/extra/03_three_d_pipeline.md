@@ -64,7 +64,7 @@ dropped and re-solved per joint. Outputs land in `results/pose3d/`:
 
 | File | Contents |
 |---|---|
-| `hand_0.csv` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
+| `hand_0-2d-unfiltered.csv` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
 | `report.json` | calibration snapshot, thresholds, sync check, association statistics |
 
 ### 5. The overlay check

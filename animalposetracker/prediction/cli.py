@@ -1351,7 +1351,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         # a folder of videos yields a folder of tables, the way Anipose's pose-2d does.
         _write_predictions_csv(
             [video_summary] + list(video_records),
-            output_dir / f"{Path(video_path).stem}.csv",
+            output_dir / f"{Path(video_path).stem}-2d-unfiltered.csv",
             {str(video_path): frame_count},
         )
 

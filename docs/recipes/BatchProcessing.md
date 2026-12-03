@@ -9,7 +9,7 @@
 ## Per-camera runs
 
 - run `predict` once per camera with `--output-dir results/pose2d/<camera>`
-- `pose3d` then reads each camera's `hand_0_camA.csv` by default
+- `pose3d` then reads each camera's `hand_0_camA-2d-unfiltered.csv` by default
 - `--views camera=path` overrides an individual camera's file
 
 ## Shell loop

@@ -45,7 +45,7 @@ under `results/` are identical.
 output = project.predict(inference_source="sources/videos")
 ```
 
-Returns `results/pose2d`, holding one table per clip and camera (`hand_0_camA.csv`).
+Returns `results/pose2d`, holding one table per clip and camera (`hand_0_camA-2d-unfiltered.csv`).
 Tracking and smoothing are no longer part of prediction; call the stages below when you
 need them.
 

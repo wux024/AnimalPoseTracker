@@ -14,9 +14,9 @@ animalpose-cli pose2d --clips hand_0   # one recording only
 animalpose-cli pose2d --render-2d      # also draw the keypoints back onto the source
 ```
 
-One table comes out of a prediction run: `hand_0_camA.csv`, with per-frame and
+One table comes out of a prediction run: `hand_0_camA-2d-unfiltered.csv`, with per-frame and
 per-instance keypoints and scores. Smoothing is a separate step that writes a sibling
-`hand_0_camA-filter.csv`; `pose3d --filtered` reads those instead of the raw tables.
+`hand_0_camA-2d-filtered.csv`; `pose3d --filtered` reads those instead of the raw tables.
 
 ## Trackers
 
@@ -56,7 +56,7 @@ lines point at the wrong place and every match fails.
 
 ## Identity in the output
 
-Each instance in `hand_0.csv` records `view_indices` — the instance index chosen in each
+Each instance in `hand_0-2d-unfiltered.csv` records `view_indices` — the instance index chosen in each
 camera. That is the audit trail: if a 3D skeleton jumps, `view_indices` shows which camera's
 detection changed.
 

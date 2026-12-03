@@ -65,7 +65,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
 ```
 
 `--weights` accepts an exported artifact directly; the sidecar tells the worker how to
-preprocess and decode. Comparing this run's `hand_0_camA.csv` against the `.pt` run is the
+preprocess and decode. Comparing this run's `hand_0_camA-2d-unfiltered.csv` against the `.pt` run is the
 real export test — a format conversion that changes keypoints shows up here, not in the
 exporter's exit code.
 

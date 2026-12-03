@@ -18,15 +18,24 @@ def _project_dir(config: str) -> Path:
     return path.parent.parent if path.name == "runtime.yaml" else path
 
 
+def _clip_of(stem: str) -> str:
+    for state in ("-2d-unfiltered", "-2d-filtered", "-3d-filtered"):
+        if stem.endswith(state):
+            return stem[: -len(state)]
+    return stem
+
+
 def _tables(project: Path) -> list:
     """Every 3D table under results/pose3d, skipping the derived ones."""
     root = project / "results" / "pose3d"
     if not root.is_dir():
         return []
+    states = ("-2d-unfiltered", "-2d-filtered", "-3d-filtered")
     tables = []
     for table in sorted(root.glob("*.csv")):
-        stem = table.stem
-        if stem.endswith("-angles") or stem.endswith("-filter"):
+        if table.stem.endswith("-angles"):
+            continue
+        if not any(table.stem.endswith(state) for state in states):
             continue
         tables.append(table)
     return tables
@@ -55,7 +64,7 @@ def run(argv=None) -> int:
     tables = [Path(args.poses).expanduser()] if args.poses else _tables(project)
     if getattr(args, "clips", None):
         wanted = {str(clip) for clip in args.clips}
-        tables = [table for table in tables if table.stem in wanted]
+        tables = [table for table in tables if _clip_of(table.stem) in wanted]
     if not tables:
         print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
         return 1

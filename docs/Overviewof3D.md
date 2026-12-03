@@ -13,7 +13,7 @@ a 3D project, calibrating the rig, triangulating the 2D records, and rendering t
 - **A ChArUco board you can print.** The square and marker sizes set the world scale, so
   measure the print rather than trusting the nominal size.
 - **One prediction table per camera.** The triangulator scans `results/pose2d/` and groups
-  the tables by clip: `hand_0_camA.csv`, `hand_0_camB.csv`, `hand_0_camC.csv` become one
+  the tables by clip: `hand_0_camA-2d-unfiltered.csv`, `hand_0_camB-2d-unfiltered.csv`, `hand_0_camC-2d-unfiltered.csv` become one
   recording named `hand_0`.
 
 Public-benchmark projects are refused: they ship no multi-camera capture, so there is nothing
@@ -46,7 +46,7 @@ projects/demo3d-me-AnimalRTPose-N-demo/
 ├── configs/
 │   └── cameras.yaml        written by `calibrate`, read by `pose3d`
 └── results/
-    └── pose3d/             hand_0.csv, report.json, CSV, videos/
+    └── pose3d/             hand_0-2d-unfiltered.csv, report.json, CSV, videos/
 ```
 
 An existing project can gain the stage later from **Tools → Enable 3D reconstruction for this
@@ -159,7 +159,7 @@ animalpose-cli pose2d --render-2d            # also draw the keypoints back onto
   or two animals crossing cannot swap identities. Cost is the Sampson distance, capped by
   `--max-sampson` (default 25 px).
 
-Each instance in `hand_0.csv` records the chosen instance per camera (`view_indices`);
+Each instance in `hand_0-2d-unfiltered.csv` records the chosen instance per camera (`view_indices`);
 `report.json` carries the match counts under `association_stats`.
 
 ### (5) Visualize
@@ -180,17 +180,17 @@ animalpose-cli angles --config configs/runtime.yaml
 | 3D view video | `render-3d` | `results/pose3d/videos/poses3d-space.mp4` |
 | Both videos | `render-combined` | both files |
 | Trajectory PNG for one instance | `render-3d --plot` | given path |
-| Joint angles, one row per frame | `angles` | `results/pose3d/hand_0-angles.csv` |
+| Joint angles, one row per frame | `angles` | `results/pose3d/hand_0-2d-unfiltered-angles.csv` |
 | One JPEG per frame | `--images` | `results/pose3d/images/` |
 
-`--filtered` reads `hand_0-filter.csv` and writes into `videos-filter/` and
+`--filtered` reads `hand_0-2d-unfiltered-3d-filtered.csv` and writes into `videos-filter/` and
 `images-filter/`. `--layout vertical` stacks the cameras instead of placing them side by
 side; `--stride` keeps every n-th frame; `--fps` sets the output rate.
 
 The overlay is the practical check on a calibration: each 3D keypoint is projected through
 the rig onto the frame that recorded it, so a correct rig lands the skeleton on the animal
 and a wrong one slides off. It needs the 2D predictions to come from videos (the command
-reads the source video named in each `hand_0_camA.csv`); sequences predicted from image
+reads the source video named in each `hand_0_camA-2d-unfiltered.csv`); sequences predicted from image
 folders can still be rendered with `--video space`.
 
 #### The same stage in the GUI

@@ -335,8 +335,7 @@ def reconstruct_project(
     target = Path(output_dir or project / "results" / "pose3d")
     target.mkdir(parents=True, exist_ok=True)
     stem = session or "poses3d"
-    if filtered_input:
-        stem = f"{stem}-filter"
+    stem = f"{stem}-{'2d-filtered' if filtered_input else '2d-unfiltered'}"
     from .table import write_poses3d_csv
 
     write_poses3d_csv({"schema": SCHEMA, "world_unit": rig.world_unit, "frames": frames},

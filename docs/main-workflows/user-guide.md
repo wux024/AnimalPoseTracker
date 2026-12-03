@@ -432,7 +432,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
 
 `results/pose2d/`:
 
-- `hand_0_camA.csv` — per-frame keypoints with scores;
+- `hand_0_camA-2d-unfiltered.csv` — per-frame keypoints with scores;
 - `prediction_metadata.json` — the artifact, format, split and tracker the run used;
 - rendered images or videos, when the run draws them.
 
@@ -452,7 +452,7 @@ without touching the network:
   `deepocsort`, `fasttrack`, `tracktrack`;
 - **filtering** smooths each track: `median` for spikes, `savgol` for smooth drift.
 
-Both read `hand_0_camA.csv` and write a sibling table, leaving the original intact.
+Both read `hand_0_camA-2d-unfiltered.csv` and write a sibling table, leaving the original intact.
 
 ##### Code example
 
@@ -463,7 +463,7 @@ animalpose-cli filter-2d --clips hand_0 --method median --window 9
 
 ##### What it writes
 
-- `hand_0_camA-filter.csv` — smoothed keypoints, same columns, `-filter` suffix.
+- `hand_0_camA-2d-filtered.csv` — smoothed keypoints, same columns, `-filter` suffix.
 
 ##### API Docs
 

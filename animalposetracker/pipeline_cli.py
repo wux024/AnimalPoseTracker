@@ -81,7 +81,7 @@ def run(argv=None) -> int:
     from animalposetracker.pose3d.cli import run as pose3d_run
 
     print("pose3d")
-    pose3d_extra = ["--filtered"] if used_2d_filter else []
+    pose3d_extra = ["--input-filter", "filtered"] if used_2d_filter else []
     if pose3d_run(stage_args(pose3d_extra)):
         print("pose3d failed")
         return 1
