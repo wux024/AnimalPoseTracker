@@ -12,12 +12,18 @@ COMMANDS = {
     "load": "Validate and display an existing project",
     "train": "Train a pose model",
     "val": "Validate a checkpoint on the configured validation split",
-    "predict": "Predict on images, videos, or a dataset split",
+    "pose2d": "Predict 2D keypoints on images, videos, or a dataset split",
     "infer": "Run live inference on a camera, video file, or stream URL",
     "export": "Export a checkpoint to a deployment format",
     "pose3d": "Triangulate multi-view 2D predictions into 3D keypoints",
-    "pose3d-render": "Render pose3d results to CSV, a summary, a plot, or a video",
     "calibrate": "Calibrate a multi-camera rig from ChArUco frames or videos",
+    "filter-2d": "Smooth the 2D keypoint table (inference stays untouched)",
+    "filter-3d": "Smooth the 3D keypoint table",
+    "angles": "Compute joint angles from the 3D table into a table of its own",
+    "render-2d": "Draw the 2D skeletons back onto the camera videos",
+    "render-3d": "Render the 3D view",
+    "render-combined": "Render 2D and 3D side by side",
+    "pipeline": "Run the offline chain in order (--no-vis skips the videos)",
 }
 
 
@@ -88,7 +94,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     elif parsed.command == "val":
         return _run_validation(command_args)
-    elif parsed.command == "predict":
+    elif parsed.command == "pose2d":
         from animalposetracker.prediction.cli import run
 
     elif parsed.command == "create":
@@ -107,8 +113,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
         return int(run(command_args) or 0)
 
-    elif parsed.command == "pose3d-render":
-        from animalposetracker.pose3d.export import run
+    elif parsed.command == "angles":
+        from animalposetracker.pose3d.angles_cli import run
+
+        return int(run(command_args) or 0)
+
+    elif parsed.command in ("render-2d", "render-3d", "render-combined"):
+        from animalposetracker.pose3d.render_cli import run
+
+        return int(run(parsed.command.split("-", 1)[1], command_args) or 0)
+
+    elif parsed.command == "pipeline":
+        from animalposetracker.pipeline_cli import run
 
         return int(run(command_args) or 0)
 
@@ -116,6 +132,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         from animalposetracker.pose3d.calibrate import run
 
         return int(run(command_args) or 0)
+
+    elif parsed.command in ("filter-2d", "filter-3d"):
+        from animalposetracker.postprocessing.filter_cli import run
+
+        return int(run(parsed.command.split("-", 1)[1], command_args) or 0)
 
     else:
         from animalposetracker.export.cli import run

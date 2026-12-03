@@ -6,24 +6,24 @@ track and filter the sequence, then ship the checkpoint as a deployment artifact
 ## Predicting on a folder or a video
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source newfootage/ --conf 0.25
 ```
 
 `--source` accepts image files, directories, recursive globs, `.txt` manifests and video
-files. Results land in `results/predict/`: `predictions.json` with the per-frame keypoints,
+files. Results land in `results/pose2d/`: `predictions.csv` with the per-frame keypoints,
 plus a rendered video or labelled images beside it. What it does not accept: camera indices
 and stream URLs — those are `infer` sources.
 
 ## Tracking and filtering the sequence
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source newfootage/clip.mp4 \
     --tracker bytetrack --pose-filter median --filter-window 7
 ```
 
-On a video source, tracking adds `tracked_predictions.json` (a `track_id` per detection) and
+On a video source, tracking adds `tracked_predictions.csv` (a `track_id` per detection) and
 filtering adds `predictions-filter.json` (each track smoothed independently). The rendered
 video shows track IDs when tracking is on. The tracker and filter choices — six trackers,
 `median` vs `savgol` — are covered in the
@@ -54,7 +54,7 @@ animalpose-cli infer --poser-weights results/export/best.onnx \
 
 `infer` reads no project configuration — the artifact and its sidecar are enough. Running
 the exported model on the same clip as step 1 and comparing `check.json` against
-`predictions.json` is the real export test: a conversion that moved keypoints shows up here,
+`predictions.csv` is the real export test: a conversion that moved keypoints shows up here,
 not in the exporter's exit code. On a camera or stream the same command runs live
 (`--source 0`, `--max-frames 30` for a smoke test); see the
 [live inference walkthrough](../extra/02_live_stream.md).

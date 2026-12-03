@@ -214,7 +214,7 @@ def _make_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--show", action="store_true",
                         help="Display the rendered stream in a window")
     parser.add_argument("--output", help="Write the rendered stream to this video file")
-    parser.add_argument("--records", help="Write per-frame pose/tracking records to this JSON file")
+    parser.add_argument("--records", help="Write per-frame pose/tracking records as JSON lines to this file")
     parser.add_argument("--max-frames", type=int,
                         help="Stop after this many frames (useful for smoke tests)")
     parser.add_argument("--trail-length", dest="trail_length", type=int, default=0,
@@ -541,9 +541,11 @@ def run(argv=None) -> int:
             )
         records_path = Path(args.records).expanduser().resolve()
         records_path.parent.mkdir(parents=True, exist_ok=True)
-        records_path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        # One JSON object per line: the records are a stream that grows as the stream runs,
+        # so a partial file stays readable and a reader can follow it live.
+        with records_path.open("w", encoding="utf-8") as handle:
+            for record in payload:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     elapsed = max(time.time() - started_at, 1e-6)
     print(

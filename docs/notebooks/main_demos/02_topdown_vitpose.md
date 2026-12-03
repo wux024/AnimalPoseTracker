@@ -67,7 +67,7 @@ produces.
 ### 5. Predict on a split
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --split test
 ```
 

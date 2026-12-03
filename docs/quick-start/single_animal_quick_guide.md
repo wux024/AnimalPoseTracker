@@ -107,22 +107,22 @@ where it applies.
 ### 9. Analyze videos
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
-`results/predict/predictions.json` records the keypoints; the rendered video lands beside it.
+`results/pose2d/predictions.csv` records the keypoints; the rendered video lands beside it.
 
 ### 10. Filter predictions
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ \
     --tracker bytetrack --pose-filter median --filter-window 7
 ```
 
 Tracking adds identities across frames, filtering smooths each track. Both write sibling
-files and leave `predictions.json` untouched.
+files and leave `predictions.csv` untouched.
 
 ### 11. Summarize results
 
@@ -130,7 +130,7 @@ The summaries that ship are the training curves, the validation metrics and — 
 projects — a trajectory plot:
 
 ```bash
-animalpose-cli pose3d-render --config configs/runtime.yaml --plot results/pose3d/trajectory.png
+animalpose-cli render-3d --config configs/runtime.yaml --plot results/pose3d/trajectory.png
 ```
 
 For a 2D sequence there is no plotting command; read the records with the API and plot them
@@ -139,12 +139,12 @@ with your own tools.
 ### 12. Create labeled videos
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/clip.mp4 \
     --show-skeletons --show-keypoints --line-width 3
 ```
 
-The overlay is written into `results/predict/videos/`.
+The overlay is written into `results/pose2d/videos/`.
 
 That is the full 2D loop. The refinement loop — add frames, retrain from `best.pt`, compare
 on the same split — is Phase 5 of the [User guide](../main-workflows/user-guide.md).

@@ -21,7 +21,6 @@ from animalposetracker.project.model_context import (
     load_project_runtime_context,
     load_project_runtime_model,
     read_yaml_mapping,
-    unique_output_directory,
 )
 from animalposetracker.artifacts import detect_artifact_format, read_artifact_metadata
 from animalposetracker.preprocessing.letterbox import letterbox_image
@@ -630,7 +629,7 @@ def _make_argument_parser():
     from animalposetracker.tracking.config import ALGORITHMS, TrackerConfig
 
     parser = argparse.ArgumentParser(
-        prog="animalpose-cli predict",
+        prog="animalpose-cli pose2d",
         description="Predict AnimalRTPose or AnimalViTPose on a project dataset split.",
     )
     parser.add_argument(
@@ -711,8 +710,6 @@ def _make_argument_parser():
     parser.add_argument("--point-radius", dest="point_radius", type=int)
     parser.add_argument("--kpt-radius", dest="point_radius", type=int,
                         help="deprecated alias of --point-radius")
-    parser.add_argument("--exist-ok", dest="exist_ok", action="store_true", default=None)
-    parser.add_argument("--no-exist-ok", dest="exist_ok", action="store_false", default=None)
     tracker_group = parser.add_mutually_exclusive_group()
     tracker_group.add_argument(
         "--tracker",
@@ -721,15 +718,6 @@ def _make_argument_parser():
     )
     tracker_group.add_argument("--no-tracker", dest="disable_tracker", action="store_true",
                                help="Disable a tracker enabled in configs/runtime.yaml")
-    parser.add_argument(
-        "--pose-filter",
-        choices=("none", "median", "savgol"),
-        help="Optionally smooth tracked video keypoints after prediction",
-    )
-    parser.add_argument("--filter-window", type=int, help="Temporal filter window length")
-    parser.add_argument("--filter-polyorder", type=int, help="Savitzky-Golay polynomial order")
-    parser.add_argument("--filter-confidence", type=float, help="Keypoint confidence for temporal filtering")
-    parser.add_argument("--filter-max-gap", type=int, help="Maximum missing-frame gap to interpolate")
     for item in fields(TrackerConfig):
         name = item.name
         if name == "algorithm":
@@ -743,6 +731,86 @@ def _make_argument_parser():
         else:
             parser.add_argument(flag, dest=f"track_{name}", type=value_type, default=None)
     return parser
+
+
+def _write_predictions_csv(results, path: Path, frame_counts=None) -> int:
+    """One row per instance, and one placeholder row per frame with no detection.
+
+    A missing row would shift every later frame against the video, so a frame without a
+    target is written as ``instance = -1`` with NaN values: the frame number stays
+    addressable and triangulation knows the frame exists but carries no point.
+    """
+    import csv as csv_module
+    import math
+
+    frame_counts = dict(frame_counts or {})
+    by_frame = {}
+    keypoint_count = 0
+    for record in results:
+        source = record.get("source", "")
+        try:
+            frame = int(record.get("frame", 0))
+        except (TypeError, ValueError):
+            frame = 0
+        for prediction in record.get("predictions") or []:
+            keypoints = prediction.get("keypoints") or []
+            keypoint_count = max(keypoint_count, len(keypoints))
+            by_frame.setdefault((source, frame), []).append((prediction, keypoints))
+
+    columns = ["source", "frame", "instance", "bbox_x1", "bbox_y1", "bbox_x2", "bbox_y2", "score"]
+    for index in range(keypoint_count):
+        columns.extend([f"kp{index}_x", f"kp{index}_y", f"kp{index}_conf"])
+
+    def emit(writer, source, frame, instance_index, prediction=None, keypoints=()):
+        row = {"source": source, "frame": frame, "instance": instance_index}
+        if prediction is None:
+            row.update({f"kp{index}_{axis}": math.nan
+                        for index in range(keypoint_count) for axis in ("x", "y", "conf")})
+            writer.writerow(row)
+            return
+        row["score"] = prediction.get("score", "")
+        bbox = prediction.get("bbox_xyxy")
+        if bbox is not None and len(bbox) >= 4:
+            row.update({
+                "bbox_x1": float(bbox[0]), "bbox_y1": float(bbox[1]),
+                "bbox_x2": float(bbox[2]), "bbox_y2": float(bbox[3]),
+            })
+        for index, keypoint in enumerate(keypoints):
+            if len(keypoint) >= 2:
+                row[f"kp{index}_x"] = float(keypoint[0])
+                row[f"kp{index}_y"] = float(keypoint[1])
+                if len(keypoint) >= 3:
+                    row[f"kp{index}_conf"] = float(keypoint[2])
+        writer.writerow(row)
+
+    rows_written = 0
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv_module.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        sources_in_order = list(frame_counts) + [
+            source for source in dict.fromkeys(key for key, _ in by_frame)
+            if source not in frame_counts
+        ]
+        for source in sources_in_order:
+            total = int(frame_counts.get(source) or 0)
+            if total:
+                for frame in range(total):
+                    instances = by_frame.get((source, frame), [])
+                    if instances:
+                        for instance_index, (prediction, keypoints) in enumerate(instances):
+                            emit(writer, source, frame, instance_index, prediction, keypoints)
+                    else:
+                        emit(writer, source, frame, -1)
+                        rows_written += 1
+                    rows_written += len(instances)
+                continue
+            for (row_source, frame), instances in sorted(
+                (key, value) for key, value in by_frame.items() if key[0] == source
+            ):
+                for instance_index, (prediction, keypoints) in enumerate(instances):
+                    emit(writer, row_source, frame, instance_index, prediction, keypoints)
+                rows_written += len(instances)
+    return rows_written
 
 
 def _json_default(value):
@@ -775,7 +843,6 @@ def _print_predict_banner(
     image_count: int,
     video_count: int,
     tracker_name,
-    filter_method: str,
     output_dir: Path,
 ) -> None:
     if not sys.stdout.isatty():
@@ -794,8 +861,6 @@ def _print_predict_banner(
     if split:
         source_parts.append(f"split={split}")
     tracking = str(tracker_name) if tracker_name else "off"
-    if tracker_name and filter_method != "none":
-        tracking += f" + {filter_method} filter"
     rows = [
         ("Model", f"{model_type}-{model_scale}".rstrip("-") + f" ({artifact_format})"),
         ("Weights", str(weights_path)),
@@ -847,7 +912,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         if value is not None:
             overrides[f"predict.{key}"] = value
     resolved = resolve_scopes(
-        project_dir, ("common", "train", "predict"), overrides=overrides
+        project_dir, ("common", "train", "pose2d"), overrides=overrides
     )
     # runtime.yaml doubles as this project's argument record: a threshold passed once
     # stays for the next run. Device is excluded because it is a property of the machine.
@@ -893,7 +958,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             artifact_format,
             context["device"],
             metadata=artifact_metadata,
-            use_opencv_dnn=bool(resolved.flat_for("predict").get("dnn", False)),
+            use_opencv_dnn=bool(resolved.flat_for("pose2d").get("dnn", False)),
         )
         if head_name == "SimCCHead":
             head_args = model_spec["head"][-1][3]
@@ -932,7 +997,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         context["preprocessing"] = dict(context["model_spec"].get("preprocessing") or {})
 
     project_dir = context["project_dir"]
-    predict_values = context["resolved"].nested_for("predict")
+    predict_values = context["resolved"].nested_for("pose2d")
     source_value = args.source or predict_values.get("source")
     dataset_predict = source_value is None
     # An explicit --split wins; otherwise honour predict.split from the project so the
@@ -1022,21 +1087,17 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         output_root = Path(args.project or "results").expanduser()
         if not output_root.is_absolute():
             output_root = context["project_dir"] / output_root
-        config.output_dir = output_root / (args.name or "predict")
+        config.output_dir = output_root / (args.name or "pose2d")
     else:
         # Prediction runs get their own namespace instead of inheriting the
         # training run name (project/name = results/train) from the runtime config.
-        config.output_dir = context["project_dir"] / "results" / "predict"
-    config.output_dir = unique_output_directory(
-        config.output_dir,
-        exist_ok=bool(
-            context["resolved"].flat_for("common").get("exist_ok", False)
-            if args.exist_ok is None else args.exist_ok
-        ),
-    )
+        config.output_dir = context["project_dir"] / "results" / "pose2d"
+    # Inference overwrites: a rerun answers "what is the result now", and numbered
+    # directories (camA2, camA3) only hide which one is current. Training keeps numbered
+    # runs because each one is an experiment worth keeping.
 
     settings_values = {
-        **context["resolved"].nested_for("predict"),
+        **context["resolved"].nested_for("pose2d"),
         **context["resolved"].nested_for("common"),
     }
     prediction_confidence = (
@@ -1097,37 +1158,6 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     tracker_name = None if args.disable_tracker else args.tracker or (
         configured_tracker if tracking_enabled else None
     )
-    filter_value = settings_values.get("pose_filter") or {}
-    if isinstance(filter_value, str):
-        filter_value = {"method": filter_value}
-    if not isinstance(filter_value, dict):
-        raise TypeError("predict.pose_filter settings must be a mapping or filter name")
-    pose_filter_settings = dict(filter_value)
-    filter_method = str(
-        args.pose_filter or pose_filter_settings.get("method", "none")
-    ).lower()
-    if filter_method not in {"none", "median", "savgol"}:
-        raise ValueError("pose_filter.method must be one of: none, median, savgol")
-    if args.disable_tracker and filter_method != "none":
-        raise ValueError("--no-tracker cannot be combined with temporal pose filtering")
-    if filter_method != "none" and tracker_name is None:
-        tracker_name = "bytetrack"
-    filter_window = int(
-        args.filter_window if args.filter_window is not None
-        else pose_filter_settings.get("window_length", 5)
-    )
-    filter_polyorder = int(
-        args.filter_polyorder if args.filter_polyorder is not None
-        else pose_filter_settings.get("polyorder", 2)
-    )
-    filter_confidence = pose_filter_settings.get(
-        "confidence_threshold", settings["keypoint_confidence"]
-    )
-    filter_max_gap = int(pose_filter_settings.get("max_gap", 0))
-    if args.filter_confidence is not None:
-        filter_confidence = args.filter_confidence
-    if args.filter_max_gap is not None:
-        filter_max_gap = args.filter_max_gap
     if tracker_name and not videos:
         raise ValueError("Video tracking requires at least one video source")
     output_dir = config.output_dir
@@ -1140,12 +1170,11 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         image_count=len(image_paths),
         video_count=len(videos),
         tracker_name=tracker_name,
-        filter_method=filter_method,
         output_dir=output_dir,
     )
     results = []
+    video_frame_counts = {}
     tracked_results = []
-    filtered_results = []
 
     external_backend = artifact_format != "pt"
     started_at = time.time()
@@ -1264,48 +1293,14 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             "output": str(output_path),
             "frames": frame_count,
         }
+        video_frame_counts[str(video_path)] = frame_count
         if tracker is not None:
             tracked_results.extend(processed_records)
             tracked_results.append(video_summary)
-            if filter_method != "none":
-                from animalposetracker.postprocessing.workflows import filter_tracked_video_records
-
-                filtered_records = filter_tracked_video_records(
-                    processed_records,
-                    method=filter_method,
-                    window_length=filter_window,
-                    polyorder=filter_polyorder,
-                    confidence_threshold=filter_confidence,
-                    max_gap=filter_max_gap,
-                )
-                filtered_results.extend(filtered_records)
-                filtered_results.append(video_summary)
         results.append(video_summary)
 
-    results_path = output_dir / "predictions.json"
-    results_path.write_text(
-        json.dumps(
-            results,
-            ensure_ascii=False,
-            indent=2,
-            allow_nan=False,
-            # Records built straight from a PoseDetection carry numpy arrays (keypoints,
-            # embeddings); the tracked path converts them, the image path does not. One
-            # converter here beats sprinkling .tolist() through every record builder.
-            default=_json_default,
-        ) + "\n",
-        encoding="utf-8",
-    )
-    if tracked_results:
-        (output_dir / "tracked_predictions.json").write_text(
-            json.dumps(tracked_results, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-            encoding="utf-8",
-        )
-    if filtered_results:
-        (output_dir / "predictions-filter.json").write_text(
-            json.dumps(filtered_results, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-            encoding="utf-8",
-        )
+    results_path = output_dir / "predictions.csv"
+    row_count = _write_predictions_csv(results, results_path, video_frame_counts)
     metadata_path = output_dir / "prediction_metadata.json"
     metadata_path.write_text(
         json.dumps({
@@ -1314,15 +1309,6 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             "model_type": context["project"].get("model_type"),
             "split": context.get("prediction_split"),
             "tracker": tracker_name,
-            "pose_filter": (
-                None if filter_method == "none" else {
-                    "method": filter_method,
-                    "window_length": filter_window,
-                    "polyorder": filter_polyorder,
-                    "confidence_threshold": filter_confidence,
-                    "max_gap": filter_max_gap,
-                }
-            ),
         }, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )

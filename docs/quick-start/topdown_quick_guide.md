@@ -73,7 +73,7 @@ than the deployment path produces.
 ### 5. Predict
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --split test
 ```
 

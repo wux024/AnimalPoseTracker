@@ -257,7 +257,8 @@ def render_overlay(
     return written
 
 
-def _place_camera(plotter, center, radius: float, view: Optional[Mapping[str, Any]] = None) -> None:
+def _place_camera(plotter, center, radius: float, view: Optional[Mapping[str, Any]] = None,
+                  zoom: float = 0.85) -> None:
     """Aim the 3D camera.
 
     ``view`` holds ``azimuth`` / ``elevation`` in degrees; the caller derives the baseline
@@ -278,7 +279,7 @@ def _place_camera(plotter, center, radius: float, view: Optional[Mapping[str, An
     plotter.camera.focal_point = center
     plotter.camera.up = (0.0, 0.0, 1.0)
     plotter.camera.parallel_projection = True
-    plotter.camera.parallel_scale = max(radius, 1e-6) * 0.85
+    plotter.camera.parallel_scale = max(radius, 1e-6) * float(zoom)
 
 
 def render_space(
@@ -293,6 +294,8 @@ def render_space(
     revolve: bool = False,
     degrees_per_frame: float = 1.5,
     images_dir: Optional[Path] = None,
+    view: Optional[Mapping[str, Any]] = None,
+    zoom: float = 0.85,
 ) -> int:
     """Draw shaded skeletons with VTK, the same renderer Anipose reaches through mayavi.
 
@@ -379,7 +382,7 @@ def render_space(
                 base = float(view.get("azimuth", SPACE_AZIMUTH))
                 frame_view = dict(view)
                 frame_view["azimuth"] = (base + step * float(degrees_per_frame)) % 360.0
-            _place_camera(plotter, center, radius, view=frame_view)
+            _place_camera(plotter, center, radius, view=frame_view, zoom=zoom)
             frame = np.asarray(plotter.screenshot(return_img=True))[:, :, :3][:, :, ::-1]
             if writer is None:
                 writer = _open_writer(Path(output), fps, (frame.shape[1], frame.shape[0]))

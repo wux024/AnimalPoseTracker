@@ -26,17 +26,17 @@ survives), `--track-match-thresh` (association cost), `--track-new-track-thresh`
 ### 1. Predict with tracking
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --output-dir results/predict/camA-tracked
+    --tracker bytetrack --output-dir results/pose2d/camA-tracked
 ```
 
 Three files can come out of one run:
 
 | File | Contents |
 |---|---|
-| `predictions.json` | per-frame, per-instance keypoints and scores |
-| `tracked_predictions.json` | the same records with a `track_id` added |
+| `predictions.csv` | per-frame, per-instance keypoints and scores |
+| `tracked_predictions.csv` | the same records with a `track_id` added |
 | `predictions-filter.json` | the smoothed sequence (only with `--pose-filter`) |
 
 Each video gets a fresh tracker instance, so track IDs are local to that video — ID 3 in one
@@ -45,10 +45,10 @@ file is not ID 3 in another.
 ### 2. Filter each track
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
     --tracker bytetrack --pose-filter median --filter-window 7 \
-    --output-dir results/predict/camA-filtered
+    --output-dir results/pose2d/camA-filtered
 ```
 
 `--pose-filter` is `median` (robust to single-frame outliers) or `savgol` (Savitzky-Golay,
@@ -74,7 +74,7 @@ import json
 from animalposetracker.tracking import create_tracker
 from animalposetracker.postprocessing.workflows import track_frame_predictions
 
-records = json.loads(open("results/predict/camA/predictions.json").read())
+records = json.loads(open("results/pose2d/camA/predictions.csv").read())
 tracker = create_tracker("ocsort")
 tracked = [
     {"frame": entry["frame"],

@@ -22,7 +22,7 @@ various behaviours. It manages multiple projects; each project is identified by 
 worker and the creation date, and it lives in a directory that holds four configuration
 files plus everything the stages write.
 
-A project does not depend on a particular model. The same `predictions.json`, the same
+A project does not depend on a particular model. The same `predictions.csv`, the same
 tracking records and the same 3D stage serve both model families, so switching the model
 changes one configuration key rather than the workflow.
 
@@ -108,10 +108,10 @@ desktop applications; step 8 needs a calibrated camera rig.
 | 2 | Label boxes, classes, keypoints and skeleton | `animalpose-annotator` |
 | 3 | Train | `animalpose-cli train` |
 | 4 | Validate on the validation split | `animalpose-cli val` |
-| 5 | Predict on images, videos or the test split | `animalpose-cli predict` |
+| 5 | Predict on images, videos or the test split | `animalpose-cli pose2d` |
 | 6 | Export to a deployment format | `animalpose-cli export` |
 | 7 | Run an exported artifact live | `animalpose-cli infer` |
-| 8 | Calibrate, triangulate, render 3D | `calibrate` / `pose3d` / `pose3d-render` |
+| 8 | Calibrate, triangulate, render 3D | `calibrate` / `pose3d` / `render-3d` |
 
 You can have as many projects on one machine as you wish. Each stage resumes from the
 project directory, so a run can be stopped and continued without re-deriving anything.
@@ -148,7 +148,7 @@ The top-down family needs boxes at every stage:
 - live inference takes them from `--detector-weights`, or from an artifact whose output
   schema carries detections.
 
-`animalpose-cli predict` and `animalpose-cli val` never load a detector on their own — the box
+`animalpose-cli pose2d` and `animalpose-cli val` never load a detector on their own — the box
 always comes from the labels or from the explicit detector argument. That is deliberate: it
 keeps the evaluation honest and the deployment explicit.
 

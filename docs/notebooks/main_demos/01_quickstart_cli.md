@@ -57,11 +57,11 @@ dataset descriptor, so numbers are comparable across runs on the same data.
 ### 5. Predict on new material
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
-`results/predict/predictions.json` records the keypoints per frame; the rendered video is
+`results/pose2d/predictions.csv` records the keypoints per frame; the rendered video is
 written beside it. Without `--source`, the worker predicts the configured `test` split.
 
 ### 6. Export

@@ -18,8 +18,8 @@ project.predict(
 
 This returns the selected output directory and starts the project prediction
 worker. After the worker finishes, the directory contains the original
-per-frame detections in `predictions.json`, confirmed tracks with `track_id` in
-`tracked_predictions.json`, and smoothed track coordinates in
+per-frame detections in `predictions.csv`, confirmed tracks with `track_id` in
+`tracked_predictions.csv`, and smoothed track coordinates in
 `predictions-filter.json`. The rendered video displays track IDs when
 tracking is enabled. Each video gets a new tracker instance, so track IDs are
 local to that video.
@@ -31,7 +31,7 @@ prediction still needs instance boxes; Python callers can supply a
 The same options can be kept in the project's `configs/runtime.yaml`:
 
 ```yaml
-predict:
+pose2d:
   tracking:
     enabled: true
     algorithm: bytetrack
@@ -70,9 +70,9 @@ cameras = {
 
 results_3d = project.triangulate(
     predictions_by_camera={
-        "left": "results/predict/left-camera/tracked_predictions.json",
-        "right": "results/predict/right-camera/tracked_predictions.json",
-        "top": "results/predict/top-camera/tracked_predictions.json",
+        "left": "results/pose2d/left-camera/tracked_predictions.csv",
+        "right": "results/pose2d/right-camera/tracked_predictions.csv",
+        "top": "results/pose2d/top-camera/tracked_predictions.csv",
     },
     cameras=cameras,
     source_by_camera={

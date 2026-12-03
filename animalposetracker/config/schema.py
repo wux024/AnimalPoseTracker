@@ -53,7 +53,7 @@ __all__ = [
 ]
 
 
-SCOPES: Tuple[str, ...] = ("train", "common", "predict", "export", "metrics")
+SCOPES: Tuple[str, ...] = ("train", "common", "pose2d", "export", "metrics")
 APPLY_MODES: Tuple[str, ...] = ("build", "live", "run_end")
 VISIBILITIES: Tuple[str, ...] = ("form", "advanced", "hidden")
 
@@ -215,9 +215,9 @@ FIELDS: Tuple[Field, ...] = (
     _f("bbox_rotation_factor", "train", "models.augmentation", float, "Box rotation factor (degrees)", visibility="advanced"),
 
     # predict -- pose NMS and TTA (moved here from the per-model validation block)
-    _f("oks_nms_threshold", "predict", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
-    _f("keypoint_score_threshold", "predict", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
-    _f("flip_tta", "predict", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
+    _f("oks_nms_threshold", "pose2d", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
+    _f("keypoint_score_threshold", "pose2d", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
+    _f("flip_tta", "pose2d", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
 
     # metrics -- scoring conventions shared by evaluate and predict
     _f("oks_area_mode", "metrics", "", str, "OKS area basis: annotation / bbox", visibility="advanced"),
@@ -238,32 +238,32 @@ FIELDS: Tuple[Field, ...] = (
     # ------------------------------------------------------------------
     # predict
     # ------------------------------------------------------------------
-    _f("source", "predict", "", str, "Default input source (image / video / directory / glob)", visibility="form", views=("infer",)),
-    _f("split", "predict", "", str, "Dataset split used when no source is given: auto / train / val / test", visibility="advanced"),
-    _f("confidence", "predict", "", float, "Prediction confidence threshold", apply="live", visibility="form", views=("infer", "evaluate")),
-    _f("iou", "predict", "", float, "Prediction NMS IoU", apply="live", visibility="form", views=("infer", "evaluate")),
-    _f("max_det", "predict", "", int, "Max detections per image", apply="live", visibility="form", views=("infer", "evaluate")),
-    _f("agnostic_nms", "predict", "", bool, "Class-agnostic NMS", apply="live", visibility="form", views=("infer", "evaluate")),
-    _f("keypoint_confidence", "predict", "", float, "Keypoint draw/filter threshold", apply="live", visibility="form"),
-    _f("dnn", "predict", "", bool, "Infer through the OpenCV DNN backend", visibility="advanced"),
-    _f("show_labels", "predict", "", bool, "Draw class labels", apply="live", visibility="form"),
-    _f("show_conf", "predict", "", bool, "Draw confidence", apply="live", visibility="form", views=("infer",)),
-    _f("show_boxes", "predict", "", bool, "Draw detection boxes", apply="live", visibility="form", views=("infer",)),
-    _f("show_keypoints", "predict", "", bool, "Draw keypoints", apply="live", visibility="form"),
-    _f("show_skeletons", "predict", "", bool, "Draw skeleton lines", apply="live", visibility="form", views=("infer",)),
-    _f("line_width", "predict", "", int, "Box/skeleton line width", apply="live", visibility="form", views=("infer",)),
-    _f("point_radius", "predict", "", int, "Keypoint radius", apply="live", visibility="form", views=("infer",)),
-    _f("enabled", "predict", "tracking", bool, "Cross-frame tracking switch", visibility="form", views=("infer",)),
-    _f("algorithm", "predict", "tracking", str, "Tracking algorithm (six options, e.g. bytetrack)", visibility="form", views=("infer",)),
-    _f("with_reid", "predict", "tracking", bool, "Appearance ReID in the tracker; needs a model", visibility="form", views=("infer",)),
-    _f("model", "predict", "tracking", str, "ReID model path (ONNX); \"auto\" is not supported", visibility="form", views=("infer",)),
-    _f("proximity_thresh", "predict", "tracking", float, "Spatial gate: box IoU required before appearance matching", visibility="advanced", views=("infer",)),
-    _f("appearance_thresh", "predict", "tracking", float, "Appearance gate: cosine similarity required to reconnect a track", visibility="advanced", views=("infer",)),
-    _f("method", "predict", "pose_filter", str, "Temporal smoothing method: none / median / savgol", apply="run_end", visibility="form", views=("infer",)),
-    _f("window_length", "predict", "pose_filter", int, "Smoothing window length in frames", apply="run_end", visibility="form", views=("infer",)),
-    _f("polyorder", "predict", "pose_filter", int, "Savitzky-Golay polynomial order", apply="run_end", visibility="form", views=("infer",)),
-    _f("max_gap", "predict", "pose_filter", int, "Maximum missing-frame gap to interpolate", apply="run_end", visibility="form", views=("infer",)),
-    _f("confidence_threshold", "predict", "pose_filter", float, "Filter confidence threshold; null = inherit keypoint_confidence", apply="run_end", visibility="form"),
+    _f("source", "pose2d", "", str, "Default input source (image / video / directory / glob)", visibility="form", views=("infer",)),
+    _f("split", "pose2d", "", str, "Dataset split used when no source is given: auto / train / val / test", visibility="advanced"),
+    _f("confidence", "pose2d", "", float, "Prediction confidence threshold", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("iou", "pose2d", "", float, "Prediction NMS IoU", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("max_det", "pose2d", "", int, "Max detections per image", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("agnostic_nms", "pose2d", "", bool, "Class-agnostic NMS", apply="live", visibility="form", views=("infer", "evaluate")),
+    _f("keypoint_confidence", "pose2d", "", float, "Keypoint draw/filter threshold", apply="live", visibility="form"),
+    _f("dnn", "pose2d", "", bool, "Infer through the OpenCV DNN backend", visibility="advanced"),
+    _f("show_labels", "pose2d", "", bool, "Draw class labels", apply="live", visibility="form"),
+    _f("show_conf", "pose2d", "", bool, "Draw confidence", apply="live", visibility="form", views=("infer",)),
+    _f("show_boxes", "pose2d", "", bool, "Draw detection boxes", apply="live", visibility="form", views=("infer",)),
+    _f("show_keypoints", "pose2d", "", bool, "Draw keypoints", apply="live", visibility="form"),
+    _f("show_skeletons", "pose2d", "", bool, "Draw skeleton lines", apply="live", visibility="form", views=("infer",)),
+    _f("line_width", "pose2d", "", int, "Box/skeleton line width", apply="live", visibility="form", views=("infer",)),
+    _f("point_radius", "pose2d", "", int, "Keypoint radius", apply="live", visibility="form", views=("infer",)),
+    _f("enabled", "pose2d", "tracking", bool, "Cross-frame tracking switch", visibility="form", views=("infer",)),
+    _f("algorithm", "pose2d", "tracking", str, "Tracking algorithm (six options, e.g. bytetrack)", visibility="form", views=("infer",)),
+    _f("with_reid", "pose2d", "tracking", bool, "Appearance ReID in the tracker; needs a model", visibility="form", views=("infer",)),
+    _f("model", "pose2d", "tracking", str, "ReID model path (ONNX); \"auto\" is not supported", visibility="form", views=("infer",)),
+    _f("proximity_thresh", "pose2d", "tracking", float, "Spatial gate: box IoU required before appearance matching", visibility="advanced", views=("infer",)),
+    _f("appearance_thresh", "pose2d", "tracking", float, "Appearance gate: cosine similarity required to reconnect a track", visibility="advanced", views=("infer",)),
+    _f("method", "pose2d", "pose_filter", str, "Temporal smoothing method: none / median / savgol", apply="run_end", visibility="form", views=("infer",)),
+    _f("window_length", "pose2d", "pose_filter", int, "Smoothing window length in frames", apply="run_end", visibility="form", views=("infer",)),
+    _f("polyorder", "pose2d", "pose_filter", int, "Savitzky-Golay polynomial order", apply="run_end", visibility="form", views=("infer",)),
+    _f("max_gap", "pose2d", "pose_filter", int, "Maximum missing-frame gap to interpolate", apply="run_end", visibility="form", views=("infer",)),
+    _f("confidence_threshold", "pose2d", "pose_filter", float, "Filter confidence threshold; null = inherit keypoint_confidence", apply="run_end", visibility="form"),
 
     # ------------------------------------------------------------------
     # export

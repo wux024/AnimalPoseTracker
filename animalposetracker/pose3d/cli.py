@@ -58,24 +58,10 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-views", type=int, default=2)
     parser.add_argument("--check-sync", action="store_true",
                         help="estimate the frame offset between cameras and refuse a mismatch")
-    parser.add_argument("--pose-filter", default="none", choices=["none", "median", "savgol"],
-                        help="temporal filter for the 3D sequence (writes poses3d-filter.json)")
-    parser.add_argument("--filter-window", type=int, default=5)
-    parser.add_argument("--filter-polyorder", type=int, default=2)
-    parser.add_argument("--filter-confidence", type=float)
-    parser.add_argument("--filter-max-gap", type=int, default=0)
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     project_dir = Path(args.config).expanduser().resolve().parent.parent
     pose_filter = None
-    if args.pose_filter != "none":
-        pose_filter = {
-            "method": args.pose_filter,
-            "window_length": args.filter_window,
-            "polyorder": args.filter_polyorder,
-            "confidence_threshold": args.filter_confidence,
-            "max_gap": args.filter_max_gap,
-        }
 
     try:
         report = reconstruct_project(
@@ -103,8 +89,9 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         f"{summary['points']} points ({summary['dropped_ratio'] * 100:.1f}% dropped) | "
         f"reprojection median {summary['reprojection_median_px']} px, p90 {summary['reprojection_p90_px']} px"
     )
-    print(f"wrote {Path(args.output or project_dir / 'results' / 'pose3d') / 'poses3d.json'}"
-          + (" (+ poses3d-filter.json)" if report["outputs"]["poses3d_filtered"] else ""))
+    print(f"wrote {Path(args.output or project_dir / 'results' / 'pose3d') / 'poses3d.csv'}"
+          + (" (+ poses3d-filter.csv)" if report["outputs"]["poses3d_filtered"] else ""))
+
     return 0
 
 

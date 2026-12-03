@@ -5,9 +5,9 @@ The last three tabs: **Predict**, **Export**, and — for 3D projects — **3D R
 ## Predict
 
 Pick a checkpoint and a source (video, folder, or the test split), then set the thresholds.
-The tab runs the same code as `animalpose-cli predict`:
+The tab runs the same code as `animalpose-cli pose2d`:
 
-- `predictions.json` — per-frame keypoints and scores;
+- `predictions.csv` — per-frame keypoints and scores;
 - rendered frames or a video — the overlay;
 - optionally a tracked and a filtered record file.
 
@@ -40,7 +40,7 @@ a stream, and writes `results/inference/records.json` plus a rendered video. The
 
 The tab appears only for a project created with the 3D option. Each row is a camera; double
 click a cell to pick that camera's calibration folder or video and its predictions file. The
-tab then runs `calibrate`, `pose3d` and `pose3d-render` with the live output in the page.
+tab then runs `calibrate`, `pose3d` and `render-3d` with the live output in the page.
 
 The commands it runs are the CLI's own — the tab only collects paths and numbers. What each
 one does, and how to check the result, is in [3D AnimalPoseTracker](../Overviewof3D.md).

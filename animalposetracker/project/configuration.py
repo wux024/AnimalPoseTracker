@@ -194,7 +194,7 @@ class ProjectConfigurationMixin:
         self.runtime_config = {
             "common": default_subtree("common"),
             "train": default_subtree("train"),
-            "predict": default_subtree("predict"),
+            "pose2d": default_subtree("pose2d"),
             "export": default_subtree("export"),
         }
         # One seed key, filled with the recipe's own value: the ViTPose configs seed at 21,

@@ -59,6 +59,14 @@ pip install -v -e ".[training,gui]"    # desktop: GUI + built-in training
 pip install -v -e ".[training]"        # headless server: CLI + built-in training
 ```
 
+Add `viz` when the 3D view is wanted — `render-2d`, `render-3d` and `render-combined` draw
+through VTK, which is about 90 MB and useless on a machine that only triangulates:
+
+```bash
+pip install -v -e ".[training,viz]"         # server that also renders
+pip install -v -e ".[training,gui,viz]"     # desktop that also renders
+```
+
 The `-e` (editable) install points the environment at the checkout, so source edits take
 effect without reinstalling. `-v` prints the dependency resolution, which is useful the
 first time.

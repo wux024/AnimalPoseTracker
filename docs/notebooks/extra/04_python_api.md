@@ -36,8 +36,8 @@ output_dir = project.predict(
 )
 ```
 
-The call returns the run directory. It holds `predictions.json` (per-frame detections),
-`tracked_predictions.json` (with `track_id`) and `predictions-filter.json` (smoothed) — the
+The call returns the run directory. It holds `predictions.csv` (per-frame detections),
+`tracked_predictions.csv` (with `track_id`) and `predictions-filter.json` (smoothed) — the
 same three files the CLI writes, with the same schema. Each video gets a fresh tracker, so
 track IDs are local to a video.
 
@@ -50,7 +50,7 @@ from animalposetracker.postprocessing.workflows import (
     track_frame_predictions, filter_tracked_video_records,
 )
 
-records = json.loads(open(output_dir / "predictions.json").read())
+records = json.loads(open(output_dir / "predictions.csv").read())
 tracker = create_tracker({"algorithm": "ocsort", "track_buffer": 45})
 tracked = [
     {"frame": entry["frame"],
@@ -78,8 +78,8 @@ cameras = {
 
 result = project.triangulate(
     predictions_by_camera={
-        "left": "results/predict/left/tracked_predictions.json",
-        "right": "results/predict/right/tracked_predictions.json",
+        "left": "results/pose2d/left/tracked_predictions.csv",
+        "right": "results/pose2d/right/tracked_predictions.csv",
     },
     cameras=cameras,
     identity_map={"left": {1: "mouse_a"}, "right": {4: "mouse_a"}},

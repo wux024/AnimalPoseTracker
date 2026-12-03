@@ -13,7 +13,7 @@ a 3D project, calibrating the rig, triangulating the 2D records, and rendering t
 - **A ChArUco board you can print.** The square and marker sizes set the world scale, so
   measure the print rather than trusting the nominal size.
 - **One prediction file per camera.** The triangulator reads
-  `results/predict/<camera>/predictions.json` by default.
+  `results/pose2d/<camera>/predictions.csv` by default.
 
 Public-benchmark projects are refused: they ship no multi-camera capture, so there is nothing
 to calibrate against.
@@ -45,7 +45,7 @@ projects/demo3d-me-AnimalRTPose-N-demo/
 ├── configs/
 │   └── cameras.yaml        written by `calibrate`, read by `pose3d`
 └── results/
-    └── pose3d/             poses3d.json, report.json, CSV, videos/
+    └── pose3d/             poses3d.csv, report.json, CSV, videos/
 ```
 
 An existing project can gain the stage later from **Tools → Enable 3D reconstruction for this
@@ -111,12 +111,12 @@ direction it slides tells you which camera is off.
 
 ### (4) Triangulate
 
-`pose3d` reads one `predictions.json` per camera and writes into `results/pose3d/`:
+`pose3d` reads one `predictions.csv` per camera and writes into `results/pose3d/`:
 
 | File | Contents |
 |---|---|
-| `poses3d.json` | Every frame with each instance's 3D keypoints, per-point confidence, validity, reprojection error and the contributing views |
-| `poses3d-filter.json` | The temporally filtered sequence, when `--pose-filter` is used |
+| `poses3d.csv` | Every frame with each instance's 3D keypoints, per-point confidence, validity, reprojection error and the contributing views |
+| `poses3d-filter.csv` | The temporally filtered sequence, when `--pose-filter` is used |
 | `report.json` | Calibration snapshot, thresholds, sync check and association statistics |
 
 ```bash
@@ -137,13 +137,13 @@ block takes 4.6 s, or 0.9 s with `--no-refine`; `report.json` records the settin
 `triangulation`.
 
 `--views camera=path` overrides the per-camera prediction file; by default each camera is
-read from `results/predict/<camera>/predictions.json`, which is why multi-camera prediction
+read from `results/pose2d/<camera>/predictions.csv`, which is why multi-camera prediction
 should write each camera into its own directory:
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --pose-filter median --output-dir results/predict/camA
+    --tracker bytetrack --pose-filter median --output-dir results/pose2d/camA
 ```
 
 #### Associating instances across cameras
@@ -156,45 +156,45 @@ animalpose-cli predict --config configs/runtime.yaml \
   or two animals crossing cannot swap identities. Cost is the Sampson distance, capped by
   `--max-sampson` (default 25 px).
 
-Each instance in `poses3d.json` records the chosen instance per camera (`view_indices`);
+Each instance in `poses3d.csv` records the chosen instance per camera (`view_indices`);
 `report.json` carries the match counts under `association_stats`.
 
 ### (5) Visualize
 
-`pose3d-render` turns the sequence into files for reading, plotting and watching:
+`render-2d`, `render-3d` and `render-combined` turn the sequence into videos, and
+`angles` writes the joint-angle table:
 
 ```bash
-animalpose-cli pose3d-render --config configs/runtime.yaml
-animalpose-cli pose3d-render --config configs/runtime.yaml --plot results/pose3d/trajectory.png
-animalpose-cli pose3d-render --config configs/runtime.yaml --video both
-animalpose-cli pose3d-render --config configs/runtime.yaml --filtered --video overlay --images
+animalpose-cli render-2d --config configs/runtime.yaml
+animalpose-cli render-3d --config configs/runtime.yaml --plot results/pose3d/trajectory.png
+animalpose-cli render-combined --config configs/runtime.yaml
+animalpose-cli angles --config configs/runtime.yaml
 ```
 
-| Output | Option | Path |
+| Output | Command | Path |
 |---|---|---|
-| CSV, one row per (frame, instance, keypoint) | default | `results/pose3d/poses3d.csv` |
-| JSON summary | `--summary-output` | next to the CSV |
-| Trajectory PNG for one instance | `--plot` | given path |
-| Reprojection video, cameras tiled | `--video overlay` | `results/pose3d/videos/poses3d-overlay.mp4` |
-| Revolving 3D view | `--video space` | `results/pose3d/videos/poses3d-space.mp4` |
-| Both | `--video both` | both files |
+| 2D overlay video, cameras tiled | `render-2d` | `results/pose3d/videos/poses3d-overlay.mp4` |
+| 3D view video | `render-3d` | `results/pose3d/videos/poses3d-space.mp4` |
+| Both videos | `render-combined` | both files |
+| Trajectory PNG for one instance | `render-3d --plot` | given path |
+| Joint angles, one row per frame | `angles` | `results/pose3d/angles.csv` |
 | One JPEG per frame | `--images` | `results/pose3d/images/` |
 
-`--filtered` reads `poses3d-filter.json` and writes into `videos-filter/` and
+`--filtered` reads `poses3d-filter.csv` and writes into `videos-filter/` and
 `images-filter/`. `--layout vertical` stacks the cameras instead of placing them side by
 side; `--stride` keeps every n-th frame; `--fps` sets the output rate.
 
 The overlay is the practical check on a calibration: each 3D keypoint is projected through
 the rig onto the frame that recorded it, so a correct rig lands the skeleton on the animal
 and a wrong one slides off. It needs the 2D predictions to come from videos (the command
-reads the source video named in each `predictions.json`); sequences predicted from image
+reads the source video named in each `predictions.csv`); sequences predicted from image
 folders can still be rendered with `--video space`.
 
 #### The same stage in the GUI
 
 The **3D Reconstruction** tab appears only for a project created with the 3D option. It
 lists the cameras, lets you double-click a cell to pick that camera's calibration folder or
-video and its predictions file, and runs `calibrate`, `pose3d` and `pose3d-render` with the
+video and its predictions file, and runs `calibrate`, `pose3d` and `render-3d` with the
 live output in the page. The commands it runs are the CLI's own; the page only collects the
 paths and numbers.
 

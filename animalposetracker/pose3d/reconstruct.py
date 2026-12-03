@@ -42,7 +42,64 @@ def _read_yaml(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
+def _prediction_records_csv(path: Path) -> List[Dict[str, Any]]:
+    """Rebuild per-frame records from the flat table ``predict`` writes.
+
+    One row per instance: ``source, frame, instance, bbox_*, score, kp{i}_x/y/conf``.
+    Rows are regrouped by (source, frame) because that is the shape triangulation wants
+    when several instances share a frame.
+    """
+    import csv
+
+    grouped: Dict[Tuple[str, int], Dict[str, Any]] = {}
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = reader.fieldnames or []
+        keypoint_indices = sorted({
+            int(name[2:-2]) for name in fields
+            if name.startswith("kp") and name.endswith("_x") and name[2:-2].isdigit()
+        })
+        for row in reader:
+            source = row.get("source") or ""
+            try:
+                frame = int(float(row.get("frame") or 0))
+            except ValueError:
+                continue
+            key = (source, frame)
+            record = grouped.setdefault(key, {"source": source, "frame": frame, "predictions": []})
+            keypoints = []
+            for index in keypoint_indices:
+                try:
+                    keypoints.append([
+                        float(row.get(f"kp{index}_x") or "nan"),
+                        float(row.get(f"kp{index}_y") or "nan"),
+                        float(row.get(f"kp{index}_conf") or "nan"),
+                    ])
+                except ValueError:
+                    keypoints.append([float("nan")] * 3)
+            bbox = None
+            try:
+                bbox = [float(row[f"bbox_{side}"]) for side in ("x1", "y1", "x2", "y2")]
+            except (KeyError, TypeError, ValueError):
+                bbox = None
+            score_text = row.get("score")
+            try:
+                score = float(score_text) if score_text not in (None, "") else None
+            except ValueError:
+                score = None
+            record["predictions"].append({
+                "bbox_xyxy": bbox,
+                "score": score,
+                "keypoints": keypoints,
+            })
+    if not grouped:
+        raise ValueError(f"{path} holds no prediction rows")
+    return [grouped[key] for key in sorted(grouped)]
+
+
 def _prediction_records(path: Path) -> List[Mapping[str, Any]]:
+    if path.suffix.lower() == ".csv":
+        return _prediction_records_csv(path)
     payload = _read_json(path)
     if isinstance(payload, Mapping):
         payload = payload.get("predictions") or payload.get("frames") or []
@@ -149,7 +206,7 @@ def reconstruct_project(
 
     view_paths: Dict[str, Path] = {}
     for camera in rig.cameras:
-        candidate = Path((views or {}).get(camera) or project / "results" / "predict" / camera / "predictions.json")
+        candidate = Path((views or {}).get(camera) or project / "results" / "pose2d" / camera / "predictions.csv")
         if not candidate.is_absolute():
             candidate = project / candidate
         view_paths[camera] = candidate
@@ -271,11 +328,10 @@ def reconstruct_project(
 
     target = Path(output_dir or project / "results" / "pose3d")
     target.mkdir(parents=True, exist_ok=True)
-    _atomic_write(target / "poses3d.json", {
-        "schema": SCHEMA,
-        "world_unit": rig.world_unit,
-        "frames": frames,
-    })
+    from .table import write_poses3d_csv
+
+    write_poses3d_csv({"schema": SCHEMA, "world_unit": rig.world_unit, "frames": frames},
+                      target / "poses3d.csv")
 
     filtered_path = None
     if pose_filter:
@@ -283,8 +339,9 @@ def reconstruct_project(
 
         method = str(pose_filter.get("method") or "none")
         if method != "none":
-            filtered_path = target / "poses3d-filter.json"
-            _atomic_write(filtered_path, _filtered_payload(frames, rig.world_unit, pose_filter))
+            filtered_path = target / "poses3d-filter.csv"
+            write_poses3d_csv(_filtered_payload(frames, rig.world_unit, pose_filter),
+                              filtered_path)
 
     report = {
         "schema": SCHEMA,
@@ -328,8 +385,8 @@ def reconstruct_project(
             "instances_per_camera": frames_per_camera,
         },
         "outputs": {
-            "poses3d": "poses3d.json",
-            "poses3d_filtered": "poses3d-filter.json" if filtered_path else None,
+            "poses3d": "poses3d.csv",
+            "poses3d_filtered": "poses3d-filter.csv" if filtered_path else None,
         },
     }
     _atomic_write(target / "report.json", report)

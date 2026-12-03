@@ -1179,11 +1179,55 @@ def run(argv=None) -> int:
     finally:
         if event_stream is not None:
             event_stream.close()
+            log_path = config.output_dir / "training.jsonl"
+            table_path = config.output_dir / "training.csv"
+            if _write_training_table(log_path, table_path):
+                print(f"wrote {table_path}", flush=True)
         if distributed_initialized:
             import torch
 
             if torch.distributed.is_initialized():
                 torch.distributed.destroy_process_group()
+
+
+def _write_training_table(jsonl_path: Path, csv_path: Path) -> int:
+    """Epoch rows from the JSON-lines event stream.
+
+    The stream stays JSON-lines because it is written as training runs, so a crash still
+    leaves the epochs that finished. The CSV is written once at the end from that stream:
+    a table for analysis, a log for recovery.
+    """
+    import csv
+    import json
+
+    if not jsonl_path.is_file():
+        return 0
+    rows = []
+    metric_keys = set()
+    with jsonl_path.open("r", encoding="utf-8") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if event.get("event") != "epoch_end":
+                continue
+            metrics = event.get("metrics") or {}
+            metric_keys.update(metrics)
+            row = {"epoch": event.get("epoch")}
+            row.update(metrics)
+            rows.append(row)
+    if not rows:
+        return 0
+    columns = ["epoch"] + sorted(metric_keys)
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(rows)
+    return len(rows)
 
 
 def main() -> None:

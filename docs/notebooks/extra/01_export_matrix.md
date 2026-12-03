@@ -60,12 +60,12 @@ pieces are missing — that is a dependency statement, not a crash.
 ### 4. Verify by predicting with the artifact
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/export/best.onnx --split val
 ```
 
 `--weights` accepts an exported artifact directly; the sidecar tells the worker how to
-preprocess and decode. Comparing this run's `predictions.json` against the `.pt` run is the
+preprocess and decode. Comparing this run's `predictions.csv` against the `.pt` run is the
 real export test — a format conversion that changes keypoints shows up here, not in the
 exporter's exit code.
 

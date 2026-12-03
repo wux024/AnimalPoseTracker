@@ -43,7 +43,7 @@ def camera_names(project_dir: Path | str) -> List[str]:
 
 def prediction_path(project_dir: Path | str, camera: str, filtered: bool = False) -> Path:
     """Where the 2D stage wrote this camera's predictions (filtered on request)."""
-    directory = Path(project_dir).expanduser() / "results" / "predict" / str(camera)
+    directory = Path(project_dir).expanduser() / "results" / "pose2d" / str(camera)
     return directory / ("predictions-filter.json" if filtered else "predictions.json")
 
 

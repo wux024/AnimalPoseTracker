@@ -41,12 +41,12 @@ board or a wrong square size. Re-running on the same rig later can reuse the len
 ### 3. Predict one file per camera
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --output-dir results/predict/camA
+    --tracker bytetrack --output-dir results/pose2d/camA
 ```
 
-Repeat per camera, each into its own `results/predict/<camera>/` directory — that layout is
+Repeat per camera, each into its own `results/pose2d/<camera>/` directory — that layout is
 what `pose3d` reads by default (`--views camera=path` overrides it). Tracking here is not
 decoration: tracked identities are what cross-camera association can trust.
 
@@ -64,13 +64,13 @@ dropped and re-solved per joint. Outputs land in `results/pose3d/`:
 
 | File | Contents |
 |---|---|
-| `poses3d.json` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
+| `poses3d.csv` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
 | `report.json` | calibration snapshot, thresholds, sync check, association statistics |
 
 ### 5. The overlay check
 
 ```bash
-animalpose-cli pose3d-render --config configs/runtime.yaml --video both
+animalpose-cli render-combined --config configs/runtime.yaml
 ```
 
 `--video overlay` projects the 3D keypoints back through the rig onto each camera's own

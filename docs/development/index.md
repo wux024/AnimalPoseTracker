@@ -42,7 +42,7 @@ config (schema + resolver)
 
 Two invariants keep it honest:
 
-- **one record schema** — `predictions.json` is the same file the 3D stage reads, the tracker
+- **one record schema** — `predictions.csv` is the same file the 3D stage reads, the tracker
   reads, and the inferencer writes;
 - **one decoder** — training, validation, prediction and deployment all call
   `postprocessing.output_decoders`, so a metric describes what ships.

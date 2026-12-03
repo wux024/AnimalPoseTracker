@@ -52,7 +52,7 @@ for entry in records:
         points = instance["keypoints"]
 ```
 
-The shape is the same one `predict` writes for `predictions.json`, which is why the tracking and
+The shape is the same one `predict` writes for `predictions.csv`, which is why the tracking and
 filtering stages can read either: they take records, not frames.
 
 ## Filtering the records

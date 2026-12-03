@@ -662,6 +662,54 @@ def _parse_views(values: Sequence[str]) -> List[View]:
     return views
 
 
+def _write_report_table(report, path: Path) -> None:
+    """One row per camera: intrinsics and extrinsics as columns.
+
+    A calibration is a handful of cameras with the same fields each, which is a table.
+    The board geometry and frame counts stay in the console output -- they are the same
+    for every row and would only repeat.
+    """
+    import csv
+
+    intrinsics = report.get("intrinsics") or {}
+    extrinsics = report.get("extrinsics") or {}
+    cameras = sorted(intrinsics)
+    columns = ["camera", "model", "rms_px", "fx", "fy", "cx", "cy",
+               "k1", "k2", "p1", "p2", "k3",
+               "r00", "r01", "r02", "r10", "r11", "r12", "r20", "r21", "r22",
+               "tx", "ty", "tz"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        for camera in cameras:
+            data = intrinsics[camera]
+            matrix = np.asarray(data.get("intrinsic"), dtype=float)
+            coefficients = list(np.asarray(data.get("coefficients") or [], dtype=float).reshape(-1))
+            row = {
+                "camera": camera,
+                "model": data.get("model"),
+                "rms_px": data.get("rms_px"),
+            }
+            if matrix.shape == (3, 3):
+                row.update({"fx": matrix[0, 0], "fy": matrix[1, 1],
+                            "cx": matrix[0, 2], "cy": matrix[1, 2]})
+            for index, name in enumerate(("k1", "k2", "p1", "p2", "k3")):
+                if index < len(coefficients):
+                    row[name] = coefficients[index]
+            extrude = extrinsics.get(camera) or {}
+            rotation = np.asarray(extrude.get("rotation"), dtype=float)
+            translation = np.asarray(extrude.get("translation"), dtype=float).reshape(-1)
+            if rotation.shape == (3, 3):
+                for i in range(3):
+                    for j in range(3):
+                        row[f"r{i}{j}"] = rotation[i, j]
+            for index, name in enumerate(("tx", "ty", "tz")):
+                if index < len(translation):
+                    row[name] = translation[index]
+            writer.writerow(row)
+
+
 def run(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="animalpose-cli calibrate",
@@ -781,7 +829,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
                 },
                 "metrics": metrics,
             }
-            Path(args.report).write_text(json.dumps(report, indent=2), encoding="utf-8")
+            _write_report_table(report, Path(args.report))
             print(f"wrote {args.report}", flush=True)
         return 0
     except (ValueError, FileNotFoundError, FileExistsError, CalibrationError, RuntimeError) as error:

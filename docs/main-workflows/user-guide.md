@@ -9,8 +9,10 @@ directory.
 ### Command line (the route this page follows)
 
 `animalpose-cli` exposes every stage as a subcommand — `create`, `load`, `train`, `val`,
-`predict`, `infer`, `export`, `calibrate`, `pose3d`, `pose3d-render`. Each takes `--help`,
+`calibrate`, `pose2d`, `filter-2d`, `pose3d`, `filter-3d`, `angles`, `render-2d`,
+`render-3d`, `render-combined`, `pipeline`, `infer`, `export`. Each takes `--help`,
 and each reads the project's `configs/runtime.yaml` unless a flag overrides it for that run.
+`pipeline` runs the offline stages in order; `--no-vis` skips the two videos.
 
 ```bash
 animalpose-cli --help
@@ -415,22 +417,22 @@ the ViT on the crop, and maps the SimCC points back to the source frame.
 ##### Code example
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --split test \
     --conf 0.25 --iou 0.7 --max-detections 300
 ```
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ \
     --conf 0.4 --no-show-boxes
 ```
 
 ##### What it writes
 
-`results/predict/`:
+`results/pose2d/`:
 
-- `predictions.json` — per-frame keypoints with scores;
+- `predictions.csv` — per-frame keypoints with scores;
 - `prediction_metadata.json` — the artifact, format, split and tracker the run used;
 - rendered images or videos, when the run draws them.
 
@@ -450,12 +452,12 @@ without touching the network:
   `deepocsort`, `fasttrack`, `tracktrack`;
 - **filtering** smooths each track: `median` for spikes, `savgol` for smooth drift.
 
-Both read `predictions.json` and write a sibling record file, leaving the original intact.
+Both read `predictions.csv` and write a sibling record file, leaving the original intact.
 
 ##### Code example
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ \
     --tracker bytetrack --track-track-buffer 45 \
     --pose-filter median --filter-window 7 --filter-confidence 0.3 --filter-max-gap 5
@@ -463,7 +465,7 @@ animalpose-cli predict --config configs/runtime.yaml \
 
 ##### What it writes
 
-- `tracked_predictions.json` — identities added;
+- `tracked_predictions.csv` — identities added;
 - `predictions-filter.json` — smoothed keypoints, with the parameters that produced them.
 
 ##### API Docs
@@ -479,7 +481,7 @@ There is no separate 2D trajectory plotting tool. The summaries that ship are:
 
 - training curves — `results/train/results.png`, written by `train`;
 - validation metrics — `results/val/metrics.json`, including the per-keypoint breakdown;
-- 3D trajectories — `animalpose-cli pose3d-render --plot`, for projects with a camera rig.
+- 3D trajectories — `animalpose-cli render-3d --plot`, for projects with a camera rig.
 
 For anything else, the records are plain JSON; read them with the API and plot with whatever
 you already use.
@@ -487,7 +489,7 @@ you already use.
 ##### Code example
 
 ```bash
-animalpose-cli pose3d-render --config configs/runtime.yaml --plot
+animalpose-cli render-3d --config configs/runtime.yaml --plot
 ```
 
 ##### API Docs
@@ -513,14 +515,14 @@ configurable, and the toggles are the same ones the inferencer uses.
 ##### Code example
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/clip.mp4 \
     --show-skeletons --show-keypoints --line-width 3 --point-radius 4
 ```
 
 ##### What it writes
 
-`results/predict/videos/` — the source video re-encoded with the overlay drawn.
+`results/pose2d/videos/` — the source video re-encoded with the overlay drawn.
 
 ##### API Docs
 

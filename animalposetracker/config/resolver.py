@@ -47,7 +47,7 @@ __all__ = [
 RUNTIME_CONFIG_RELATIVE = "configs/runtime.yaml"
 
 #: Scopes whose project-file keys are checked against the registry one by one.
-_STRICT_SCOPES: Tuple[str, ...] = ("common", "predict", "export")
+_STRICT_SCOPES: Tuple[str, ...] = ("common", "pose2d", "export")
 
 
 class ConfigFormatError(ValueError):

@@ -6,23 +6,23 @@ and across cameras — and what the toolbox does about each.
 
 ## Pose records as the tracking input
 
-Everything starts from `predictions.json`, one per camera:
+Everything starts from `predictions.csv`, one per camera:
 
 ```bash
-animalpose-cli predict --config configs/runtime.yaml \
+animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --pose-filter median --output-dir results/predict/camA
+    --tracker bytetrack --pose-filter median --output-dir results/pose2d/camA
 ```
 
 Three files can come out of one prediction run:
 
 | File | Contents |
 |---|---|
-| `predictions.json` | per-frame, per-instance keypoints and scores |
-| `tracked_predictions.json` | the same records with a track id added |
+| `predictions.csv` | per-frame, per-instance keypoints and scores |
+| `tracked_predictions.csv` | the same records with a track id added |
 | `predictions-filter.json` | the smoothed sequence |
 
-The 3D stage reads `predictions.json` by default; point `--views camera=path` at a tracked or
+The 3D stage reads `predictions.csv` by default; point `--views camera=path` at a tracked or
 filtered file when you want those identities to carry into 3D.
 
 ## Trackers
@@ -63,7 +63,7 @@ lines point at the wrong place and every match fails.
 
 ## Identity in the output
 
-Each instance in `poses3d.json` records `view_indices` — the instance index chosen in each
+Each instance in `poses3d.csv` records `view_indices` — the instance index chosen in each
 camera. That is the audit trail: if a 3D skeleton jumps, `view_indices` shows which camera's
 detection changed.
 
@@ -91,17 +91,17 @@ back through the rig, so the camera where the skeleton slides off is the one to 
 ```bash
 # 1. predict each camera into its own directory, with tracking and filtering
 for cam in camA camB camC; do
-  animalpose-cli predict --config configs/runtime.yaml \
+  animalpose-cli pose2d --config configs/runtime.yaml \
       --weights results/train/weights/best.pt --source videos/$cam.mp4 \
       --tracker bytetrack --pose-filter median \
-      --output-dir results/predict/$cam
+      --output-dir results/pose2d/$cam
 done
 
 # 2. associate and triangulate
 animalpose-cli pose3d --config configs/runtime.yaml --association epipolar --check-sync
 
 # 3. inspect
-animalpose-cli pose3d-render --config configs/runtime.yaml --video overlay --images
+animalpose-cli render-2d --config configs/runtime.yaml --images
 ```
 
 Step 3 is the check that matters: if the skeleton lands on the animal in every view, the

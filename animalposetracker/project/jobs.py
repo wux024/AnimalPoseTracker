@@ -152,7 +152,7 @@ class ProjectJobsMixin:
         if not output_root.is_absolute():
             output_root = self._project_path / output_root
         self.prediction_output_dir = unique_output_directory(
-            output_root / "predict",
+            output_root / "pose2d",
             exist_ok=bool(self.get_runtime_value("common.exist_ok", False)),
         )
         cmd = [

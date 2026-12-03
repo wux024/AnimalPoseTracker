@@ -38,8 +38,12 @@ COLUMNS = [
 
 
 def load_poses(path: Path) -> Dict[str, object]:
-    """Read and minimally validate a ``poses3d.json`` document."""
+    """Read a ``poses3d`` document, JSON or the CSV table the pipeline now writes."""
     path = Path(path)
+    if path.suffix.lower() == ".csv":
+        from .table import read_poses3d_csv
+
+        return read_poses3d_csv(path)
     payload = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(payload, Mapping) or not isinstance(payload.get("frames"), list):
         raise ValueError(f"{path} is not a pose3d payload (missing a 'frames' list)")
@@ -149,17 +153,45 @@ def summarize(payload: Mapping[str, object]) -> Dict[str, object]:
 
 
 def write_csv(payload: Mapping[str, object], path: Path, include_invalid: bool = False) -> int:
-    """Write the flat table and return the number of rows."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    count = 0
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+    """Write the wide table: one row per frame and instance, one column group per keypoint."""
+    from .table import write_poses3d_csv
+
+    del include_invalid  # a rejected point is an empty cell group in the wide layout
+    return write_poses3d_csv(payload, path)
+
+
+def write_csv_with_angles(payload: Mapping[str, object], path: Path,
+                          angle_columns: Sequence[str],
+                          angle_rows: Sequence[Mapping[str, object]]) -> int:
+    """Coordinates and joint angles in one wide table, keyed by (frame, instance).
+
+    An angle is a column of the 3D table, not a separate artefact: keeping it beside the
+    coordinates means a reader never has to join two files on frame numbers and hope the
+    row orders agree.
+    """
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    from .table import write_poses3d_csv
+
+    temporary = destination.with_name(f"{destination.name}.tmp")
+    write_poses3d_csv(payload, temporary)
+    by_row = {(int(row["frame"]), int(row["instance"])): row for row in angle_rows}
+    with temporary.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fields = list(reader.fieldnames or []) + [name for name in angle_columns
+                                                  if name not in (reader.fieldnames or [])]
+        rows = list(reader)
+    for row in rows:
+        angle_row = by_row.get((int(row["frame"]), int(row["instance"])))
+        if angle_row:
+            for name in angle_columns:
+                row[name] = angle_row.get(name)
+    with destination.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
-        for row in iter_rows(payload, include_invalid):
-            writer.writerow(row)
-            count += 1
-    return count
+        writer.writerows(rows)
+    temporary.unlink(missing_ok=True)
+    return len(rows)
 
 
 def write_plot(payload: Mapping[str, object], path: Path, instance: int = 0) -> None:
@@ -215,9 +247,9 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         ),
     )
     parser.add_argument("--config", default="configs/runtime.yaml", help="project runtime config")
-    parser.add_argument("--poses", help="explicit path to poses3d.json or poses3d-filter.json")
+    parser.add_argument("--poses", help="explicit path to poses3d.csv or poses3d-filter.csv")
     parser.add_argument("--filtered", action="store_true",
-                        help="read results/pose3d/poses3d-filter.json instead of poses3d.json")
+                        help="read results/pose3d/poses3d-filter.csv instead of poses3d.csv")
     parser.add_argument("--output", help="CSV path (default: next to the input, .csv)")
     parser.add_argument("--include-invalid", action="store_true", help="keep invalid keypoints in the CSV")
     parser.add_argument("--summary", action="store_true", help="print the JSON summary to stdout")
@@ -247,6 +279,9 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
                         help="camera whose calibrated pose drives the 3D view (default: camA); "
                              "the view then matches what that camera saw, so the 3D skeleton "
                              "lines up with the 2D overlay")
+    parser.add_argument("--angles",
+                        help="write per-frame joint angles to this CSV; hinges are inferred "
+                             "from the skeleton unless dataset.yaml lists explicit angles")
     parser.add_argument("--azimuth", type=float, default=0.0,
                         help="degrees to rotate the 3D view around the vertical axis, added to "
                              "the calibrated camera angle (default: 0, no offset)")
@@ -260,7 +295,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         if args.poses:
             poses_path = Path(args.poses).expanduser()
         else:
-            name = "poses3d-filter.json" if args.filtered else "poses3d.json"
+            name = "poses3d-filter.csv" if args.filtered else "poses3d.csv"
             poses_path = project / "results" / "pose3d" / name
             if args.filtered and not poses_path.is_file():
                 raise FileNotFoundError(
@@ -283,6 +318,17 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         if args.video != "none":
             for path, frames in _render_videos(payload, project, args):
                 print(f"wrote {path} ({frames} frames)")
+        if args.angles:
+            from .angles import compute_angles
+
+            declared = _configured_angles(project)
+            if declared:
+                angle_columns, angle_rows = compute_angles(payload, declared)
+                written_rows = write_csv_with_angles(
+                    payload, Path(args.angles).expanduser(), angle_columns, angle_rows
+                )
+                print(f"wrote {args.angles} ({written_rows} rows, "
+                      f"{len(angle_columns)} angle columns)")
         print(
             f"pose3d-render: {rows} rows from {summary['frames']} frames, "
             f"{summary['instances']} instances ({summary['dropped_ratio'] * 100:.1f}% dropped) | "
@@ -300,17 +346,66 @@ def _view_records(project: Path, rig, views: Sequence[str]) -> dict:
 
     paths = _parse_views(views)
     if not paths:
-        paths = {camera: project / "results" / "predict" / camera / "predictions.json"
+        paths = {camera: project / "results" / "pose2d" / camera / "predictions.csv"
                  for camera in rig.cameras}
     records = {}
     for camera, path in paths.items():
         path = Path(path)
-        if path.is_file():
-            payload = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(payload, dict):
-                payload = payload.get("predictions") or payload.get("frames") or []
-            records[camera] = [record for record in payload if isinstance(record, dict)]
+        if not path.is_file():
+            continue
+        if path.suffix.lower() == ".csv":
+            from .reconstruct import _prediction_records
+
+            records[camera] = list(_prediction_records(path))
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(payload, dict):
+            payload = payload.get("predictions") or payload.get("frames") or []
+        records[camera] = [record for record in payload if isinstance(record, dict)]
     return records
+
+
+def _configured_angles(project: Path) -> Optional[Dict[str, List[Any]]]:
+    """Angle definitions from dataset.yaml, written with keypoint names like Anipose.
+
+    ``mcp_pip: [mcp, pip, dip]`` reads better than ``mcp_pip: [1, 2, 3]``: the names are
+    already in the file, and counting indices is how the wrong joint gets measured.
+    Indices are still accepted for a keypoint that was never named.
+    """
+    import yaml
+
+    path = project / "configs" / "dataset.yaml"
+    if not path.is_file():
+        return None
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    angles = data.get("angles")
+    if not angles:
+        return None
+    names = data.get("keypoint_names") or []
+    lookup = {str(name): index for index, name in enumerate(names)}
+
+    def to_index(value: Any) -> int:
+        if isinstance(value, int):
+            return int(value)
+        text_value = str(value)
+        if text_value.lstrip("-").isdigit():
+            return int(text_value)
+        if text_value in lookup:
+            return lookup[text_value]
+        raise ValueError(
+            f"angle definition names unknown keypoint '{text_value}'; "
+            f"keypoint_names has {len(lookup)} entries"
+        )
+
+    items = angles.items() if isinstance(angles, Mapping) else enumerate(angles)
+    resolved: Dict[str, List[int]] = {}
+    for name, spec in items:
+        values = [to_index(value) for value in spec]
+        if len(values) != 3:
+            raise ValueError(f"angle '{name}' must name three keypoints, got {spec!r}")
+        label = str(name) if isinstance(angles, Mapping) else f"angle_{values[0]}_{values[1]}_{values[2]}"
+        resolved[label] = values
+    return resolved
 
 
 def _render_videos(payload, project: Path, args) -> list:
@@ -346,6 +441,7 @@ def _render_videos(payload, project: Path, args) -> list:
             payload, target, skeleton=skeleton, images_dir=image_dir, fps=args.fps,
             stride=args.stride, width=args.width, height=args.height,
             revolve=bool(args.revolve), view=view,
+            zoom=float(getattr(args, "zoom", 0.85)),
         )))
     return written
 
@@ -371,6 +467,8 @@ def _space_view(project: Path, args, rig, load_camera_rig):
     Every argument defaults to ``None`` and only replaces the axis it names, the same rule
     the rest of the CLI follows: an unset flag changes nothing.
     """
+    from .render import SPACE_AZIMUTH, SPACE_ELEVATION
+
     view: dict = {}
     calibration_path = Path(args.calibration or project / "configs" / "cameras.yaml")
     if calibration_path.is_file():
