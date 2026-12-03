@@ -1,0 +1,4 @@
+# Which optional stages `animalpose-cli pipeline` runs.
+filter_2d: false
+filter_3d: false
+angles: true

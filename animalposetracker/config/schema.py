@@ -53,7 +53,7 @@ __all__ = [
 ]
 
 
-SCOPES: Tuple[str, ...] = ("train", "common", "pose2d", "export", "metrics")
+SCOPES: Tuple[str, ...] = ("train", "common", "pose2d", "export", "metrics", "pipeline")
 APPLY_MODES: Tuple[str, ...] = ("build", "live", "run_end")
 VISIBILITIES: Tuple[str, ...] = ("form", "advanced", "hidden")
 
@@ -218,6 +218,14 @@ FIELDS: Tuple[Field, ...] = (
     _f("oks_nms_threshold", "pose2d", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
     _f("keypoint_score_threshold", "pose2d", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
     _f("flip_tta", "pose2d", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
+
+    # pipeline -- which optional stages `pipeline` runs
+    _f("filter_2d", "pipeline", "", bool,
+       "Run filter-2d between pose2d and pose3d", visibility="advanced"),
+    _f("filter_3d", "pipeline", "", bool,
+       "Run filter-3d after pose3d", visibility="advanced"),
+    _f("angles", "pipeline", "", bool,
+       "Run angles after pose3d", visibility="advanced"),
 
     # metrics -- scoring conventions shared by evaluate and predict
     _f("oks_area_mode", "metrics", "", str, "OKS area basis: annotation / bbox", visibility="advanced"),

@@ -37,7 +37,7 @@ DEFAULTS_DIR = Path(TRAINING_CFG_PATH).parent
 #: `train.runtime.seed` key, so a project has a single seed to read and edit.
 MODEL_SEED_DEFAULTS: Dict[str, int] = {"AnimalViTPose": 21}
 
-_RUNTIME_SCOPES: Tuple[str, ...] = ("common", "pose2d", "export", "metrics")
+_RUNTIME_SCOPES: Tuple[str, ...] = ("common", "pose2d", "export", "pipeline", "metrics")
 
 
 @lru_cache(maxsize=None)

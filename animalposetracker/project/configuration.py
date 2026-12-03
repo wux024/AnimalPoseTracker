@@ -196,6 +196,7 @@ class ProjectConfigurationMixin:
             "train": default_subtree("train"),
             "pose2d": default_subtree("pose2d"),
             "export": default_subtree("export"),
+            "pipeline": default_subtree("pipeline"),
         }
         # One seed key, filled with the recipe's own value: the ViTPose configs seed at 21,
         # and a project that wants another number edits the same line everyone else edits.
