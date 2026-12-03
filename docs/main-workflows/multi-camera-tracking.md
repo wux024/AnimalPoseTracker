@@ -6,24 +6,17 @@ and across cameras — and what the toolbox does about each.
 
 ## Pose records as the tracking input
 
-Everything starts from `predictions.csv`, one per camera:
+Everything starts from one table per camera, named after the video:
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --pose-filter median --output-dir results/pose2d/camA
+animalpose-cli pose2d                  # every video under sources/videos
+animalpose-cli pose2d --clips hand_0   # one recording only
+animalpose-cli pose2d --render-2d      # also draw the keypoints back onto the source
 ```
 
-Three files can come out of one prediction run:
-
-| File | Contents |
-|---|---|
-| `predictions.csv` | per-frame, per-instance keypoints and scores |
-| `tracked_predictions.csv` | the same records with a track id added |
-| `predictions-filter.json` | the smoothed sequence |
-
-The 3D stage reads `predictions.csv` by default; point `--views camera=path` at a tracked or
-filtered file when you want those identities to carry into 3D.
+One table comes out of a prediction run: `hand_0_camA.csv`, with per-frame and
+per-instance keypoints and scores. Smoothing is a separate step that writes a sibling
+`hand_0_camA-filter.csv`; `pose3d --filtered` reads those instead of the raw tables.
 
 ## Trackers
 
@@ -63,7 +56,7 @@ lines point at the wrong place and every match fails.
 
 ## Identity in the output
 
-Each instance in `poses3d.csv` records `view_indices` — the instance index chosen in each
+Each instance in `hand_0.csv` records `view_indices` — the instance index chosen in each
 camera. That is the audit trail: if a 3D skeleton jumps, `view_indices` shows which camera's
 detection changed.
 
@@ -89,16 +82,14 @@ back through the rig, so the camera where the skeleton slides off is the one to 
 ## Putting it together
 
 ```bash
-# 1. predict each camera into its own directory, with tracking and filtering
-for cam in camA camB camC; do
-  animalpose-cli pose2d --config configs/runtime.yaml \
-      --weights results/train/weights/best.pt --source videos/$cam.mp4 \
-      --tracker bytetrack --pose-filter median \
-      --output-dir results/pose2d/$cam
-done
+# 1. predict every camera; one table per clip and camera
+animalpose-cli pose2d
 
-# 2. associate and triangulate
-animalpose-cli pose3d --config configs/runtime.yaml --association epipolar --check-sync
+# 2. optional: smooth the 2D tables
+animalpose-cli filter-2d --method savgol --window 5
+
+# 3. associate and triangulate
+animalpose-cli pose3d --association epipolar --check-sync
 
 # 3. inspect
 animalpose-cli render-2d --config configs/runtime.yaml --images

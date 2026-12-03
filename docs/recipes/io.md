@@ -7,15 +7,15 @@
 - `val` — the same, plus a checkpoint
 - `predict` — a checkpoint, a split or `--source`
 - `infer` — an exported artifact and `infer.yaml`
-- `pose3d` — one `predictions.csv` per camera and `cameras.yaml`
+- `pose3d` — one `hand_0_camA.csv` per camera and `cameras.yaml`
 
 ## What each stage writes
 
 - `results/train/` — `weights/best.pt`, `last.pt`, `training.jsonl`, `results.png`
 - `results/val/` — `metrics.json`
-- `results/pose2d/` — `predictions.csv`, `prediction_metadata.json`, renders
+- `results/pose2d/` — `hand_0_camA.csv`, `prediction_metadata.json`, renders
 - `results/inference/` — `records.json`, `output.avi`
-- `results/pose3d/` — `poses3d.csv`, `report.json`, CSV, videos
+- `results/pose3d/` — `hand_0.csv`, `report.json`, CSV, videos
 - `results/export/` — `<model>.<format>` plus the `.json` sidecar
 
 ## Directory conventions

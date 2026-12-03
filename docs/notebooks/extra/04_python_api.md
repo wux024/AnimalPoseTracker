@@ -1,8 +1,7 @@
 # Driving the pipeline from Python
 
-Everything the CLI does is a thin layer over a small API. This walkthrough drives one
-project end to end — open it, train, predict with tracking, filter, triangulate, export —
-without touching the command line.
+The command line is a thin shell over functions you can call directly. Every subcommand
+takes its flags as a list, so anything that works in the terminal works here.
 
 ## Opening a project
 
@@ -10,98 +9,76 @@ without touching the command line.
 from animalposetracker.project.api import AnimalPoseTrackerProject
 
 project = AnimalPoseTrackerProject()
-project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
+project.load_project_config("projects/demo-user-AnimalRTPose-N-20261203/project.yaml")
+project.print_project_info()
 ```
 
-`load_project_config` reads the project file and its three `configs/` companions; the object
-now carries the dataset description, the model family and the runtime settings.
+`load_project_config` reads `project.yaml` and its three `configs/` companions; the object
+then carries the dataset description, the model family and the runtime settings.
+
+## Creating one
+
+```python
+project = AnimalPoseTrackerProject()
+project.local_path = "projects/demo"
+project.create_new_project()
+project.enable_pose3d()
+```
+
+`create_new_project` writes `configs/dataset.yaml` and `configs/runtime.yaml`;
+`enable_pose3d` adds the multi-camera configuration and an empty `configs/cameras.yaml`.
 
 ## Training and validating
 
 ```python
-project.train()      # runs the configured training; writes results/train/
-project.evaluate()   # validates the best checkpoint; writes results/val/metrics.json
+project.train()       # blocks; writes results/train/
+project.evaluate()    # writes results/val/metrics.json
+project.resume("results/train/weights/last.pt")
 ```
 
-Both are blocking calls over the same engine the CLI drives. `project.resume(path)` continues
-from `results/train/weights/last.pt`, or from the checkpoint you pass.
+These shell out to the same engine the CLI drives, so the console output and the files
+under `results/` are identical.
 
-## Prediction with tracking and filtering
+## Predicting
 
 ```python
-output_dir = project.predict(
-    inference_source="videos/camA.mp4",
-    tracker="bytetrack",
-    pose_filter="median",
+output = project.predict(inference_source="sources/videos")
+```
+
+Returns `results/pose2d`, holding one table per clip and camera (`hand_0_camA.csv`).
+Tracking and smoothing are no longer part of prediction; call the stages below when you
+need them.
+
+## Any stage, directly
+
+Each subcommand is a function that takes its flags as a list:
+
+```python
+from animalposetracker.prediction.cli import run as pose2d
+from animalposetracker.postprocessing.filter_cli import run as filters
+from animalposetracker.pose3d.cli import run as pose3d
+from animalposetracker.pose3d.angles_cli import run as angles
+from animalposetracker.pose3d.render_cli import run as render
+
+pose2d(["--config", "configs/runtime.yaml", "--clips", "hand_0", "--render-2d"])
+filters("2d", ["--config", "configs/runtime.yaml", "--method", "savgol", "--window", "5"])
+pose3d(["--config", "configs/runtime.yaml", "--filtered", "--render-3d"])
+angles(["--config", "configs/runtime.yaml"])
+render("3d", ["--config", "configs/runtime.yaml", "--clips", "hand_0"])
+```
+
+## Triangulating in memory
+
+For a one-off check that does not need the project layout:
+
+```python
+from animalposetracker.postprocessing.workflows import triangulate_multiview_predictions
+
+result = triangulate_multiview_predictions(
+    predictions_by_camera={"left": left_records, "right": right_records},
+    cameras={"left": left_calibration, "right": right_calibration},
 )
 ```
 
-The call returns the run directory. It holds `predictions.csv` (per-frame detections),
-`tracked_predictions.csv` (with `track_id`) and `predictions-filter.json` (smoothed) — the
-same three files the CLI writes, with the same schema. Each video gets a fresh tracker, so
-track IDs are local to a video.
-
-The same records can be re-associated or re-smoothed without touching the network:
-
-```python
-import json
-from animalposetracker.tracking import create_tracker
-from animalposetracker.postprocessing.workflows import (
-    track_frame_predictions, filter_tracked_video_records,
-)
-
-records = json.loads(open(output_dir / "predictions.csv").read())
-tracker = create_tracker({"algorithm": "ocsort", "track_buffer": 45})
-tracked = [
-    {"frame": entry["frame"],
-     "predictions": track_frame_predictions(entry["predictions"], tracker, entry["frame"])}
-    for entry in records
-]
-smoothed = filter_tracked_video_records(tracked, method="savgol", window_length=7)
-```
-
-`track_frame_predictions` is the exact function the CLI feeds one frame at a time;
-`filter_tracked_video_records` smooths each track independently and never synthesizes
-detections for missed frames.
-
-## Multi-camera triangulation
-
-With one tracked prediction file per synchronized camera:
-
-```python
-from animalposetracker.pose3d import CameraCalibration
-
-cameras = {
-    "left": CameraCalibration.from_mapping(left_calibration),
-    "right": CameraCalibration.from_mapping(right_calibration),
-}
-
-result = project.triangulate(
-    predictions_by_camera={
-        "left": "results/pose2d/left/tracked_predictions.csv",
-        "right": "results/pose2d/right/tracked_predictions.csv",
-    },
-    cameras=cameras,
-    identity_map={"left": {1: "mouse_a"}, "right": {4: "mouse_a"}},
-)
-```
-
-`identity_map` translates camera-local track IDs to shared animal names — with one animal
-per camera it can be omitted. The result carries one triangulated sequence per identity:
-XYZ, confidence, reprojection error, view counts. Calibration, synchronization and the
-identity mapping are inputs to this stage; it does not estimate them.
-
-## Exporting
-
-```python
-project.export(format="onnx")
-```
-
-Same exporter as the CLI: the artifact and its sidecar land under `results/export/`, and the
-sidecar is what makes the artifact runnable by `infer` without a project.
-
-## Where to go next
-
-- [Pose analysis workflow](../../recipes/post.md) — the prediction/tracking/3D API with the
-  configuration-level options.
-- [3D AnimalPoseTracker](../../Overviewof3D.md) — what the triangulation stage assumes.
+This is the function the `pose3d` command wraps; it takes already-loaded records and
+calibrations rather than paths.

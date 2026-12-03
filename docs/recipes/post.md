@@ -18,8 +18,8 @@ project.predict(
 
 This returns the selected output directory and starts the project prediction
 worker. After the worker finishes, the directory contains the original
-per-frame detections in `predictions.csv`, confirmed tracks with `track_id` in
-`tracked_predictions.csv`, and smoothed track coordinates in
+per-frame detections in `hand_0_camA.csv`, confirmed tracks with `track_id` in
+`tracked_hand_0_camA.csv`, and smoothed track coordinates in
 `predictions-filter.json`. The rendered video displays track IDs when
 tracking is enabled. Each video gets a new tracker instance, so track IDs are
 local to that video.
@@ -70,9 +70,9 @@ cameras = {
 
 results_3d = project.triangulate(
     predictions_by_camera={
-        "left": "results/pose2d/left-camera/tracked_predictions.csv",
-        "right": "results/pose2d/right-camera/tracked_predictions.csv",
-        "top": "results/pose2d/top-camera/tracked_predictions.csv",
+        "left": "results/pose2d/left-camera/tracked_hand_0_camA.csv",
+        "right": "results/pose2d/right-camera/tracked_hand_0_camA.csv",
+        "top": "results/pose2d/top-camera/tracked_hand_0_camA.csv",
     },
     cameras=cameras,
     source_by_camera={

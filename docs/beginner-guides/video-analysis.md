@@ -7,7 +7,7 @@ The last three tabs: **Predict**, **Export**, and — for 3D projects — **3D R
 Pick a checkpoint and a source (video, folder, or the test split), then set the thresholds.
 The tab runs the same code as `animalpose-cli pose2d`:
 
-- `predictions.csv` — per-frame keypoints and scores;
+- `hand_0_camA.csv` — per-frame keypoints and scores;
 - rendered frames or a video — the overlay;
 - optionally a tracked and a filtered record file.
 

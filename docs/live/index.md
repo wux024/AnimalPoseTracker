@@ -13,7 +13,7 @@ The deployment-side counterpart of `predict`:
 | needs PyTorch | yes | no |
 | needs a project | yes | no |
 | sources | images, folders, splits | camera, video, stream |
-| output | `predictions.csv` + renders | `records.json` + renders |
+| output | `hand_0_camA.csv` + renders | `records.json` + renders |
 
 `infer` refuses `.pt` checkpoints — export first. That keeps the deployment path free of the
 training stack, which is what makes an artifact portable.

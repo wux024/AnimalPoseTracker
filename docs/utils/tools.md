@@ -48,8 +48,8 @@ Writes the data half of a DeepLabCut multi-animal benchmark submission (Lauer et
 The loader class itself belongs in the benchmark repository, not here.
 
 ```bash
-python tools/dlc_benchmark.py --predictions results/pose2d/predictions.csv \
-    --dataset-yaml configs/dataset.yaml --output trimouse-predictions.csv
+python tools/dlc_benchmark.py --predictions results/pose2d/hand_0_camA.csv \
+    --dataset-yaml configs/dataset.yaml --output trimouse-hand_0_camA.csv
 ```
 
 Image names default to `<folder>_<file>`, matching the benchmark's flat

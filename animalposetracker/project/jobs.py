@@ -151,10 +151,11 @@ class ProjectJobsMixin:
         output_root = Path(self.get_runtime_value("common.project", "results")).expanduser()
         if not output_root.is_absolute():
             output_root = self._project_path / output_root
-        self.prediction_output_dir = unique_output_directory(
-            output_root / "pose2d",
-            exist_ok=bool(self.get_runtime_value("common.exist_ok", False)),
-        )
+        # Inference writes tables and overwrites them on rerun; smoothing is a separate
+        # stage now, so tracker and pose_filter are no longer flags here.
+        self.prediction_output_dir = output_root / "pose2d"
+        if tracker or pose_filter:
+            print("tracker/pose_filter no longer belong to pose2d; run filter-2d afterwards")
         cmd = [
             sys.executable,
             "-m",
@@ -163,7 +164,7 @@ class ProjectJobsMixin:
             "configs/runtime.yaml",
             "--weights",
             str(model_path),
-            "--output-dir",
+            "--project",
             str(self.prediction_output_dir),
         ]
         if inference_source is not None:
@@ -176,10 +177,6 @@ class ProjectJobsMixin:
         prediction_split = split or self.get_runtime_value("predict.split")
         if prediction_split:
             cmd.extend(["--split", str(prediction_split)])
-        if tracker:
-            cmd.extend(["--tracker", str(tracker)])
-        if pose_filter:
-            cmd.extend(["--pose-filter", str(pose_filter)])
         self._execute_command(cmd)
         return self.prediction_output_dir
 

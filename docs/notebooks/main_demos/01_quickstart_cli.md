@@ -61,7 +61,7 @@ animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
-`results/pose2d/predictions.csv` records the keypoints per frame; the rendered video is
+`results/pose2d/hand_0_camA.csv` records the keypoints per frame; the rendered video is
 written beside it. Without `--source`, the worker predicts the configured `test` split.
 
 ### 6. Export
