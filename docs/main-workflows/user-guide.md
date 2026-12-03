@@ -90,7 +90,7 @@ projects/demo-me-AnimalRTPose-N-demo/
 │   ├── dataset.yaml              keypoints, classes, skeleton, OKS sigmas, split folders
 │   ├── model.yaml                backbone, head, scale, preprocessing
 │   ├── runtime.yaml              every runtime parameter, sectioned by flow
-│   └── cameras.yaml              only in projects created with --pose3d
+│   └── cameras.yaml              only in projects created with --analysis
 ├── datasets/                     links or copies of the descriptor's split folders
 ├── sources/                      raw images, videos, extracted frames
 ├── pretrained/                   cached pretrained checkpoints
@@ -438,8 +438,8 @@ animalpose-cli pose2d --config configs/runtime.yaml \
 
 ##### API Docs
 
-- `animalposetracker.prediction.cli` — the command and its flags.
-- `animalposetracker.prediction.backends` — per-model inference and rendering.
+- `animalposetracker.pose2d.cli` — the command and its flags.
+- `animalposetracker.pose2d.backends` — per-model inference and rendering.
 
 #### (J) Filter Pose Data
 

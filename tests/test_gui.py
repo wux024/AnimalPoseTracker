@@ -300,7 +300,7 @@ class InferencerControlTests(unittest.TestCase):
 
             self.assertFalse(page._weights_ready)
             self.assertFalse(page.Start.isEnabled())
-            self.assertIn("predict", box.critical.call_args.args[2])
+            self.assertIn("pose2d", box.critical.call_args.args[2])
             # The check runs first, so the engine/device probe never happens.
             probe.assert_not_called()
 
@@ -588,17 +588,17 @@ class ConfigureTreeTests(unittest.TestCase):
         # resolve into the predict section, while the evaluate page keeps its validation pair.
         page = AnimalPoseTrackerPage()
         self.assertEqual(
-            page._runtime_path_for_gui_key("confidence", "InferenceConfigure"), "predict.confidence")
+            page._runtime_path_for_gui_key("confidence", "InferenceConfigure"), "pose2d.confidence")
         self.assertEqual(
-            page._runtime_path_for_gui_key("iou", "InferenceConfigure"), "predict.iou")
+            page._runtime_path_for_gui_key("iou", "InferenceConfigure"), "pose2d.iou")
         # The evaluate page now edits the same predict keys the inference page does;
         # the old per-model validation block is gone.
         self.assertEqual(
             page._runtime_path_for_gui_key("confidence", "EvaluateConfigure"),
-            "predict.confidence")
+            "pose2d.confidence")
         self.assertEqual(
             page._runtime_path_for_gui_key("iou", "EvaluateConfigure"),
-            "predict.iou")
+            "pose2d.iou")
 
     def test_editing_any_offered_row_does_not_raise(self):
         page = AnimalPoseTrackerPage()
@@ -622,7 +622,7 @@ class ConfigureTreeTests(unittest.TestCase):
         # address one field of each; writing the row has to land inside the mapping
         # the pipeline reads.
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["predict"] = {
+        page.project.runtime_config["pose2d"] = {
             "tracking": {"enabled": False, "algorithm": "bytetrack"},
             "pose_filter": {"method": "none", "window_length": 5},
         }
@@ -633,27 +633,27 @@ class ConfigureTreeTests(unittest.TestCase):
         self._row(tree, "tracking.enabled").setText(1, "True")
         self._row(tree, "pose_filter.window_length").setText(1, "9")
 
-        self.assertIs(page.project.runtime_config["predict"]["tracking"]["enabled"], True)
+        self.assertIs(page.project.runtime_config["pose2d"]["tracking"]["enabled"], True)
         self.assertEqual(
-            page.project.runtime_config["predict"]["pose_filter"]["window_length"], 9
+            page.project.runtime_config["pose2d"]["pose_filter"]["window_length"], 9
         )
 
     def test_the_nested_rows_are_editable_from_the_runtime_snapshot(self):
         # tracking / pose_filter ship in the runtime snapshot, so their rows are
         # editable on a fresh project and an edit lands inside the mapping.
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["predict"] = {
+        page.project.runtime_config["pose2d"] = {
             "tracking": {"enabled": False, "algorithm": "bytetrack"},
             "pose_filter": {"method": "none"},
         }
         page.initialize_other_config()
 
-        self.assertEqual(page.project.runtime_config["predict"]["tracking"]["enabled"], False)
+        self.assertEqual(page.project.runtime_config["pose2d"]["tracking"]["enabled"], False)
 
         self._row(page.InferenceConfigure, "tracking.enabled").setText(1, "True")
-        self.assertIs(page.project.runtime_config["predict"]["tracking"]["enabled"], True)
+        self.assertIs(page.project.runtime_config["pose2d"]["tracking"]["enabled"], True)
         # A row whose mapping the tree lacks stays locked instead of pretending.
-        page.project.runtime_config["predict"].pop("tracking")
+        page.project.runtime_config["pose2d"].pop("tracking")
         page.initialize_other_config()
         self.assertFalse(
             bool(
@@ -727,7 +727,7 @@ class ConfigureTreeTests(unittest.TestCase):
 
     def test_boolean_rows_are_recognised_from_the_config_value(self):
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["predict"] = {"tracking": {"enabled": False}}
+        page.project.runtime_config["pose2d"] = {"tracking": {"enabled": False}}
         page.project.runtime_config["train"] = {
             "models": {"AnimalRTPose": {"training": {"epochs": 10}}}
         }
@@ -743,7 +743,7 @@ class ConfigureTreeTests(unittest.TestCase):
 
     def test_the_value_column_edits_with_a_dropdown_when_there_are_choices(self):
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["predict"] = {
+        page.project.runtime_config["pose2d"] = {
             "tracking": {"enabled": True, "algorithm": "bytetrack"}
         }
         page.initialize_other_config()
@@ -2405,11 +2405,11 @@ class ThreeDPageTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         project = page.project
         project.project_config.update({"project_name": "probe", "worker": "w", "date": "20260101",
-                                       "pose3d": True})
+                                       "analysis": True})
         project.local_path = Path(temporary.name)
-        project.pose3d = True
+        project.analysis = True
         (project.project_path / "configs").mkdir(parents=True)
-        (project.project_path / "project.yaml").write_text("pose3d: true\n", encoding="utf-8")
+        (project.project_path / "project.yaml").write_text("analysis: true\n", encoding="utf-8")
         (project.project_path / "configs" / "cameras.yaml").write_text(
             yaml.safe_dump({"cameras": {name: {} for name in cameras}}), encoding="utf-8"
         )
@@ -2417,15 +2417,15 @@ class ThreeDPageTests(unittest.TestCase):
 
     def test_the_tab_only_shows_for_a_3d_project(self):
         page = self._page()
-        index = page.ConfigureTabPage.indexOf(page.ThreeDReconstruction)
-        self.assertEqual(page.ConfigureTabPage.tabText(index), "3D Reconstruction")
+        index = page.ConfigureTabPage.indexOf(page.PoseAnalysisPipeline)
+        self.assertEqual(page.ConfigureTabPage.tabText(index), "Pose Analysis Pipeline")
         self.assertFalse(page.ConfigureTabPage.isTabVisible(index))   # nothing loaded yet
 
         self._with_rig(page, ("camA", "camB"))
         page.refreshCameraTable()
         self.assertTrue(page.ConfigureTabPage.isTabVisible(index))
         self.assertEqual(page.ConfigureTabPage.tabText(page.ConfigureTabPage.count() - 1),
-                         "3D Reconstruction")
+                         "Pose Analysis Pipeline")
 
     def test_adding_rows_names_the_cameras_in_order(self):
         page = self._page()
@@ -2452,59 +2452,58 @@ class ThreeDPageTests(unittest.TestCase):
         page.refreshCameraTable()
         self.assertEqual(page.CameraTable.rowCount(), 3)
         self.assertEqual(page._cameraCell(2, 0), "camC")
-        self.assertEqual(Path(page._cameraCell(1, 2)),
-                         project_dir / "results" / "predict" / "camB" / "predictions.json")
+        self.assertEqual(Path(page._cameraCell(1, 2)).name, "*_camB-2d-unfiltered.csv")
 
     def test_a_project_without_the_3d_option_disables_the_page(self):
         page = self._page()
         project_dir = self._with_rig(page, ("camA", "camB"))
-        page.project.pose3d = False
-        page.project.project_config["pose3d"] = False
+        page.project.analysis = False
+        page.project.project_config["analysis"] = False
         page.refreshCameraTable()
         self.assertEqual(page.CameraTable.rowCount(), 0)
         self.assertFalse(page.RunReconstruction.isEnabled())
         self.assertFalse(page.ConfigureTabPage.isTabVisible(
-            page.ConfigureTabPage.indexOf(page.ThreeDReconstruction)))
+            page.ConfigureTabPage.indexOf(page.PoseAnalysisPipeline)))
         self.assertIn("without the 3D option", page.Pose3DLog.toPlainText())
 
     def test_a_plain_project_can_be_upgraded_to_3d(self):
         page = self._page()
         project_dir = self._with_rig(page, ())
-        page.project.pose3d = False
-        page.project.project_config["pose3d"] = False
+        page.project.analysis = False
+        page.project.project_config["analysis"] = False
         (project_dir / "project.yaml").write_text(
-            yaml.safe_dump({"project_name": "probe", "pose3d": False}), encoding="utf-8"
+            yaml.safe_dump({"project_name": "probe", "analysis": False}), encoding="utf-8"
         )
         page.refreshCameraTable()
-        index = page.ConfigureTabPage.indexOf(page.ThreeDReconstruction)
+        index = page.ConfigureTabPage.indexOf(page.PoseAnalysisPipeline)
         self.assertFalse(page.ConfigureTabPage.isTabVisible(index))
-        self.assertTrue(page.actionEnable3D.isEnabled())
+        self.assertTrue(page.actionEnableAnalysis.isEnabled())
 
-        page.onEnable3D()
+        page.onEnableAnalysis()
 
         identity = yaml.safe_load((project_dir / "project.yaml").read_text(encoding="utf-8"))
-        self.assertTrue(identity["pose3d"])
+        self.assertTrue(identity["analysis"])
         self.assertTrue((project_dir / "configs" / "cameras.yaml").is_file())
         self.assertTrue((project_dir / "results" / "pose3d").is_dir())
         self.assertTrue(page.ConfigureTabPage.isTabVisible(index))
-        self.assertFalse(page.actionEnable3D.isEnabled())
+        self.assertFalse(page.actionEnableAnalysis.isEnabled())
 
     def test_a_public_benchmark_project_cannot_be_upgraded(self):
         page = self._page()
         project_dir = self._with_rig(page, ())
-        page.project.pose3d = False
-        page.project.project_config["pose3d"] = False
+        page.project.analysis = False
+        page.project.project_config["analysis"] = False
         page.project.project_config["public_dataset"] = "Tri-Mouse"
         (project_dir / "project.yaml").write_text(
             yaml.safe_dump({"project_name": "probe", "public_dataset": "Tri-Mouse",
-                            "pose3d": False}), encoding="utf-8"
+                            "analysis": False}), encoding="utf-8"
         )
         with patch("animalposetracker.gui.mainpage.QMessageBox") as box:
-            page.onEnable3D()
+            page.onEnableAnalysis()
         box.warning.assert_called_once()
         self.assertIn("public benchmark", str(box.warning.call_args[0][2]))
         identity = yaml.safe_load((project_dir / "project.yaml").read_text(encoding="utf-8"))
-        self.assertFalse(identity.get("pose3d"))
+        self.assertFalse(identity.get("analysis"))
 
     def test_calibration_needs_two_views(self):
         page = self._page()

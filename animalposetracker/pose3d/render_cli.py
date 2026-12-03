@@ -12,8 +12,9 @@ from pathlib import Path
 
 
 def _project_dir(config: str) -> Path:
-    path = Path(config).expanduser().resolve()
-    return path.parent.parent if path.name == "runtime.yaml" else path
+    from animalposetracker.config.resolver import project_dir_from
+
+    return project_dir_from(config)
 
 
 def _build_parser(kind: str) -> argparse.ArgumentParser:
@@ -22,11 +23,10 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
         prog=f"animalpose-cli render-{kind}",
         description=f"Render the {labels.get(kind, kind)} from the 3D table.",
     )
-    parser.add_argument("--config", default="configs/runtime.yaml",
+    parser.add_argument("--config", default="project.yaml",
                         help="project directory or its configs/runtime.yaml")
-    parser.add_argument("--poses", help="3D table (default: results/pose3d/poses3d.csv)")
-    parser.add_argument("--input-filter", choices=("raw", "filtered"), default="raw",
-                        help="read the raw tables or the smoothed ones")
+    parser.add_argument("--filtered", action="store_true",
+                        help="read the smoothed tables instead of the raw ones")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--fps", type=float, default=30.0)
@@ -122,15 +122,16 @@ def run(kind: str, argv=None) -> int:
     if kind == "2d":
         # 2D visualisation reads the pose2d tables and replays their source videos; the 3D
         # table is not involved, which is the whole point of the split.
+        from .angles_cli import _clip_of
         from .render import load_skeleton, render_2d
 
         skeleton = load_skeleton(project)
-        wanted_state = "-2d-filtered" if args.input_filter == "filtered" else "-2d-unfiltered"
-        tables_2d = sorted((project / "results" / "pose2d").glob(f"*{wanted_state}.csv"))
+        # The 2D state lives in the filename, so render-2d draws every table it finds.
+        tables_2d = sorted((project / "results" / "pose2d").glob("*.csv"))
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
             tables_2d = [table for table in tables_2d
-                         if table.stem[: -len(wanted_state)].rsplit("_", 1)[0] in wanted]
+                         if _clip_of(table.stem).rsplit("_", 1)[0] in wanted]
         if not tables_2d:
             print(f"no 2D tables under {project / 'results' / 'pose2d'}; run pose2d first")
             return 1
@@ -146,7 +147,7 @@ def run(kind: str, argv=None) -> int:
         # re-render either of them.
         pose2d_videos = project / "results" / "pose2d" / "videos"
         pose3d_videos = project / "results" / "pose3d" / "videos"
-        state = "2d-filtered" if args.input_filter == "filtered" else "2d-unfiltered"
+        state = "2d-filtered" if bool(args.filtered) else "2d-unfiltered"
         from .angles_cli import _clip_of
 
         clips = [_clip_of(table.stem)
@@ -158,7 +159,7 @@ def run(kind: str, argv=None) -> int:
             print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
             return 1
         for clip in clips:
-            state = "2d-filtered" if args.input_filter == "filtered" else "2d-unfiltered"
+            state = "2d-filtered" if bool(args.filtered) else "2d-unfiltered"
             left = pose2d_videos / f"{clip}_camA-{state}.mp4"
             right = pose3d_videos / f"{clip}-{state}.mp4"
             if not left.is_file() or not right.is_file():
@@ -170,7 +171,7 @@ def run(kind: str, argv=None) -> int:
             print(f"wrote {target} ({frames} frames)")
         return 0
 
-    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project)
+    tables = _tables(project)
     if getattr(args, "clips", None):
         wanted = {str(clip) for clip in args.clips}
         tables = [table for table in tables
@@ -186,7 +187,7 @@ def run(kind: str, argv=None) -> int:
             continue
         payload = load_poses(table)
         render_args = SimpleNamespace(
-            video=video_kind, filtered=args.input_filter == "filtered", images=args.images, fps=args.fps,
+            video=video_kind, filtered=bool(args.filtered), images=args.images, fps=args.fps,
             stride=args.stride, layout="horizontal", max_width=args.max_width,
             width=args.width, height=args.height, revolve=args.revolve,
             calibration=None, views=[], view_camera=args.view_camera,

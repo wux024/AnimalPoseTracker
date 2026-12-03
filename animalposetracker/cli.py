@@ -12,7 +12,8 @@ COMMANDS = {
     "load": "Validate and display an existing project",
     "train": "Train a pose model",
     "val": "Validate a checkpoint on the configured validation split",
-    "pose2d": "Predict 2D keypoints on images, videos, or a dataset split",
+    "predict": "Predict keypoints on images; writes a COCO document and drawings",
+    "pose2d": "Predict 2D keypoints on the project videos",
     "infer": "Run live inference on a camera, video file, or stream URL",
     "export": "Export a checkpoint to a deployment format",
     "pose3d": "Triangulate multi-view 2D predictions into 3D keypoints",
@@ -94,8 +95,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     elif parsed.command == "val":
         return _run_validation(command_args)
+    elif parsed.command == "predict":
+        from animalposetracker.predict.cli import run
+
     elif parsed.command == "pose2d":
-        from animalposetracker.prediction.cli import run
+        from animalposetracker.pose2d.cli import run
 
     elif parsed.command == "create":
         from animalposetracker.project.cli import run

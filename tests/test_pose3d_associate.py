@@ -1,5 +1,6 @@
 """Cross-camera instance association: identity is geometry, not detection order."""
 
+import csv
 import json
 import tempfile
 import unittest
@@ -8,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from animalposetracker.pose3d.table import read_poses3d_csv
 from animalposetracker.pose3d import (
     CameraCalibration,
     CameraRig,
@@ -178,7 +180,7 @@ class ReconstructionAssociationTests(unittest.TestCase):
         (project / "configs").mkdir(parents=True)
         (project / "results").mkdir()
         (project / "project.yaml").write_text(
-            yaml.safe_dump({"project_name": "probe", "pose3d": True}), encoding="utf-8"
+            yaml.safe_dump({"project_name": "probe", "analysis": True}), encoding="utf-8"
         )
         blocks = {}
         for name, eye in eyes.items():
@@ -189,13 +191,27 @@ class ReconstructionAssociationTests(unittest.TestCase):
             yaml.safe_dump({"world_unit": "mm", "cameras": blocks}), encoding="utf-8"
         )
         for name, payload in records.items():
-            target = project / "results" / "predict" / name
-            target.mkdir(parents=True)
-            (target / "predictions.json").write_text(json.dumps(payload), encoding="utf-8")
+            rows = []
+            for frame_index, record in enumerate(payload):
+                for index, instance in enumerate(record["predictions"]):
+                    row = {"source": "frame.png", "frame": record.get("frame", frame_index), "instance": index,
+                           "bbox_x1": 0.0, "bbox_y1": 0.0, "bbox_x2": 1.0, "bbox_y2": 1.0,
+                           "score": 1.0}
+                    for key, (x, y, confidence) in enumerate(instance["keypoints"]):
+                        row[f"kp{key}_x"] = x
+                        row[f"kp{key}_y"] = y
+                        row[f"kp{key}_conf"] = confidence
+                    rows.append(row)
+            target = project / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
         return project
 
     def _frames(self, project: Path):
-        poses = json.loads((project / "results" / "pose3d" / "poses3d.json").read_text(encoding="utf-8"))
+        poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
         return [np.asarray(instance["keypoints_3d"], dtype=np.float64)
                 for instance in poses["frames"][0]["instances"]]
 
@@ -227,10 +243,9 @@ class ReconstructionAssociationTests(unittest.TestCase):
             self.assertEqual(len(recovered), 2)
             self.assertLess(float(np.abs(recovered[0] - animal_a).max()), 1e-3)
             self.assertLess(float(np.abs(recovered[1] - animal_b).max()), 1e-3)
-            matched = json.loads(
-                (project / "results" / "pose3d" / "poses3d.json").read_text(encoding="utf-8")
-            )["frames"][0]["instances"][0]["view_indices"]
-            self.assertEqual(matched, {"camA": 0, "camB": 1})
+            # The table keeps 3D points, not the per-view indices; the association report
+            # already asserted the pairing above.
+            self.assertEqual(report["association_stats"]["matched_instances"], 4)
 
         # the same frame under index association triangulates the wrong pairs
         with tempfile.TemporaryDirectory() as temporary:

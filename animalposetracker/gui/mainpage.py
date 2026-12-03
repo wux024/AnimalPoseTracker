@@ -179,7 +179,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         # File menu actions
         self.actionCreateNewProject.triggered.connect(self.onCreateNewProject)
         self.actionLoadProject.triggered.connect(self.onLoadProject)
-        self.actionEnable3D.triggered.connect(self.onEnable3D)
+        self.actionEnableAnalysis.triggered.connect(self.onEnableAnalysis)
         self.actionSave.triggered.connect(self.onSave)
         self.actionExit.triggered.connect(self.onExit)
         
@@ -1347,7 +1347,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         """Slot for starting inference"""
         self._start_worker(
             "inference",
-            lambda: self.project.predict(inference_source=self.inference_source),
+            lambda: self.project.predict(source=self.inference_source),
         )
 
     def onEndInference(self):
@@ -1440,63 +1440,114 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         self.CameraTable.cellDoubleClicked.connect(self.onCameraTableCellDoubleClicked)
         self.RunCalibration.clicked.connect(self.onRunCalibration)
         self.RunReconstruction.clicked.connect(self.onRunReconstruction)
-        self.RunPose3DExport.clicked.connect(self.onRunPose3DExport)
-        self.RunPose3DVideo.clicked.connect(self.onRunPose3DVideo)
+        self.RunPose2D.clicked.connect(lambda: self._runStage("pose2d"))
+        self.RunRender3D.clicked.connect(lambda: self._runStage("render-3d"))
+        self.RunPipeline.clicked.connect(lambda: self._runStage("pipeline"))
+        for button, stage in (
+            (self.RunCalibration, "calibrate"),
+            (self.RunPose2D, "pose2d"),
+            (self.RunReconstruction, "pose3d"),
+            (self.RunRender3D, "render"),
+            (self.RunPipeline, "pipeline"),
+        ):
+            button.setContextMenuPolicy(Qt.CustomContextMenu)
+            button.customContextMenuRequested.connect(
+                lambda position, widget=button, name=stage: self._showStageOptions(widget, name)
+            )
+
         # The tab appears with a 3D project, not for every project.
-        self.setThreeDVisible(False)
+        self.setAnalysisVisible(False)
         self.refreshCameraTable()
         self._setPose3DRunning(False)
 
-    def _pose3d_project_dir(self):
+    def _analysis_project_dir(self):
         """The loaded project's directory, or None before a project is open."""
         try:
             return Path(self.project.project_path)
         except Exception:
             return None
 
-    def _pose3d_enabled(self):
+    def _analysis_enabled(self):
         """Whether this project carries the 3D option.
 
         The loaded configuration is the source of truth; the object attribute only covers the
         window between a create form being submitted and the files being read back.
         """
         config = getattr(self.project, "project_config", None) or {}
-        if "pose3d" in config:
-            return bool(config["pose3d"])
-        return bool(getattr(self.project, "pose3d", False))
+        if "analysis" in config:
+            return bool(config["analysis"])
+        return bool(getattr(self.project, "analysis", False))
 
-    def _sync_enable3d_action(self):
+    def _sync_enable_analysis_action(self):
         """Offer the upgrade only where it can work: a loaded, non-benchmark project without 3D."""
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         loaded = project_dir is not None and (project_dir / "project.yaml").is_file()
         config = getattr(self.project, "project_config", None) or {}
-        self.actionEnable3D.setEnabled(
-            loaded and not config.get("public_dataset") and not self._pose3d_enabled()
+        self.actionEnableAnalysis.setEnabled(
+            loaded and not config.get("public_dataset") and not self._analysis_enabled()
         )
 
-    def onEnable3D(self):
+    def onEnableAnalysis(self):
         """Add the 3D layout (flag, calibration template, output folder) to a loaded project."""
         if not (self.project.project_path / "project.yaml").is_file():
-            QMessageBox.warning(self, "Enable 3D",
+            QMessageBox.warning(self, "Enable analysis",
                                 "Load a project before enabling 3D reconstruction.")
             return
         try:
-            self.project.enable_pose3d()
+            self.project.enable_analysis()
         except (RuntimeError, ValueError) as error:
-            QMessageBox.warning(self, "Enable 3D", str(error))
+            QMessageBox.warning(self, "Enable analysis", str(error))
             return
         self.refreshCameraTable()
-        self.ConfigureTabPage.setCurrentWidget(self.ThreeDReconstruction)
+        self.ConfigureTabPage.setCurrentWidget(self.PoseAnalysisPipeline)
         self.Pose3DLog.appendPlainText(
-            "3D reconstruction enabled. Add one camera row per view, point it at that "
+            "Pose analysis enabled. Add one camera row per view, point it at that "
             "camera's calibration images or video, then run the calibration."
         )
 
+    def _showStageOptions(self, button, stage):
+        """Right-click sheet: only the fields the user fills become flags."""
+        from animalposetracker.gui.stage_options import StageOptionsDialog
+
+        dialog = StageOptionsDialog(stage, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        flags = dialog.arguments()
+        extra = []
+        if stage == "pose2d" and "--filter-2d" in flags:
+            flags = [flag for flag in flags if flag != "--filter-2d"]
+            extra = ["filter-2d"]
+        if stage == "pose3d" and "--filter-3d" in flags:
+            flags = [flag for flag in flags if flag != "--filter-3d"]
+            extra = ["filter-3d"]
+        if stage == "render":
+            which = dialog.render_choice()
+            commands = {
+                "2d": ["render-2d"],
+                "3d": ["render-3d"],
+                "combined": ["render-combined"],
+                "all": ["render-2d", "render-3d", "render-combined"],
+            }
+            for command in commands.get(which, ["render-3d"]):
+                self._runStage(command, *flags)
+            return
+        self._runStage(stage, *flags)
+        for command in extra:
+            self._runStage(command)
+
+    def _runStage(self, *command):
+        """Run one offline stage with the project as its working directory."""
+        project_dir = self._analysis_project_dir()
+        if project_dir is None:
+            return
+        parts = [sys.executable, "-m", "animalposetracker.cli", *command]
+        self._runPose3DCommand(parts, " ".join(command))
+
     def _setPose3DRunning(self, running):
         """Enable the controls only when no task is running and the project carries 3D."""
-        enabled = (not running) and self._pose3d_enabled()
-        for button in (self.RunCalibration, self.RunReconstruction, self.RunPose3DExport,
-                       self.RunPose3DVideo, self.AddCamera, self.RemoveCamera):
+        enabled = (not running) and self._analysis_enabled()
+        for button in (self.RunCalibration, self.RunReconstruction,
+                       self.AddCamera, self.RemoveCamera):
             button.setEnabled(enabled)
         self.CameraTable.setEnabled(not running)
 
@@ -1506,19 +1557,19 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         An empty ``cameras.yaml`` (the template ``create --pose3d`` writes) leaves the table
         alone, so reloading never wipes names the user is still typing.
         """
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         if project_dir is None or not (project_dir / "project.yaml").is_file():
-            self.setThreeDVisible(False)
-            self._sync_enable3d_action()
+            self.setAnalysisVisible(False)
+            self._sync_enable_analysis_action()
             return
-        enabled = self._pose3d_enabled()
-        self.setThreeDVisible(enabled)
-        self._sync_enable3d_action()
+        enabled = self._analysis_enabled()
+        self.setAnalysisVisible(enabled)
+        self._sync_enable_analysis_action()
         if not enabled:
             self.CameraTable.setRowCount(0)
             self.Pose3DLog.setPlainText(
                 "This project was created without the 3D option; recreate it with "
-                "\"Enable 3D reconstruction\" to use this page."
+                "\"Enable pose analysis\" to use this page."
             )
             self._setPose3DRunning(False)
             return
@@ -1554,7 +1605,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         row = self.CameraTable.rowCount()
         # camA, camB, ... follow the rig convention the CLI and the docs use.
         name = f"cam{chr(ord('A') + row)}" if row < 26 else f"cam{row + 1}"
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         predictions = str(prediction_path(project_dir, name)) if project_dir else ""
         self._appendCameraRow(name, "", predictions)
 
@@ -1598,22 +1649,28 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         return sources
 
     def _camera_predictions(self, filtered):
-        """``{camera: predictions path}`` for every named camera row."""
-        project_dir = self._pose3d_project_dir()
+        """``{camera: [prediction tables]}`` for every named camera row."""
+        import glob
+
+        project_dir = self._analysis_project_dir()
+        state = "-2d-filtered" if filtered else "-2d-unfiltered"
         views = {}
         for row in range(self.CameraTable.rowCount()):
             camera = self._cameraCell(row, 0)
             if not camera:
                 continue
             path = self._cameraCell(row, 2)
-            if not path and project_dir is not None:
-                path = str(prediction_path(project_dir, camera, filtered))
             if path:
-                views[camera] = path
+                views[camera] = [path]
+            elif project_dir is not None:
+                pattern = str(project_dir / "results" / "pose2d" / f"*_{camera}{state}.csv")
+                matches = sorted(glob.glob(pattern))
+                if matches:
+                    views[camera] = matches
         return views
 
     def onRunCalibration(self):
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         if project_dir is None:
             return
         sources = self._camera_sources()
@@ -1624,9 +1681,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
                 square_size=self.SquareSize.value(),
                 marker_size=self.MarkerSize.value(),
                 sync=self.SyncMode.currentText(),
-                force=self.OverwriteCalibration.isChecked(),
-                intrinsics_from=(project_dir / "configs" / "cameras.yaml")
-                if self.ReuseIntrinsics.isChecked() else None,
+                force=True,
             )
         except ValueError as error:
             QMessageBox.warning(self, "Camera calibration", str(error))
@@ -1634,17 +1689,18 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         self._runPose3DCommand(command, "Calibration")
 
     def onRunReconstruction(self):
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         if project_dir is None:
             return
-        views = self._camera_predictions(self.UseFiltered2D.isChecked())
+        views = self._camera_predictions(False)
         if len(views) < 2:
             QMessageBox.warning(
                 self, "3D reconstruction",
                 "At least two cameras with a predictions file are required.",
             )
             return
-        missing = [f"{camera}: {path}" for camera, path in views.items() if not Path(path).is_file()]
+        missing = [f"{camera}: {paths}" for camera, paths in views.items()
+                   if not all(Path(item).is_file() for item in paths)]
         if missing:
             QMessageBox.warning(
                 self, "3D reconstruction",
@@ -1653,46 +1709,20 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
             return
         command = build_pose3d_command(
             project_dir,
-            views=views,
             association=self.AssociationMode.currentText(),
             max_sampson=self.MaxSampson.value(),
             min_views=self.MinViews.value(),
             check_sync=self.CheckSync.isChecked(),
+            filtered=False,
         )
         self._runPose3DCommand(command, "3D reconstruction")
-
-    def onRunPose3DExport(self):
-        project_dir = self._pose3d_project_dir()
-        if project_dir is None:
-            return
-        output_dir = project_dir / "results" / "pose3d"
-        command = build_export_command(
-            project_dir,
-            filtered=self.ExportFiltered3D.isChecked(),
-            plot=output_dir / "trajectory.png",
-            instance=self.PlotInstance.value(),
-            summary_output=output_dir / "summary.json",
-        )
-        self._runPose3DCommand(command, "3D export")
-
-    def onRunPose3DVideo(self):
-        """Render the triangulated sequence back onto the cameras and as a 3D view."""
-        project_dir = self._pose3d_project_dir()
-        if project_dir is None:
-            return
-        command = build_export_command(
-            project_dir,
-            filtered=self.ExportFiltered3D.isChecked(),
-            video="both",
-        )
-        self._runPose3DCommand(command, "3D video")
 
     def _runPose3DCommand(self, command, label):
         """Run one 3D command with the project as its working directory."""
         if self._pose3d_process is not None and self._pose3d_process.state() != QProcess.ProcessState.NotRunning:
             QMessageBox.information(self, "3D", "A 3D task is already running.")
             return
-        project_dir = self._pose3d_project_dir()
+        project_dir = self._analysis_project_dir()
         self.Pose3DLog.appendPlainText(f"\n=== {label} ===\n$ " + " ".join(str(part) for part in command))
         process = QProcess(self)
         process.setWorkingDirectory(str(project_dir))

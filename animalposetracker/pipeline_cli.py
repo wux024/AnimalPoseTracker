@@ -30,13 +30,17 @@ def run(argv=None) -> int:
             "The filters follow the pipeline section of runtime.yaml; --no-vis skips the videos."
         ),
     )
-    parser.add_argument("--config", default="configs/runtime.yaml",
+    parser.add_argument("--config", default="project.yaml",
                         help="project runtime config (default: configs/runtime.yaml)")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--weights", help="pose weights (default: results/train/weights/best.pt)")
     parser.add_argument("--detector-weights",
                         help="YOLO detector for a two-stage model; omit for a one-stage model")
+    parser.add_argument("--filter-2d", action="store_true",
+                        help="run filter-2d before triangulation (overrides the config)")
+    parser.add_argument("--filter-3d", action="store_true",
+                        help="run filter-3d after triangulation (overrides the config)")
     parser.add_argument("--no-vis", action="store_true", help="skip render-2d and render-3d")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -54,7 +58,7 @@ def run(argv=None) -> int:
             values += ["--clips", *clips]
         return values
 
-    from animalposetracker.prediction.cli import run as pose2d_run
+    from animalposetracker.pose2d.cli import run as pose2d_run
 
     print("pose2d")
     extra = []
@@ -68,7 +72,7 @@ def run(argv=None) -> int:
     steps.append("pose2d")
 
     used_2d_filter = False
-    if settings.get("filter_2d"):
+    if args.filter_2d or settings.get("filter_2d"):
         from animalposetracker.postprocessing.filter_cli import run as filter_run
 
         print("filter-2d")
@@ -81,13 +85,13 @@ def run(argv=None) -> int:
     from animalposetracker.pose3d.cli import run as pose3d_run
 
     print("pose3d")
-    pose3d_extra = ["--input-filter", "filtered"] if used_2d_filter else []
+    pose3d_extra = ["--filtered"] if used_2d_filter else []
     if pose3d_run(stage_args(pose3d_extra)):
         print("pose3d failed")
         return 1
     steps.append("pose3d")
 
-    if settings.get("filter_3d"):
+    if args.filter_3d or settings.get("filter_3d"):
         from animalposetracker.postprocessing.filter_cli import run as filter_run
 
         print("filter-3d")

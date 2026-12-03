@@ -45,10 +45,10 @@ class RegistryShapeTests(unittest.TestCase):
         # The drop from 134 is the four duplicated validation thresholds that
         # predict already owns, plus half/int8 collapsing into export.bits.
         # Update both the registry and this count together.
-        self.assertEqual(len(FIELDS), 129)
+        self.assertEqual(len(FIELDS), 132)
         self.assertEqual(len(fields(scope="train")), 80)
         self.assertEqual(len(fields(scope="common")), 5)
-        self.assertEqual(len(fields(scope="predict")), 29)
+        self.assertEqual(len(fields(scope="pose2d")), 29)
         self.assertEqual(len(fields(scope="export")), 10)
         self.assertEqual(len(fields(scope="metrics")), 5)
 
@@ -57,8 +57,8 @@ class RegistryShapeTests(unittest.TestCase):
         self.assertIsNotNone(field)
         self.assertEqual(display_path(field), "train.models.training.batch_size")
         self.assertEqual(to_cli_name("batch_size"), "--batch-size")
-        self.assertEqual(display_path(field_for("method", "predict", "pose_filter")),
-                         "predict.pose_filter.method")
+        self.assertEqual(display_path(field_for("method", "pose2d", "pose_filter")),
+                         "pose2d.pose_filter.method")
 
     def test_type_acceptance_treats_bools_strictly(self):
         integer = field_for("epochs", "train", "models.training")
@@ -79,7 +79,7 @@ class DefaultsAlignmentTests(unittest.TestCase):
         self.assertEqual(orphan_default_paths(), [])
 
     def test_runtime_defaults_carry_the_agreed_values(self):
-        predict = runtime_defaults()["predict"]
+        predict = runtime_defaults()["pose2d"]
         self.assertEqual(predict["confidence"], 0.25)
         self.assertEqual(predict["iou"], 0.7)
         self.assertEqual(predict["pose_filter"]["method"], "none")
@@ -90,9 +90,9 @@ class DefaultsAlignmentTests(unittest.TestCase):
         self.assertIsNone(export["format"])
 
     def test_subtree_returns_copies(self):
-        first = default_subtree("predict")
+        first = default_subtree("pose2d")
         first["confidence"] = 0.99
-        self.assertEqual(default_subtree("predict")["confidence"], 0.25)
+        self.assertEqual(default_subtree("pose2d")["confidence"], 0.25)
 
     def test_unknown_scope_is_refused(self):
         with self.assertRaises(ValueError):

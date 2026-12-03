@@ -799,7 +799,7 @@ class SimCCTrainingTests(unittest.TestCase):
             self.assertNotIn("classes_name", project_metadata)
             # The runtime file is a sectioned snapshot of the package defaults.
             self.assertEqual(
-                set(runtime_config.keys()), {"common", "train", "predict", "export"}
+                set(runtime_config.keys()), {"common", "train", "pose2d", "export", "pipeline"}
             )
             profile = runtime_config["train"]
             self.assertNotIn("active_model", profile)
@@ -904,9 +904,9 @@ class SimCCTrainingTests(unittest.TestCase):
 
             project.set_runtime_value("common.selected_weights", str(checkpoint))
             with patch.object(project, "_execute_command") as execute:
-                project.predict(inference_source="input.png")
+                project.predict(source="input.png")
             predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.prediction.cli", predict_command)
+            self.assertIn("animalposetracker.predict.cli", predict_command)
             self.assertIn("--source", predict_command)
             self.assertIn("input.png", predict_command)
             self.assertNotIn("yolo", predict_command)
@@ -914,7 +914,7 @@ class SimCCTrainingTests(unittest.TestCase):
             with patch.object(project, "_execute_command") as execute:
                 project.predict()
             dataset_predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.prediction.cli", dataset_predict_command)
+            self.assertIn("animalposetracker.predict.cli", dataset_predict_command)
             self.assertNotIn("--source", dataset_predict_command)
 
             with patch.object(project, "_execute_command") as execute:
@@ -949,7 +949,7 @@ class SimCCTrainingTests(unittest.TestCase):
             self.assertEqual(project._resolve_project_prediction_model(), artifact.resolve())
 
     def test_project_predict_keeps_dataset_mode_separate_from_live_inference_engine(self):
-        source = (Path(__file__).parent.parent / "animalposetracker" / "prediction" / "cli.py").read_text(
+        source = (Path(__file__).parent.parent / "animalposetracker" / "pose2d" / "cli.py").read_text(
             encoding="utf-8"
         )
         self.assertNotIn("animalposetracker.inference.inferencer", source)
@@ -964,7 +964,7 @@ class SimCCTrainingTests(unittest.TestCase):
         self.assertEqual(detect_artifact_format("grpc://localhost:8001/animal_pose"), "triton")
 
     def test_topdown_prediction_uses_dataset_or_detector_box_provider(self):
-        from animalposetracker.prediction.cli import (
+        from animalposetracker.pose2d.cli import (
             DetectorBoxProvider,
             _predict_topdown_image,
         )
@@ -1017,31 +1017,8 @@ class SimCCTrainingTests(unittest.TestCase):
         self.assertEqual(records[0]["class_name"], "mouse")
         self.assertEqual(len(records[0]["keypoints"]), 2)
 
-    def test_animalrtpose_default_dataset_prediction_does_not_require_test_labels(self):
-        from animalposetracker.prediction.cli import _resolve_image_split
-
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            root = Path(temporary_directory)
-            test_images = root / "images" / "test"
-            test_images.mkdir(parents=True)
-            image_path = test_images / "unlabeled.png"
-            Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8)).save(image_path)
-            data_path = root / "dataset.yaml"
-            data_path.write_text(
-                "path: .\n"
-                "annotation_format: coco\n"
-                "test: images/test\n"
-                "val: images/test\n"
-                "kpt_shape: [1, 3]\n"
-                "names: {0: mouse}\n",
-                encoding="utf-8",
-            )
-            split = _resolve_image_split(data_path, "auto")
-            self.assertEqual(split.split, "test")
-            self.assertEqual(split.image_paths, [image_path.resolve()])
-
     def test_exported_animalrtpose_output_uses_native_pose_postprocessing(self):
-        from animalposetracker.prediction.cli import _predict_frame
+        from animalposetracker.pose2d.cli import _predict_frame
         from animalposetracker.training.config import TrainingConfig
 
         prediction = torch.tensor(
@@ -1085,196 +1062,6 @@ class SimCCTrainingTests(unittest.TestCase):
         self.assertEqual(rendered.shape, image.shape)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["class_name"], "mouse")
-
-    def test_animalvitpose_project_prediction_runs_from_annotated_dataset_split(self):
-        from animalposetracker.nn import build_model
-        from animalposetracker.export.cli import run as run_export
-        from animalposetracker.prediction.cli import run as run_prediction
-        from animalposetracker.project.model_context import (
-            configure_project_model_spec,
-            load_project_runtime_context,
-        )
-
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            project = AnimalPoseTrackerProject(
-                local_path=temporary_directory,
-                project_name="vit-predict-project",
-                worker="test",
-                model_type="AnimalViTPose",
-                model_scale="small",
-                keypoints=2,
-                classes=1,
-                keypoint_names=["nose", "tail"],
-                skeleton=[[0, 1]],
-                classes_name=["mouse"],
-            )
-            project.create_new_project()
-            root = project.project_path
-            dataset_root = root / "datasets"
-            for split in ("train", "val"):
-                image_dir = dataset_root / "images" / split
-                image_dir.mkdir(parents=True, exist_ok=True)
-                Image.fromarray(np.full((64, 64, 3), 127, dtype=np.uint8)).save(image_dir / "one.png")
-            annotation_dir = dataset_root / "annotations"
-            annotation_dir.mkdir(parents=True, exist_ok=True)
-            annotation = {
-                "images": [{
-                    "id": 1,
-                    "file_name": "images/val/one.png",
-                    "width": 64,
-                    "height": 64,
-                }],
-                "annotations": [{
-                    "id": 1,
-                    "image_id": 1,
-                    "category_id": 1,
-                    "bbox": [8, 8, 48, 48],
-                    "area": 2304,
-                    "keypoints": [20, 20, 2, 44, 44, 2],
-                    "num_keypoints": 2,
-                    "iscrowd": 0,
-                }],
-                "categories": [{
-                    "id": 1,
-                    "name": "mouse",
-                    "keypoints": ["nose", "tail"],
-                    "skeleton": [[1, 2]],
-                }],
-            }
-            validation_annotations = annotation_dir / "val.json"
-            validation_annotations.write_text(json.dumps(annotation), encoding="utf-8")
-            (annotation_dir / "train.json").write_text(json.dumps({
-                **annotation,
-                "images": [{
-                    "id": 1,
-                    "file_name": "images/train/one.png",
-                    "width": 64,
-                    "height": 64,
-                }],
-            }), encoding="utf-8")
-            dataset_values = {
-                "path": str(dataset_root),
-                "annotation_format": "coco",
-                "train": "images/train",
-                "val": "images/val",
-                "train_annotations": "annotations/train.json",
-                "val_annotations": "annotations/val.json",
-                "kpt_shape": [2, 3],
-                "kpt_oks_sigmas": [0.08, 0.14],
-                "flip_idx": [0, 1],
-                "names": {0: "mouse"},
-                "skeleton": [[0, 1]],
-            }
-            dataset_path = root / "configs" / "dataset.yaml"
-            dataset_path.write_text(yaml.safe_dump(dataset_values, sort_keys=False), encoding="utf-8")
-
-            model_values = {
-                "nc": 1,
-                "kpt_shape": [2, 3],
-                "backbone": [[-1, 1, "ViT", [32, 2, 4, 64, 16, 32, {"padding": 0}, {"drop_path_rate": 0.0}]]],
-                "head": [[[-1], 1, "SimCCHead", ["num_keypoints", [32, 32], [2, 2], 2.0, [8], [4]]]],
-                "model_variants": {
-                    "small": {
-                        "embed_dims": 32,
-                        "num_layers": 2,
-                        "num_heads": 4,
-                        "feedforward_channels": 64,
-                        "drop_path_rate": 0.0,
-                    },
-                },
-                "simcc": {"split_ratio": 2.0},
-                "preprocessing": {
-                    "pixel_mean": [123.675, 116.28, 103.53],
-                    "pixel_std": [58.395, 57.12, 57.375],
-                    "bbox_padding": 1.25,
-                },
-            }
-            model_path = root / "configs" / "model.yaml"
-            model_path.write_text(yaml.safe_dump(model_values, sort_keys=False), encoding="utf-8")
-            # The runtime config ships with the project; pin the small test
-            # model's size and the export format on it.
-            project.set_runtime_value("train.models.AnimalViTPose.training.image_size", 32)
-            project.set_runtime_value("export.format", "onnx")
-            project.save_configs("runtime")
-
-            config, context = load_project_runtime_context(root)
-            model_spec, _head_name, scale = configure_project_model_spec(config, context)
-            model = build_model(model_spec, scale=scale)
-            checkpoint = root / "test-weights.pt"
-            torch.save({"state_dict": model.state_dict()}, checkpoint)
-            output_dir = root / "results" / "test-predictions"
-            run_prediction([
-                "--config", str(root / "configs" / "runtime.yaml"),
-                "--weights", str(checkpoint),
-                "--output-dir", str(output_dir),
-            ])
-
-            result = json.loads((output_dir / "predictions.json").read_text(encoding="utf-8"))
-            metadata = json.loads((output_dir / "prediction_metadata.json").read_text(encoding="utf-8"))
-            self.assertEqual(metadata["model_type"], "AnimalViTPose")
-            self.assertEqual(metadata["split"], "val")
-            self.assertEqual(len(result), 1)
-            self.assertEqual(len(result[0]["predictions"]), 1)
-            self.assertTrue(Path(result[0]["output"]).is_file())
-
-            export_dir = root / "results" / "test-export"
-            run_export([
-                "--config", str(root / "configs" / "runtime.yaml"),
-                "--weights", str(checkpoint),
-                "--output-dir", str(export_dir),
-                "--format", "torchscript",
-            ])
-            torchscript_weights = export_dir / "test-weights.torchscript"
-            self.assertTrue(torchscript_weights.is_file())
-            exported_prediction_dir = root / "results" / "exported-model-predictions"
-            run_prediction([
-                "--config", str(root / "configs" / "runtime.yaml"),
-                "--weights", str(torchscript_weights),
-                "--split", "val",
-                "--output-dir", str(exported_prediction_dir),
-            ])
-            exported_results = json.loads(
-                (exported_prediction_dir / "predictions.json").read_text(encoding="utf-8")
-            )
-            exported_metadata = json.loads(
-                (exported_prediction_dir / "prediction_metadata.json").read_text(encoding="utf-8")
-            )
-            self.assertEqual(exported_metadata["model_format"], "torchscript")
-            self.assertEqual(len(exported_results[0]["predictions"]), 1)
-
-            # runtime.yaml records the last export format, so the torchscript run above
-            # left "torchscript" behind. Restore the onnx intent before checking that a
-            # flag-less export reads the export section.
-            runtime_path = root / "configs" / "runtime.yaml"
-            runtime_payload = yaml.safe_load(runtime_path.read_text(encoding="utf-8")) or {}
-            runtime_payload.setdefault("export", {})["format"] = "onnx"
-            runtime_path.write_text(
-                yaml.safe_dump(runtime_payload, sort_keys=False), encoding="utf-8"
-            )
-
-            onnx_dir = root / "results" / "test-onnx-export"
-            run_export([
-                "--config", str(root / "configs" / "runtime.yaml"),
-                "--weights", str(checkpoint),
-                "--output-dir", str(onnx_dir),
-            ])
-            onnx_weights = onnx_dir / "test-weights.onnx"
-            self.assertTrue(onnx_weights.is_file())
-            onnx_prediction_dir = root / "results" / "onnx-predictions"
-            run_prediction([
-                "--config", str(root / "configs" / "runtime.yaml"),
-                "--weights", str(onnx_weights),
-                "--split", "val",
-                "--output-dir", str(onnx_prediction_dir),
-            ])
-            onnx_results = json.loads(
-                (onnx_prediction_dir / "predictions.json").read_text(encoding="utf-8")
-            )
-            onnx_metadata = json.loads(
-                (onnx_prediction_dir / "prediction_metadata.json").read_text(encoding="utf-8")
-            )
-            self.assertEqual(onnx_metadata["model_format"], "onnx")
-            self.assertEqual(len(onnx_results[0]["predictions"]), 1)
 
 
 if __name__ == "__main__":

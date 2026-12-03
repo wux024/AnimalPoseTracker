@@ -20,7 +20,7 @@ This returns the selected output directory and starts the project prediction
 worker. After the worker finishes, the directory contains the original
 per-frame detections in `hand_0_camA-2d-unfiltered.csv`, confirmed tracks with `track_id` in
 `tracked_hand_0_camA-2d-unfiltered.csv`, and smoothed track coordinates in
-`predictions-filter.json`. The rendered video displays track IDs when
+``<clip>_<cam>-2d-filtered.csv``. The rendered video displays track IDs when
 tracking is enabled. Each video gets a new tracker instance, so track IDs are
 local to that video.
 
@@ -44,7 +44,7 @@ pose2d:
 
 If a pose filter is requested without an explicit tracker, this Python path uses ByteTrack so
 that filtering is performed separately for each identity. The CLI is stricter: `predict`
-rejects `--pose-filter` without `--tracker`, so a shell pipeline has to name both. Tracker
+rejects `filter-2d` without `--tracker`, so a shell pipeline has to name both. Tracker
 tuning beyond `enabled` and `algorithm` (`track_buffer`, `gmc_method`, ...) is
 not part of the runtime configuration; pass it on the command line's
 `--track-*` flags. Set `gmc_method` to a supported camera-motion method only

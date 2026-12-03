@@ -11,11 +11,11 @@ cameras are required — one camera cannot produce a 3D point.
 ```bash
 animalpose-cli create --dataset trimouse --dataset-root /path/to/trimouse \
     --workspace projects --name demo3d --worker me \
-    --model AnimalRTPose --scale N --date demo --pose3d
+    --model AnimalRTPose --scale N --date demo --analysis
 cd projects/demo3d-me-AnimalRTPose-N-demo
 ```
 
-`--pose3d` adds `configs/cameras.yaml` (written by `calibrate`, read by `pose3d`) and
+`--analysis` adds `configs/cameras.yaml` (written by `calibrate`, read by `pose3d`) and
 `results/pose3d/`. Public-benchmark descriptors are refused — they ship no multi-camera
 capture, so there is nothing to calibrate against.
 

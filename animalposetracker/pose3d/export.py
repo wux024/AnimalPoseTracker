@@ -11,7 +11,7 @@ module provides three views of the same data:
 * an optional PNG with XY, XZ, and YZ trajectories for one instance;
 * optional videos: the sequence projected back onto each camera, and a revolving 3D view.
 
-The CLI command is ``pose3d-render`` (``export`` alone is the model exporter, and two
+The CLI command is ``render-3d`` (``export`` alone is the model exporter, and two
 commands called export invited exactly the confusion this rename removed).
 
 Nothing here imports the inference or training stacks: the command only reads
@@ -19,6 +19,8 @@ the JSON protocol and writes plain files.
 """
 
 from __future__ import annotations
+
+from animalposetracker.config.resolver import project_dir_from
 
 import argparse
 import csv
@@ -239,7 +241,7 @@ def write_plot(payload: Mapping[str, object], path: Path, instance: int = 0) -> 
 
 def run(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="animalpose-cli pose3d-render",
+        prog="animalpose-cli render-3d",
         description="Render pose3d results to CSV, a JSON summary, a trajectory plot, or a video.",
         epilog=(
             "By default the command reads <project>/results/pose3d/poses3d.json and writes "
@@ -291,13 +293,18 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     try:
-        project = Path(args.config).expanduser().resolve().parent.parent
+        project = project_dir_from(args.config)
         if args.poses:
             poses_path = Path(args.poses).expanduser()
         else:
-            name = "poses3d-filter.csv" if args.filtered else "poses3d.csv"
-            poses_path = project / "results" / "pose3d" / name
-            if args.filtered and not poses_path.is_file():
+            state = "-2d-filtered" if args.filtered else "-2d-unfiltered"
+            matches = sorted((project / "results" / "pose3d").glob(f"*{state}.csv"))
+            if not matches:
+                raise FileNotFoundError(
+                    f"No 3D table ending in {state}.csv under {project / 'results' / 'pose3d'}"
+                )
+            poses_path = matches[0]
+            if False:
                 raise FileNotFoundError(
                     f"{poses_path} does not exist; run `animalpose-cli pose3d --pose-filter ...` first"
                 )
@@ -330,13 +337,13 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
                 print(f"wrote {args.angles} ({written_rows} rows, "
                       f"{len(angle_columns)} angle columns)")
         print(
-            f"pose3d-render: {rows} rows from {summary['frames']} frames, "
+            f"render-3d: {rows} rows from {summary['frames']} frames, "
             f"{summary['instances']} instances ({summary['dropped_ratio'] * 100:.1f}% dropped) | "
             f"wrote {output}"
         )
         return 0
     except (OSError, ValueError, KeyError) as error:
-        print(f"pose3d-render failed: {error}")
+        print(f"render-3d failed: {error}")
         return 1
 
 

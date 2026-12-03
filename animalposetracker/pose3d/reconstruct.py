@@ -195,10 +195,10 @@ def reconstruct_project(
             f"Project '{project.name}' was created from the public benchmark "
             f"'{identity['public_dataset']}'; it has no multi-camera capture, so 3D is not available"
         )
-    if not identity.get("pose3d"):
+    if not identity.get("analysis"):
         raise ValueError(
             f"Project '{project.name}' was created without the 3D option "
-            "(project.yaml has no pose3d: true); recreate it with --pose3d"
+            "(project.yaml has no analysis: true); add it or recreate the project with --analysis"
         )
     if association not in ASSOCIATIONS:
         raise ValueError(f"association must be one of {sorted(ASSOCIATIONS)}, got '{association}'")
@@ -206,12 +206,14 @@ def reconstruct_project(
     rig_path = Path(calibration_path or project / "configs" / "cameras.yaml")
     rig: CameraRig = load_camera_rig(rig_path)
 
+    state = "-2d-filtered" if filtered_input else "-2d-unfiltered"
     view_paths: Dict[str, Path] = {}
     for camera in rig.cameras:
-        default_table = (
-            project / "results" / "pose2d" / f"{session}_{camera}.csv"
-            if session else project / "results" / "pose2d" / camera / "predictions.csv"
-        )
+        if session:
+            default_table = project / "results" / "pose2d" / f"{session}_{camera}{state}.csv"
+        else:
+            matches = sorted((project / "results" / "pose2d").glob(f"*_{camera}{state}.csv"))
+            default_table = matches[0] if matches else project / "results" / "pose2d" / f"hand_0_{camera}{state}.csv"
         candidate = Path((views or {}).get(camera) or default_table)
         if not candidate.is_absolute():
             candidate = project / candidate
@@ -334,7 +336,7 @@ def reconstruct_project(
 
     target = Path(output_dir or project / "results" / "pose3d")
     target.mkdir(parents=True, exist_ok=True)
-    stem = session or "poses3d"
+    stem = session or "hand_0"
     stem = f"{stem}-{'2d-filtered' if filtered_input else '2d-unfiltered'}"
     from .table import write_poses3d_csv
 

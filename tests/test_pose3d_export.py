@@ -80,14 +80,13 @@ class RowTests(unittest.TestCase):
 
 
 class FileTests(unittest.TestCase):
-    def test_the_csv_has_a_header_and_one_row_per_valid_point(self):
+    def test_the_csv_has_one_row_per_instance(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "poses3d.csv"
-            self.assertEqual(write_csv(_payload(), path), 5)
+            self.assertEqual(write_csv(_payload(), path), 2)
             rows = list(csv.DictReader(path.read_text(encoding="utf-8").splitlines()))
-        self.assertEqual(len(rows), 5)
-        self.assertEqual(rows[0]["keypoint"], "0")
-        self.assertEqual(rows[0]["num_views"], "3")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(float(rows[0]["kp0_x"]), 0.0)
         self.assertEqual(rows[-1]["instance"], "1")
 
     def test_the_plot_is_written(self):

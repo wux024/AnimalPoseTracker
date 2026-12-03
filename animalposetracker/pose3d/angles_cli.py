@@ -14,8 +14,9 @@ from .angles import compute_angles, write_angles_csv
 
 
 def _project_dir(config: str) -> Path:
-    path = Path(config).expanduser().resolve()
-    return path.parent.parent if path.name == "runtime.yaml" else path
+    from animalposetracker.config.resolver import project_dir_from
+
+    return project_dir_from(config)
 
 
 def _clip_of(stem: str) -> str:
@@ -53,9 +54,8 @@ def run(argv=None) -> int:
         prog="animalpose-cli angles",
         description="Compute joint angles from the 3D keypoint tables.",
     )
-    parser.add_argument("--config", default="configs/runtime.yaml",
+    parser.add_argument("--config", default="project.yaml",
                         help="project directory or its configs/runtime.yaml")
-    parser.add_argument("--poses", help="one explicit 3D table instead of all of them")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -68,7 +68,7 @@ def run(argv=None) -> int:
         print("no `angles` in configs/dataset.yaml; nothing to compute")
         return 0
 
-    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project)
+    tables = _tables(project)
     if getattr(args, "clips", None):
         wanted = {str(clip) for clip in args.clips}
         tables = [table for table in tables if _clip_of(table.stem) in wanted]

@@ -55,11 +55,11 @@ class ResolverTests(unittest.TestCase):
     def test_defaults_fill_unspecified_keys(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
-            resolved = resolve_scopes(root, ("common", "predict", "export"))
+            resolved = resolve_scopes(root, ("common", "pose2d", "export"))
 
         self.assertEqual(resolved.value("export.opset"), 17)
         self.assertEqual(resolved.source("export.opset"), "default")
-        self.assertEqual(resolved.value("predict.confidence"), 0.25)
+        self.assertEqual(resolved.value("pose2d.confidence"), 0.25)
         self.assertEqual(resolved.value("common.device"), "auto")
         self.assertIsNone(resolved.value("export.format"))
 
@@ -88,13 +88,13 @@ class ResolverTests(unittest.TestCase):
 
     def test_partial_project_section_merges_deeply(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"predict": {"pose_filter": {"method": "savgol"}}})
-            resolved = resolve_scopes(root, ("predict",))
+            root = _make_project(temporary, {"pose2d": {"pose_filter": {"method": "savgol"}}})
+            resolved = resolve_scopes(root, ("pose2d",))
 
-        self.assertEqual(resolved.value("predict.pose_filter.method"), "savgol")
+        self.assertEqual(resolved.value("pose2d.pose_filter.method"), "savgol")
         # The sibling keys of the same mapping block keep their defaults.
-        self.assertEqual(resolved.value("predict.pose_filter.window_length"), 5)
-        self.assertEqual(resolved.value("predict.confidence"), 0.25)
+        self.assertEqual(resolved.value("pose2d.pose_filter.window_length"), 5)
+        self.assertEqual(resolved.value("pose2d.confidence"), 0.25)
 
     def test_legacy_project_is_refused_by_name(self):
         with TemporaryDirectory() as temporary:
@@ -114,9 +114,9 @@ class ResolverTests(unittest.TestCase):
 
     def test_unknown_key_is_refused_with_legacy_hint(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"predict": {"prediction_confidence": 0.4}})
+            root = _make_project(temporary, {"pose2d": {"prediction_confidence": 0.4}})
             with self.assertRaises(ConfigFormatError) as raised:
-                resolve_scopes(root, ("predict",))
+                resolve_scopes(root, ("pose2d",))
 
         message = str(raised.exception)
         self.assertIn("prediction_confidence", message)
@@ -131,9 +131,9 @@ class ResolverTests(unittest.TestCase):
     def test_overrides_for_unresolved_scopes_are_skipped(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
-            resolved = resolve_scopes(root, ("export",), overrides={"predict.iou": 0.5})
+            resolved = resolve_scopes(root, ("export",), overrides={"pose2d.iou": 0.5})
 
-        self.assertIsNone(resolved.value("predict.iou"))
+        self.assertIsNone(resolved.value("pose2d.iou"))
 
     def test_override_paths_are_checked(self):
         with TemporaryDirectory() as temporary:
@@ -156,10 +156,10 @@ class ResolverTests(unittest.TestCase):
 
     def test_nested_for_rebuilds_mapping_blocks(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"predict": {"pose_filter": {"method": "savgol"}}})
-            resolved = resolve_scopes(root, ("predict",))
+            root = _make_project(temporary, {"pose2d": {"pose_filter": {"method": "savgol"}}})
+            resolved = resolve_scopes(root, ("pose2d",))
 
-        predict_tree = resolved.nested_for("predict")
+        predict_tree = resolved.nested_for("pose2d")
         self.assertEqual(predict_tree["pose_filter"]["method"], "savgol")
         self.assertEqual(predict_tree["pose_filter"]["window_length"], 5)
         self.assertIsInstance(predict_tree["tracking"], dict)
@@ -241,15 +241,15 @@ class ResolverTests(unittest.TestCase):
 class WriterTests(unittest.TestCase):
     def test_roundtrip_updates_one_scope(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"export": {"format": "onnx"}, "predict": {"iou": 0.5}})
+            root = _make_project(temporary, {"export": {"format": "onnx"}, "pose2d": {"iou": 0.5}})
             write_scope(root, "export", {"format": "engine", "workspace": 8.0})
 
-            resolved = resolve_scopes(root, ("predict", "export"))
+            resolved = resolve_scopes(root, ("pose2d", "export"))
 
         self.assertEqual(resolved.value("export.format"), "engine")
         self.assertEqual(resolved.value("export.workspace"), 8.0)
         self.assertEqual(resolved.value("export.opset"), 17)  # not written back: default applies
-        self.assertEqual(resolved.value("predict.iou"), 0.5)  # the other section survived
+        self.assertEqual(resolved.value("pose2d.iou"), 0.5)  # the other section survived
 
     def test_writer_refuses_legacy_projects(self):
         with TemporaryDirectory() as temporary:

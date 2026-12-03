@@ -48,9 +48,9 @@ class CameraListTests(unittest.TestCase):
             root = Path(temporary)
             self._write(root, {"cameras": {"camA": {}, "camB": {}}})
             views = default_views(root)
-            self.assertEqual(views["camA"], root / "results" / "predict" / "camA" / "predictions.json")
+            self.assertEqual(views["camA"].name, "*_camA-2d-unfiltered.csv")
             self.assertEqual(prediction_path(root, "camA", filtered=True).name,
-                             "predictions-filter.json")
+                             "*_camA-2d-filtered.csv")
 
 
 class CalibrateCommandTests(unittest.TestCase):
@@ -92,44 +92,42 @@ class ReconstructionCommandTests(unittest.TestCase):
     def test_defaults_match_the_cli_defaults(self):
         command = build_pose3d_command("/tmp/project")
         self.assertEqual(command[3], "pose3d")
-        self.assertEqual(command[command.index("--config") + 1], "configs/runtime.yaml")
+        self.assertEqual(command[command.index("--config") + 1], "project.yaml")
         self.assertEqual(command[command.index("--association") + 1], "index")
         self.assertEqual(command[command.index("--max-sampson") + 1], "25")
         self.assertNotIn("--check-sync", command)
 
-    def test_epipolar_options_and_explicit_views(self):
+    def test_epipolar_options_and_filtered_input(self):
         command = build_pose3d_command(
-            "/tmp/project", views={"camA": "/tmp/a.json", "camB": "/tmp/b.json"},
+            "/tmp/project",
             association="epipolar", max_sampson=18.0, min_views=3, check_sync=True,
-            pose_filter="median", filter_window=7,
+            filtered=True,
         )
         self.assertEqual(command[command.index("--association") + 1], "epipolar")
         self.assertEqual(command[command.index("--max-sampson") + 1], "18")
         self.assertEqual(command[command.index("--min-views") + 1], "3")
         self.assertIn("--check-sync", command)
-        self.assertEqual(command[command.index("--pose-filter") + 1], "median")
-        self.assertEqual(command[command.index("--filter-window") + 1], "7")
-        self.assertEqual(sum(1 for item in command if item == "--views"), 2)
+        self.assertIn("--filtered", command)
+        for absent in ("--views", "--output", "--pose-filter"):
+            self.assertNotIn(absent, command)
 
 
 class ExportCommandTests(unittest.TestCase):
     def test_filtered_and_plot_options(self):
         command = build_export_command("/tmp/project", filtered=True,
-                                      plot="/tmp/trajectory.png", instance=2)
-        self.assertEqual(command[3], "pose3d-render")
+                                      plot="/tmp/trajectory.png")
+        self.assertEqual(command[3], "render-3d")
         self.assertIn("--filtered", command)
         self.assertEqual(command[command.index("--plot") + 1], str(Path("/tmp/trajectory.png")))
-        self.assertEqual(command[command.index("--instance") + 1], "2")
 
     def test_plain_export_has_no_optional_flags(self):
         command = build_export_command("/tmp/project")
-        for flag in ("--filtered", "--plot", "--include-invalid", "--video"):
+        for flag in ("--filtered", "--plot"):
             self.assertNotIn(flag, command)
 
-    def test_rendering_rides_on_the_export_command(self):
-        command = build_export_command("/tmp/project", filtered=True, video="both")
-        self.assertEqual(command[3], "pose3d-render")
-        self.assertEqual(command[command.index("--video") + 1], "both")
+    def test_render_follows_the_filter_switch(self):
+        command = build_export_command("/tmp/project", filtered=True)
+        self.assertEqual(command[3], "render-3d")
         self.assertIn("--filtered", command)
 
 

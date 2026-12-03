@@ -11,30 +11,12 @@ from .calibration import CalibrationError
 from .reconstruct import reconstruct_project
 
 
-def _parse_views(values: Sequence[str]) -> dict:
-    views = {}
-    for item in values:
-        camera, separator, path = str(item).partition("=")
-        if not separator or not camera.strip() or not path.strip():
-            raise SystemExit(f"--views entries must look like camera=path, got '{item}'")
-        views[camera.strip()] = Path(path.strip()).expanduser()
-    return views
-
-
-def _discover_sessions(project: Path, views: Sequence[str], filtered: bool = False) -> dict:
+def _discover_sessions(project: Path, filtered: bool = False) -> dict:
     """Group the flat 2D tables by clip: hand_0_camA.csv -> hand_0: {camA: path}.
 
-    Anipose scans ``videos-raw`` the same way. The filename carries the clip, so nothing
-    needs declaring up front and a new recording is picked up without touching this code.
+    The filename carries the clip, so nothing needs declaring up front and a new recording
+    is picked up by rerunning.
     """
-    if views:
-        grouped: dict = {}
-        for item in views:
-            camera, _, path = str(item).partition("=")
-            stem = Path(path).stem
-            session = stem.rsplit("_", 1)[0] if "_" in stem else stem
-            grouped.setdefault(session, {})[camera] = Path(path)
-        return grouped
     root = project / "results" / "pose2d"
     if not root.is_dir():
         return {}
@@ -61,11 +43,8 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
             "and the calibration comes from <project>/configs/cameras.yaml."
         ),
     )
-    parser.add_argument("--config", default="configs/runtime.yaml", help="project runtime config")
+    parser.add_argument("--config", default="project.yaml", help="project runtime config")
     parser.add_argument("--calibration", help="camera calibration file (default: configs/cameras.yaml)")
-    parser.add_argument("--views", action="append", default=[],
-                        help="camera=path to that camera's predictions.json (repeatable; point "
-                             "it at predictions-filter.json to triangulate the filtered 2D)")
     parser.add_argument("--association", default="index", choices=["index", "epipolar"],
                         help="how instances correspond across cameras: 'index' pairs the n-th "
                              "instance of every camera (only safe with one animal per frame), "
@@ -86,20 +65,19 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-views", type=int, default=2)
     parser.add_argument("--clips", nargs="+",
                         help="only triangulate these recordings, e.g. --clips hand_0 hand_1")
-    parser.add_argument("--input-filter", choices=("raw", "filtered"), default="raw",
-                        help="which 2D tables to triangulate: raw or the smoothed "
-                             "(<clip>_<cam>-filter.csv) ones")
+    parser.add_argument("--filtered", action="store_true",
+                        help="triangulate the smoothed 2D tables (<clip>_<cam>-2d-filtered.csv)")
     parser.add_argument("--render-3d", action="store_true",
                         help="also render the 3D view")
     parser.add_argument("--check-sync", action="store_true",
                         help="estimate the frame offset between cameras and refuse a mismatch")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    project_dir = Path(args.config).expanduser().resolve().parent.parent
+    project_dir = project_dir_from(args.config)
     pose_filter = None
 
     try:
-        sessions = _discover_sessions(project_dir, args.views, filtered=args.input_filter == "filtered")
+        sessions = _discover_sessions(project_dir, filtered=bool(args.filtered))
         if args.clips:
             wanted = {str(clip) for clip in args.clips}
             sessions = {name: views for name, views in sessions.items() if name in wanted}
@@ -112,11 +90,9 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
             reports.append((session, reconstruct_project(
                 project_dir,
                 session=session,
-                filtered_input=args.input_filter == "filtered",
+                filtered_input=bool(args.filtered),
                 calibration_path=args.calibration,
-                views=views,
                 association=args.association,
-                output_dir=args.output,
                 confidence_threshold=args.confidence_threshold,
                 reprojection_threshold=args.reprojection_threshold,
                 min_views=args.min_views,
@@ -141,7 +117,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
             print("render-3d failed")
             return 1
 
-    target = Path(args.output or project_dir / "results" / "pose3d")
+    target = project_dir / "results" / "pose3d"
     for session, report in reports:
         summary = report["summary"]
         print(

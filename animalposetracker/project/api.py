@@ -49,7 +49,7 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
                  classes_name: Optional[List[str]] = None,
                  sources: Union[str, Path, List[Union[str, Path]]] = None,
                  date: str = None,
-                 pose3d: bool = False,
+                 analysis: bool = False,
                  public_dataset: Optional[str] = None):
         """
         Initialize a new project with given parameters.
@@ -69,7 +69,7 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
             classes_name: Names of classes (default: ['person'])
             sources: Source paths (default: None)
             date: Project creation date (default: current date)
-            pose3d: Enable multi-view 3D reconstruction (default: False)
+            analysis: Enable pose analysis (calibration, 3D reconstruction) (default: False)
         """
         # Validate keypoints-related parameters
         if keypoint_names is not None and len(keypoint_names) != keypoints:
@@ -110,11 +110,11 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
             "sources": [str(s) for s in sources] if sources else [],
             # Multi-view reconstruction is opt-in: only a project created with the 3D
             # option carries the calibration file and results/pose3d.
-            "pose3d": bool(pose3d),
+            "analysis": bool(analysis),
             "public_dataset": public_dataset or None,
         }
 
-        self.pose3d = bool(pose3d)
+        self.analysis = bool(analysis)
 
         self.dataset_config = {
             'path': 'datasets',

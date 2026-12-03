@@ -18,7 +18,7 @@ The window opens on the project list. From there:
   `animalpose-cli create`;
 - **Load** opens an existing project directory;
 - the tabs then follow the workflow: **Manage**, **Train**, **Evaluate**, **Predict**,
-  **Export**, and **3D Reconstruction** when the project has the flag.
+  **Export**, and **Pose Analysis Pipeline** when the project has the flag.
 
 The status bar at the bottom reports the environment (Python, PyTorch, CUDA) the window is
 running in, which is the first thing to check when a run fails immediately.

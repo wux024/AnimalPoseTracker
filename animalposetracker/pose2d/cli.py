@@ -31,7 +31,7 @@ from animalposetracker.postprocessing.nms_params import (
     PREDICT_NMS_IOU,
     PREDICT_NMS_MAX_DET,
 )
-from animalposetracker.prediction.backends import (
+from animalposetracker.pose2d.backends import (
     ModelArtifactBackend,
 )
 from animalposetracker.rendering import PREDICTION_STYLE, draw_instance, pixel_box
@@ -40,10 +40,6 @@ from animalposetracker.rendering import PREDICTION_STYLE, draw_instance, pixel_b
 VIDEO_SUFFIXES = {
     ".asf", ".avi", ".gif", ".m4v", ".mkv", ".mov", ".mp4", ".mpeg",
     ".mpg", ".ts", ".wmv", ".webm",
-}
-IMAGE_SUFFIXES = {
-    ".bmp", ".dng", ".heic", ".jpeg", ".jpg", ".mpo", ".pfm", ".png",
-    ".tif", ".tiff", ".webp",
 }
 
 
@@ -82,9 +78,9 @@ def _resolve_input_path(value: str, project_dir: Path, dataset: Dict[str, Any]) 
     return (project_dir / path).resolve()
 
 
-def _source_paths(source: Any, project_dir: Path, dataset: Dict[str, Any]) -> Tuple[List[Path], List[Path]]:
+def _video_paths(source: Any, project_dir: Path, dataset: Dict[str, Any]) -> List[Path]:
+    """Every video the source names. Images belong to `predict`, not to this command."""
     values = source if isinstance(source, (list, tuple)) else [source]
-    images: List[Path] = []
     videos: List[Path] = []
     for value in values:
         raw = str(value).strip()
@@ -103,151 +99,11 @@ def _source_paths(source: Any, project_dir: Path, dataset: Dict[str, Any]) -> Tu
         if not candidates:
             raise FileNotFoundError(f"Prediction source does not exist or is unsupported: {raw}")
         for item in candidates:
-            if item.is_dir():
-                children = sorted(item.rglob("*"))
-            else:
-                children = [item]
+            children = sorted(item.rglob("*")) if item.is_dir() else [item]
             for child in children:
-                if child.is_file() and child.suffix.lower() in IMAGE_SUFFIXES:
-                    images.append(child.resolve())
-                elif child.is_file() and child.suffix.lower() in VIDEO_SUFFIXES:
+                if child.is_file() and child.suffix.lower() in VIDEO_SUFFIXES:
                     videos.append(child.resolve())
-    return images, videos
-
-
-def _resolve_dataset_split(dataset, requested: str):
-    """Choose a configured dataset split, preferring test and falling back to val."""
-    from animalposetracker.data.pose import PoseTextDataset
-
-    if requested != "auto":
-        resolved = PoseTextDataset(dataset, split=requested, image_size=640, cache=False)
-        if not resolved.image_paths:
-            raise ValueError(f"The {requested} split contains no readable images")
-        return resolved
-    errors = []
-    for split in ("test", "val"):
-        if not read_yaml_mapping(dataset).get(split):
-            continue
-        try:
-            resolved = PoseTextDataset(dataset, split=split, image_size=640, cache=False)
-            if not resolved.image_paths:
-                raise ValueError(f"The {split} split contains no readable images")
-            return resolved
-        except (FileNotFoundError, ValueError) as exc:
-            errors.append(f"{split}: {exc}")
-    message = "; ".join(errors) if errors else "dataset.yaml defines neither test nor val"
-    raise ValueError(f"Could not resolve a default prediction split: {message}")
-
-
-def _expand_dataset_images(source, root: Path, split: str) -> List[Path]:
-    """Expand local image sources from a dataset YAML without requiring label files."""
-    values = source if isinstance(source, (list, tuple)) else [source]
-    images = []
-    for value in values:
-        if value is None:
-            continue
-        raw = str(value).strip()
-        path = Path(raw).expanduser()
-        if not path.is_absolute():
-            path = root / path
-        if any(token in raw for token in ("*", "?", "[")):
-            candidates = [Path(item).resolve() for item in glob.glob(str(path), recursive=True)]
-        elif path.is_dir():
-            candidates = [path.resolve()]
-        elif path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
-            candidates = [path.resolve()]
-        elif path.is_file() and path.suffix.lower() in {".txt", ".list"}:
-            candidates = []
-            for line in path.read_text(encoding="utf-8-sig").splitlines():
-                item = line.strip()
-                if not item or item.startswith("#"):
-                    continue
-                candidate = Path(item).expanduser()
-                if not candidate.is_absolute():
-                    candidate = path.parent / candidate
-                    if not candidate.exists():
-                        candidate = root / item
-                candidates.append(candidate.resolve())
-        else:
-            continue
-        for candidate in candidates:
-            paths = candidate.rglob("*") if candidate.is_dir() else [candidate]
-            images.extend(
-                item.resolve()
-                for item in paths
-                if item.is_file() and item.suffix.lower() in IMAGE_SUFFIXES
-            )
-    return sorted(set(images))
-
-
-def _resolve_image_split(data_path: Path, requested: str):
-    """Select a dataset image split independently of its annotations."""
-    dataset = read_yaml_mapping(data_path)
-    root = Path(str(dataset.get("path") or Path(data_path).parent)).expanduser()
-    if not root.is_absolute():
-        root = Path(data_path).parent / root
-    root = root.resolve()
-    if requested != "auto":
-        splits = [requested]
-    else:
-        splits = [split for split in ("test", "val") if dataset.get(split)]
-    errors = []
-    for split in splits:
-        image_source = dataset.get(f"{split}_images")
-        if image_source is None and isinstance(dataset.get("images"), dict):
-            image_source = dataset["images"].get(split)
-        source = dataset.get(split)
-        source_is_json = isinstance(source, (str, Path)) and Path(str(source)).suffix.lower() == ".json"
-        if image_source is None and not source_is_json:
-            image_source = source
-        image_paths = _expand_dataset_images(image_source, root, split)
-        if not image_paths and source_is_json:
-            inferred_roots = (
-                root / "images" / f"{split}2017",
-                root / f"{split}2017",
-                root / "images" / split,
-                root / split,
-                root / "images",
-            )
-            for candidate in inferred_roots:
-                if candidate.is_dir():
-                    image_paths = _expand_dataset_images(candidate, root, split)
-                    if image_paths:
-                        break
-        if image_paths:
-            return SimpleNamespace(split=split, image_paths=image_paths)
-        errors.append(f"{split}: no supported images found")
-    message = "; ".join(errors) if errors else "dataset.yaml defines neither test nor val"
-    raise ValueError(f"Could not resolve a dataset image split: {message}")
-
-
-def _make_topdown_dataset(config, context, split):
-    from animalposetracker.data.topdown import TopDownPoseDataset
-
-    width, height = context["topdown_input_size"]
-    return TopDownPoseDataset(
-        config.data,
-        split=split,
-        input_size=(width, height),
-        sigma=float(context["resolved"].flat_for("train").get("label_sigma", 6.0)),
-        split_ratio=context["simcc_split_ratio"],
-        cache=context["resolved"].flat_for("train").get("cache", False),
-        preprocessing_config=context["preprocessing"],
-    )
-
-
-def _read_image(path: Path):
-    image = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    if image is not None:
-        return image
-    try:
-        from PIL import Image
-
-        with Image.open(path) as source:
-            rgb = np.asarray(source.convert("RGB"))
-        return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
-    except Exception as exc:
-        raise RuntimeError(f"Could not decode prediction image {path}: {exc}") from exc
+    return videos
 
 
 def _pixel_points(points_value, visible) -> List[Optional[Tuple[int, int]]]:
@@ -376,27 +232,6 @@ class InstanceBoxProvider:
 
     def boxes_for_image(self, image: np.ndarray, image_path: Path) -> List[Dict[str, Any]]:
         raise NotImplementedError
-
-
-class DatasetAnnotationBoxProvider(InstanceBoxProvider):
-    """Provide ground-truth boxes from the selected dataset split."""
-
-    def __init__(self, dataset) -> None:
-        self.dataset = dataset
-        self.by_path: Dict[str, List[Dict[str, Any]]] = {}
-        category_mapping = dataset.annotations._coco_category_to_class or {}
-        for entry in dataset._entries:
-            category_id = int(entry["category_id"])
-            class_id = category_mapping.get(category_id, category_id - 1)
-            self.by_path.setdefault(str(Path(entry["image_path"]).resolve()), []).append({
-                "bbox_xyxy": np.asarray(entry["bbox"], dtype=np.float32),
-                "class_id": int(class_id),
-                "score": 1.0,
-            })
-
-    def boxes_for_image(self, image: np.ndarray, image_path: Path) -> List[Dict[str, Any]]:
-        del image
-        return list(self.by_path.get(str(Path(image_path).resolve()), []))
 
 
 class DetectorBoxProvider(InstanceBoxProvider):
@@ -632,7 +467,6 @@ def _write_video(
 def _make_argument_parser():
     from dataclasses import fields
 
-    from animalposetracker.tracking.config import ALGORITHMS, TrackerConfig
 
     parser = argparse.ArgumentParser(
         prog="animalpose-cli pose2d",
@@ -640,7 +474,7 @@ def _make_argument_parser():
     )
     parser.add_argument(
         "--config",
-        default="configs/runtime.yaml",
+        default="project.yaml",
         help="Project directory or its configs/runtime.yaml (new-format projects)",
     )
     parser.add_argument("--weights",
@@ -663,28 +497,10 @@ def _make_argument_parser():
         default=0.25,
         help="Detector confidence threshold (default: 0.25)",
     )
-    parser.add_argument(
-        "--source",
-        nargs="+",
-        help="Optional local image/video paths, directories, globs, or text manifests",
-    )
-    parser.add_argument(
-        "--split",
-        choices=("auto", "train", "val", "test"),
-        default="auto",
-        help="Dataset split used by default; auto prefers test and falls back to val",
-    )
-    parser.add_argument("--output-dir", help="Override the prediction output directory")
-    parser.add_argument("--project", help="Run output root, relative to the project directory")
-    parser.add_argument("--name", help="Prediction run name inside the output root")
     parser.add_argument("--device", help="Inference device; defaults to the project setting")
     parser.add_argument(
         "--image-size", dest="image_size", type=int,
         help="Square input size for YOLO pose models; defaults to the project or artifact size",
-    )
-    parser.add_argument(
-        "--imgsz", dest="image_size", type=int,
-        help="deprecated alias of --image-size",
     )
     parser.add_argument(
         "--conf",
@@ -698,8 +514,6 @@ def _make_argument_parser():
     )
     parser.add_argument("--max-detections", dest="max_det", type=int,
                         help="Maximum detections per image")
-    parser.add_argument("--max-det", dest="max_det", type=int,
-                        help="deprecated alias of --max-detections")
     parser.add_argument(
         "--keypoint-score-threshold", type=float,
         help="Hide keypoints below this confidence threshold",
@@ -716,34 +530,6 @@ def _make_argument_parser():
     ):
         parser.add_argument(f"--{option}", dest=config_key, action="store_true", default=None)
         parser.add_argument(f"--no-{option}", dest=config_key, action="store_false", default=None)
-    parser.add_argument("--kpt-line", dest="show_skeletons", action="store_true", default=None,
-                        help="deprecated alias of --show-skeletons")
-    parser.add_argument("--no-kpt-line", dest="show_skeletons", action="store_false",
-                        default=None, help="deprecated alias of --no-show-skeletons")
-    parser.add_argument("--line-width", type=int)
-    parser.add_argument("--point-radius", dest="point_radius", type=int)
-    parser.add_argument("--kpt-radius", dest="point_radius", type=int,
-                        help="deprecated alias of --point-radius")
-    tracker_group = parser.add_mutually_exclusive_group()
-    tracker_group.add_argument(
-        "--tracker",
-        choices=ALGORITHMS,
-        help="Optionally track video detections with this AnimalPoseTracker algorithm",
-    )
-    tracker_group.add_argument("--no-tracker", dest="disable_tracker", action="store_true",
-                               help="Disable a tracker enabled in configs/runtime.yaml")
-    for item in fields(TrackerConfig):
-        name = item.name
-        if name == "algorithm":
-            continue
-        flag = f"--track-{name.replace('_', '-')}"
-        value_type = _parse_float_list if name == "kpt_oks_sigmas" else type(item.default)
-        if value_type is bool:
-            parser.add_argument(flag, dest=f"track_{name}", action="store_true", default=None)
-            parser.add_argument(f"--no-{flag[2:]}", dest=f"track_{name}", action="store_false",
-                                default=None)
-        else:
-            parser.add_argument(flag, dest=f"track_{name}", type=value_type, default=None)
     return parser
 
 
@@ -867,7 +653,6 @@ def _print_predict_banner(
     artifact_format: str,
     context: Dict[str, Any],
     head_name: str,
-    image_count: int,
     video_count: int,
     tracker_name,
     output_dir: Path,
@@ -880,8 +665,6 @@ def _print_predict_banner(
     model_type = str(project.get("model_type") or "model")
     model_scale = str(project.get("model_scale") or "")
     source_parts = []
-    if image_count:
-        source_parts.append(f"{image_count} images")
     if video_count:
         source_parts.append(f"{video_count} videos")
     split = context.get("prediction_split")
@@ -1032,104 +815,26 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         context["preprocessing"] = dict(context["model_spec"].get("preprocessing") or {})
 
     project_dir = context["project_dir"]
-    predict_values = context["resolved"].nested_for("pose2d")
-    source_value = (
-        args.source or predict_values.get("source")
-        or str(project_dir / "sources" / "videos")
-    )
-    dataset_predict = source_value is None
-    # An explicit --split wins; otherwise honour predict.split from the project so the
-    # CLI and the GUI pick the same dataset instead of the CLI silently defaulting to auto.
-    split_request = args.split
-    if split_request == "auto":
-        split_request = str(predict_values.get("split") or "auto")
-    data_dataset = None
-    topdown_dataset = None
+    # The command belongs to the project: videos come from sources/videos, never from an
+    # arbitrary path. `predict` is the entry point that accepts loose files.
+    source_value = str(project_dir / "sources" / "videos")
     if head_name == "SimCCHead":
-        if config.data is None:
-            raise ValueError("Project prediction requires a dataset.yaml path")
-        data_dataset = _resolve_dataset_split(config.data, split_request)
-        context["prediction_split"] = data_dataset.split
-        if head_name == "SimCCHead":
-            if box_provider is not None and not hasattr(box_provider, "boxes_for_image"):
-                box_provider = DetectorBoxProvider(box_provider)
-            if source_value is None or box_provider is None:
-                try:
-                    topdown_dataset = _make_topdown_dataset(config, context, data_dataset.split)
-                except (FileNotFoundError, ValueError):
-                    if split_request != "auto" or data_dataset.split != "test":
-                        raise
-                    data_dataset = _resolve_dataset_split(config.data, "val")
-                    topdown_dataset = _make_topdown_dataset(config, context, data_dataset.split)
-                    context["prediction_split"] = data_dataset.split
-                context["topdown_dataset"] = topdown_dataset
-            if source_value is not None:
-                selected_images, selected_videos = _source_paths(
-                    source_value, project_dir, context["dataset"]
-                )
-                if selected_videos and box_provider is None:
-                    raise ValueError(
-                        "AnimalViTPose dataset prediction needs annotated instance boxes; "
-                        "external video prediction requires a detector box provider."
-                    )
-                if box_provider is not None:
-                    image_paths, videos = selected_images, selected_videos
-                else:
-                    selected = {str(path.resolve()) for path in selected_images}
-                    topdown_dataset._entries = [
-                        entry for entry in topdown_dataset._entries
-                        if str(Path(entry["image_path"]).resolve()) in selected
-                    ]
-                    if not topdown_dataset._entries:
-                        raise ValueError(
-                            "The supplied source has no annotated instances in the selected dataset split; "
-                            "pass a detector box provider for external images."
-                        )
-                    image_paths = sorted({
-                        Path(entry["image_path"]).resolve() for entry in topdown_dataset._entries
-                    })
-                    videos = []
-            else:
-                if box_provider is None:
-                    box_provider = DatasetAnnotationBoxProvider(topdown_dataset)
-                image_paths = sorted({
-                    Path(entry["image_path"]).resolve() for entry in topdown_dataset._entries
-                })
-                videos = []
-            if box_provider is None:
-                box_provider = DatasetAnnotationBoxProvider(topdown_dataset)
-            context["box_provider"] = box_provider
-        else:
-            image_paths, videos = _source_paths(source_value, project_dir, context["dataset"])
-    elif dataset_predict:
-        if config.data is None:
-            raise ValueError("Project prediction requires a dataset.yaml path")
-        data_dataset = _resolve_image_split(config.data, split_request)
-        context["prediction_split"] = data_dataset.split
-        image_paths = [Path(path).resolve() for path in data_dataset.image_paths]
-        videos = []
+        if box_provider is not None and not hasattr(box_provider, "boxes_for_image"):
+            box_provider = DetectorBoxProvider(box_provider)
+        videos = _video_paths(source_value, project_dir, context["dataset"])
+        if videos and box_provider is None:
+            raise ValueError(
+                "AnimalViTPose needs a detector for video prediction: pass --detector-weights"
+            )
     else:
-        image_paths, videos = _source_paths(source_value, project_dir, context["dataset"])
-        if not image_paths and not videos:
-            raise ValueError("The prediction source contains no supported images or videos")
-    if head_name == "YOLOPoseHead" and not image_paths and not videos:
-        raise ValueError("The selected dataset split contains no supported images or videos")
+        videos = _video_paths(source_value, project_dir, context["dataset"])
+    if not videos:
+        raise ValueError(
+            "pose2d reads videos only; use `predict` for images and dataset splits"
+        )
 
-    if args.output_dir:
-        output_dir = Path(args.output_dir).expanduser()
-        config.output_dir = (
-            output_dir if output_dir.is_absolute()
-            else context["project_dir"] / output_dir
-        ).resolve()
-    elif args.project or args.name:
-        output_root = Path(args.project or "results").expanduser()
-        if not output_root.is_absolute():
-            output_root = context["project_dir"] / output_root
-        config.output_dir = output_root / args.name if args.name else output_root
-    else:
-        # Prediction runs get their own namespace instead of inheriting the
-        # training run name (project/name = results/train) from the runtime config.
-        config.output_dir = context["project_dir"] / "results" / "pose2d"
+    # Products always land in results/pose2d; the project layout is not configurable.
+    config.output_dir = context["project_dir"] / "results" / "pose2d"
     # Inference overwrites: a rerun answers "what is the result now", and numbered
     # directories (camA2, camA3) only hide which one is current. Training keeps numbered
     # runs because each one is an experiment worth keeping.
@@ -1181,23 +886,9 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         "line_width": args.line_width,
     }
     settings.update({key: value for key, value in cli_settings.items() if value is not None})
-    tracking_value = settings_values.get("tracking") or {}
-    if not isinstance(tracking_value, dict):
-        raise TypeError("predict.tracking settings must be a mapping")
-    tracking_settings = dict(tracking_value)
-    tracking_enabled = bool(tracking_settings.pop("enabled", False))
-    configured_tracker = tracking_settings.pop("algorithm", None)
-    tracker_cli_settings = {
-        name[6:]: value
-        for name, value in vars(args).items()
-        if name.startswith("track_") and value is not None
-    }
-    tracking_settings.update(tracker_cli_settings)
-    tracker_name = None if args.disable_tracker else args.tracker or (
-        configured_tracker if tracking_enabled else None
-    )
-    if tracker_name and not videos:
-        raise ValueError("Video tracking requires at least one video source")
+    # Tracking is not part of inference any more; the field stays in the config for the
+    # live entry point, which still uses it.
+    tracker_name = None
     output_dir = config.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     _print_predict_banner(
@@ -1205,7 +896,6 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         artifact_format=artifact_format,
         context=context,
         head_name=head_name,
-        image_count=len(image_paths),
         video_count=len(videos),
         tracker_name=tracker_name,
         output_dir=output_dir,
@@ -1216,48 +906,6 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
 
     external_backend = artifact_format != "pt"
     started_at = time.time()
-    image_progress = tqdm(
-        image_paths,
-        desc="images",
-        unit="image",
-        dynamic_ncols=True,
-        disable=not image_paths,
-    )
-    if head_name == "YOLOPoseHead":
-        for image_path in image_progress:
-            image_progress.set_postfix_str(image_path.name)
-            image = _read_image(image_path)
-            rendered, records = _predict_frame(
-                image, model, config, context, settings, external_backend=external_backend
-            )
-            output_path = output_dir / "images" / f"{_output_stem(image_path, image_paths)}.jpg"
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            if not cv2.imwrite(str(output_path), rendered):
-                raise RuntimeError(f"Could not save prediction image {output_path}")
-            results.append({"source": str(image_path), "output": str(output_path), "predictions": records})
-
-    else:
-        provider = context["box_provider"]
-        for image_path in image_progress:
-            image_progress.set_postfix_str(image_path.name)
-            image = _read_image(image_path)
-            boxes = provider.boxes_for_image(image, image_path)
-            rendered, records = _predict_topdown_image(
-                image,
-                image_path,
-                boxes,
-                model,
-                context,
-                settings,
-                external_backend=external_backend,
-            )
-            output_path = output_dir / "images" / f"{_output_stem(image_path, image_paths)}.jpg"
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            if not cv2.imwrite(str(output_path), rendered):
-                raise RuntimeError(f"Could not save prediction image {output_path}")
-            results.append({"source": str(image_path), "output": str(output_path), "predictions": records})
-
-    image_progress.close()
 
     # --clips narrows the run to a few recordings, e.g. --clips hand_0 hand_1. The clip is
     # the filename without the trailing _camX, the same key the later stages group by.
@@ -1289,21 +937,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             )
         tracker = None
         processed_records = []
-        if tracker_name:
-            from animalposetracker.tracking import create_tracker
-
-            tracker = create_tracker({**tracking_settings, "algorithm": tracker_name})
-
-        # One encoder per run, built from the tracker's own settings. ``auto`` reuses this
-        # detector's backbone, so the features cost one pooled forward per frame's crops.
         reid_encoder = None
-        if tracker is not None and tracker.config.with_reid:
-            from animalposetracker.inference.reid import build_reid_encoder
-
-            reid_encoder = build_reid_encoder(
-                tracker.config.model,
-                device=str(getattr(args, "device", None) or "CPU"),
-            )
 
         video_progress = {"bar": None}
 
@@ -1365,11 +999,6 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             print(f"wrote {target}")
 
     # Image sources are still one table, named after the image or after the run.
-    if image_paths:
-        clip_name = Path(image_paths[0]).stem if len(image_paths) == 1 else "predictions"
-        row_count = _write_predictions_csv(
-            results, output_dir / f"{clip_name}.csv", video_frame_counts
-        )
     else:
         row_count = sum(1 for _ in results)
     metadata_path = output_dir / "prediction_metadata.json"
@@ -1386,7 +1015,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     video_frames = sum(int(result.get("frames", 0)) for result in results)
     elapsed = max(time.time() - started_at, 1e-6)
     print(
-        f"Prediction complete: {len(image_paths)} images, {len(videos)} videos, "
+        f"Prediction complete: {len(videos)} videos, "
         f"{video_frames} video frames in {elapsed:.1f}s"
     )
     print(f"Predictions saved to {output_dir}")

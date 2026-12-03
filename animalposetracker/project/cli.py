@@ -66,9 +66,9 @@ def _make_create_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        "--pose3d",
+        "--analysis",
         action="store_true",
-        help="Enable multi-view 3D reconstruction (adds configs/cameras.yaml and results/pose3d)",
+        help="Enable pose analysis: calibration, 3D reconstruction (adds configs/cameras.yaml and results/pose3d)",
     )
     return parser
 
@@ -244,10 +244,10 @@ def _create_project(args: argparse.Namespace) -> AnimalPoseTrackerProject:
     )
 
     public_name = _public_dataset_name(dataset_path) if dataset_path else None
-    if getattr(args, "pose3d", False) and public_name:
+    if getattr(args, "analysis", False) and public_name:
         raise SystemExit(
             f"'{public_name}' is a public benchmark dataset; 3D reconstruction needs a "
-            "multi-camera capture, so --pose3d is not available for it"
+            "multi-camera capture, so --analysis is not available for it"
         )
     project = AnimalPoseTrackerProject(
         local_path=Path(args.workspace).expanduser().resolve(),
@@ -262,7 +262,7 @@ def _create_project(args: argparse.Namespace) -> AnimalPoseTrackerProject:
         skeleton=dataset_config.get("skeleton", []),
         kpt_oks_sigmas=dataset_config.get("kpt_oks_sigmas"),
         classes_name=ordered_names,
-        pose3d=bool(getattr(args, "pose3d", False)),
+        analysis=bool(getattr(args, "analysis", False)),
         public_dataset=public_name,
         date=args.date,
     )

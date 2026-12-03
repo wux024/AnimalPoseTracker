@@ -8,7 +8,7 @@ a 3D project, calibrating the rig, triangulating the 2D records, and rendering t
 
 - **At least two synchronized cameras.** The stage triangulates across views; one camera
   cannot produce a 3D point.
-- **A project created with `--pose3d`.** The flag lives in `project.yaml` and drives the
+- **A project created with `--analysis`.** The flag lives in `project.yaml` and drives the
   extra configuration file, the results directory and the GUI tab.
 - **A ChArUco board you can print.** The square and marker sizes set the world scale, so
   measure the print rather than trusting the nominal size.
@@ -32,11 +32,11 @@ already have.
 
 ### (1) Create a New 3D Project
 
-Pass `--pose3d` at creation time:
+Pass `--analysis` at creation time:
 
 ```bash
 animalpose-cli create --dataset trimouse --workspace projects --name demo3d --worker me \
-    --model AnimalRTPose --scale N --date demo --pose3d
+    --model AnimalRTPose --scale N --date demo --analysis
 ```
 
 The project gains one extra file and one extra directory:
@@ -49,7 +49,7 @@ projects/demo3d-me-AnimalRTPose-N-demo/
     └── pose3d/             hand_0-2d-unfiltered.csv, report.json, CSV, videos/
 ```
 
-An existing project can gain the stage later from **Tools → Enable 3D reconstruction for this
+An existing project can gain the stage later from **Tools → Enable pose analysis reconstruction for this
 project**, which writes the flag, an empty `configs/cameras.yaml` and `results/pose3d/`
 without touching anything else. The flag is one-way: public-benchmark projects stay locked
 out.
@@ -195,7 +195,7 @@ folders can still be rendered with `--video space`.
 
 #### The same stage in the GUI
 
-The **3D Reconstruction** tab appears only for a project created with the 3D option. It
+The **Pose Analysis Pipeline** tab appears only for a project created with the 3D option. It
 lists the cameras, lets you double-click a cell to pick that camera's calibration folder or
 video and its predictions file, and runs `calibrate`, `pose3d` and `render-3d` with the
 live output in the page. The commands it runs are the CLI's own; the page only collects the

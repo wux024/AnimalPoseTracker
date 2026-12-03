@@ -1,5 +1,6 @@
 """The 3D protocol: calibration validation, the opt-in project layout, and a synthetic run."""
 
+import csv
 import json
 import tempfile
 import unittest
@@ -39,7 +40,7 @@ def _write_project(root: Path, pose3d: bool) -> Path:
     (project / "configs").mkdir(parents=True)
     (project / "results").mkdir()
     (project / "project.yaml").write_text(
-        yaml.safe_dump({"project_name": "probe", "pose3d": pose3d}), encoding="utf-8"
+        yaml.safe_dump({"project_name": "probe", "analysis": pose3d}), encoding="utf-8"
     )
     return project
 
@@ -100,17 +101,26 @@ class ReconstructionTests(unittest.TestCase):
     def _fake_predictions(self, skeleton, cameras, directory: Path, frames: int = 4):
         for name, eye in cameras.items():
             rotation, translation = _look_at(eye)
-            records = []
+            rows = []
             for frame in range(frames):
                 points = skeleton + frame * 0.01
                 camera_points = (rotation @ points.T).T + translation
                 pixels = (INTRINSIC @ camera_points.T).T
                 pixels = pixels[:, :2] / pixels[:, 2:3]
-                keypoints = [[float(u), float(v), 1.0] for u, v in pixels]
-                records.append({"source": f"frame{frame}.png", "predictions": [{"keypoints": keypoints}]})
-            target = directory / "results" / "predict" / name
-            target.mkdir(parents=True)
-            (target / "predictions.json").write_text(json.dumps(records), encoding="utf-8")
+                row = {"source": f"frame{frame}.png", "frame": frame, "instance": 0,
+                       "bbox_x1": 0.0, "bbox_y1": 0.0, "bbox_x2": 1.0, "bbox_y2": 1.0,
+                       "score": 1.0}
+                for index, (u, v) in enumerate(pixels):
+                    row[f"kp{index}_x"] = float(u)
+                    row[f"kp{index}_y"] = float(v)
+                    row[f"kp{index}_conf"] = 1.0
+                rows.append(row)
+            target = directory / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
 
     def test_a_pose3d_project_triangulates_its_predictions(self):
         rng = np.random.default_rng(3)
@@ -127,14 +137,15 @@ class ReconstructionTests(unittest.TestCase):
 
             report = reconstruct_project(project)
 
-            poses = json.loads((project / "results" / "pose3d" / "poses3d.json").read_text(encoding="utf-8"))
+            from animalposetracker.pose3d.table import read_poses3d_csv
+            poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
             recovered = np.asarray(poses["frames"][0]["instances"][0]["keypoints_3d"], dtype=np.float64)
             self.assertEqual(report["summary"]["frames"], 4)
             self.assertEqual(report["summary"]["instances"], 4)
             # the file rounds to 1e-4 of a world unit, so that is the precision of the check
             self.assertLess(float(np.abs(recovered - skeleton).max()), 1e-3)
-            self.assertTrue((project / "results" / "pose3d" / "report.json").is_file())
-            self.assertFalse((project / "results" / "pose3d" / "poses3d-filter.json").exists())
+            self.assertTrue((project / "results" / "pose3d" / "hand_0-2d-unfiltered-report.json").is_file())
+            self.assertFalse((project / "results" / "pose3d" / "hand_0-2d-filtered.csv").exists())
             self.assertEqual(report["calibration"]["snapshot"]["cameras"]["camA"]["image_size"], [640, 480])
 
     def test_the_batched_backend_recovers_the_same_skeleton(self):
@@ -152,7 +163,8 @@ class ReconstructionTests(unittest.TestCase):
 
             report = reconstruct_project(project, backend="numpy")
 
-            poses = json.loads((project / "results" / "pose3d" / "poses3d.json").read_text(encoding="utf-8"))
+            from animalposetracker.pose3d.table import read_poses3d_csv
+            poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
             recovered = np.asarray(poses["frames"][0]["instances"][0]["keypoints_3d"], dtype=np.float64)
             self.assertLess(float(np.abs(recovered - skeleton).max()), 1e-3)
             self.assertEqual(report["triangulation"],
@@ -175,8 +187,8 @@ class ReconstructionTests(unittest.TestCase):
             reconstruct_project(project, output_dir=project / "raw", refine=False)
 
             def load(name):
-                path = project / name / "poses3d.json"
-                return json.loads(path.read_text(encoding="utf-8"))["frames"]
+                from animalposetracker.pose3d.table import read_poses3d_csv
+                return read_poses3d_csv(project / name / "hand_0-2d-unfiltered.csv")["frames"]
 
             for polished, raw in zip(load("polished"), load("raw")):
                 for a, b in zip(polished["instances"], raw["instances"]):
@@ -219,7 +231,7 @@ class ReconstructionTests(unittest.TestCase):
                 [sys.executable, "-m", "animalposetracker.cli", "create",
                  "--dataset", str(packaged), "--dataset-root", temporary,
                  "--workspace", temporary, "--name", "public3d", "--worker", "t",
-                 "--model", "AnimalRTPose", "--scale", "N", "--pose3d"],
+                 "--model", "AnimalRTPose", "--scale", "N", "--analysis"],
                 capture_output=True, text=True,
             )
         self.assertNotEqual(completed.returncode, 0)
@@ -235,21 +247,12 @@ class ReconstructionTests(unittest.TestCase):
                 "cameras": {name: _camera_block(eye, INTRINSIC) for name, eye in cameras.items()},
             }
             (project / "configs" / "cameras.yaml").write_text(yaml.safe_dump(payload), encoding="utf-8")
+            self._fake_predictions(skeleton, cameras, project, frames=2)
+            # Deliberately out of order: the reader sorts by frame, not by row position.
             for name in cameras:
-                target = project / "results" / "predict" / name
-                target.mkdir(parents=True)
-                rotation, translation = _look_at(cameras[name])
-                points = (rotation @ skeleton.T).T + translation
-                pixels = (INTRINSIC @ points.T).T
-                pixels = pixels[:, :2] / pixels[:, 2:3]
-                keypoints = [[float(u), float(v), 1.0] for u, v in pixels]
-                # deliberately out of order, with a per-video summary record appended
-                records = [
-                    {"source": "cam.mp4", "frame": 1, "predictions": [{"keypoints": keypoints}]},
-                    {"source": "cam.mp4", "frame": 0, "predictions": [{"keypoints": keypoints}]},
-                    {"source": "cam.mp4", "output": "rendered.mp4", "frames": 2},
-                ]
-                (target / "predictions.json").write_text(json.dumps(records), encoding="utf-8")
+                table = project / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+                lines = table.read_text(encoding="utf-8").splitlines()
+                table.write_text("\n".join([lines[0], lines[2], lines[1]]) + "\n", encoding="utf-8")
             report = reconstruct_project(project)
         self.assertEqual(report["summary"]["frames"], 2)
         self.assertEqual(report["summary"]["instances"], 2)
@@ -259,7 +262,7 @@ class ReconstructionTests(unittest.TestCase):
             project = _write_project(Path(temporary), pose3d=False)
             with self.assertRaises(ValueError) as caught:
                 reconstruct_project(project)
-        self.assertIn("--pose3d", str(caught.exception))
+        self.assertIn("--analysis", str(caught.exception))
 
 
 class SyncTests(unittest.TestCase):

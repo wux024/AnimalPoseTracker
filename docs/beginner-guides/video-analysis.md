@@ -1,6 +1,6 @@
 # Video analysis and export
 
-The last three tabs: **Predict**, **Export**, and — for 3D projects — **3D Reconstruction**.
+The last three tabs: **Predict**, **Export**, and — for 3D projects — **Pose Analysis Pipeline**.
 
 ## Predict
 
@@ -36,7 +36,7 @@ It accepts an ONNX, OpenVINO, TensorRT, CoreML, CANN or OpenCV artifact, a camer
 a stream, and writes `results/inference/records.json` plus a rendered video. The full guide is
 [Inferencer](../live/gui/index.md).
 
-## The 3D Reconstruction tab
+## The Pose Analysis Pipeline tab
 
 The tab appears only for a project created with the 3D option. Each row is a camera; double
 click a cell to pick that camera's calibration folder or video and its predictions file. The

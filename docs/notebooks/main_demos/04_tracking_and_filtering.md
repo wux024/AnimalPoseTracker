@@ -37,7 +37,7 @@ Three files can come out of one run:
 |---|---|
 | `hand_0_camA-2d-unfiltered.csv` | per-frame, per-instance keypoints and scores |
 | `tracked_hand_0_camA-2d-unfiltered.csv` | the same records with a `track_id` added |
-| `predictions-filter.json` | the smoothed sequence (only with `--pose-filter`) |
+| ``<clip>_<cam>-2d-filtered.csv`` | the smoothed sequence (only with `filter-2d`) |
 
 Each video gets a fresh tracker instance, so track IDs are local to that video — ID 3 in one
 file is not ID 3 in another.
@@ -47,11 +47,11 @@ file is not ID 3 in another.
 ```bash
 animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --pose-filter median --filter-window 7 \
+    --tracker bytetrack filter-2d median --filter-window 7 \
     --output-dir results/pose2d/camA-filtered
 ```
 
-`--pose-filter` is `median` (robust to single-frame outliers) or `savgol` (Savitzky-Golay,
+`filter-2d` is `median` (robust to single-frame outliers) or `savgol` (Savitzky-Golay,
 smoother but can overshoot sharp turns). The filter runs per track, after tracking; a filter
 without a tracker is refused, because smoothing across identities would be meaningless.
 Filtering only smooths detections that exist — it does not invent poses for missed frames

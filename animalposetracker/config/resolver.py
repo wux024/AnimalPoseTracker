@@ -144,10 +144,12 @@ class ResolvedScopes:
 # ---------------------------------------------------------------------------
 
 def project_dir_from(config_arg) -> Path:
-    """Accept a project directory or the path of its ``configs/runtime.yaml``."""
+    """Accept a project directory, its ``project.yaml``, or its ``configs/runtime.yaml``."""
     path = Path(config_arg).expanduser().resolve()
     if path.is_dir():
         return path
+    if path.name == "project.yaml":
+        return path.parent
     if path.name in ("runtime.yaml", "other.yaml") and path.parent.name == "configs":
         return path.parent.parent
     return path.parent  # a custom file name: the project is its directory's parent

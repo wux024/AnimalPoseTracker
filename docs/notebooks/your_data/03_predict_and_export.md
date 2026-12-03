@@ -20,11 +20,11 @@ and stream URLs — those are `infer` sources.
 ```bash
 animalpose-cli pose2d --config configs/runtime.yaml \
     --weights results/train/weights/best.pt --source newfootage/clip.mp4 \
-    --tracker bytetrack --pose-filter median --filter-window 7
+    --tracker bytetrack filter-2d median --filter-window 7
 ```
 
 On a video source, tracking adds `tracked_hand_0_camA-2d-unfiltered.csv` (a `track_id` per detection) and
-filtering adds `predictions-filter.json` (each track smoothed independently). The rendered
+filtering adds ``<clip>_<cam>-2d-filtered.csv`` (each track smoothed independently). The rendered
 video shows track IDs when tracking is on. The tracker and filter choices — six trackers,
 `median` vs `savgol` — are covered in the
 [tracking walkthrough](../main_demos/04_tracking_and_filtering.md).

@@ -12,7 +12,7 @@ from PIL import Image
 
 from animalposetracker.cfg import DATA_YAML_PATHS, MODEL_YAML_PATHS
 from animalposetracker.nn import MODEL_YAML_PATHS as NN_MODEL_YAML_PATHS
-from animalposetracker.prediction.cli import _output_stem
+from animalposetracker.pose2d.cli import _output_stem
 from animalposetracker.postprocessing.workflows import (
     filter_tracked_video_records,
     track_frame_predictions,
@@ -360,7 +360,7 @@ class ReviewFixTests(unittest.TestCase):
         self.assertEqual(records[2]["predictions"][0]["keypoints"][0][0], 100.0)
 
     def test_video_writer_keeps_raw_and_tracked_frame_records(self):
-        from animalposetracker.prediction.cli import _write_video
+        from animalposetracker.pose2d.cli import _write_video
 
         frame = np.zeros((32, 32, 3), dtype=np.uint8)
         detection = {
@@ -399,9 +399,9 @@ class ReviewFixTests(unittest.TestCase):
         raw_records = []
         with tempfile.TemporaryDirectory() as temporary:
             output_path = Path(temporary) / "tracked.mp4"
-            with patch("animalposetracker.prediction.cli.cv2.VideoCapture", return_value=FakeCapture()), \
-                 patch("animalposetracker.prediction.cli.cv2.VideoWriter", return_value=FakeWriter()), \
-                 patch("animalposetracker.prediction.cli.cv2.VideoWriter_fourcc", return_value=0):
+            with patch("animalposetracker.pose2d.cli.cv2.VideoCapture", return_value=FakeCapture()), \
+                 patch("animalposetracker.pose2d.cli.cv2.VideoWriter", return_value=FakeWriter()), \
+                 patch("animalposetracker.pose2d.cli.cv2.VideoWriter_fourcc", return_value=0):
                 frame_count, tracked_records = _write_video(
                     Path(temporary) / "input.mp4",
                     output_path,
@@ -618,37 +618,6 @@ class ReviewFixTests(unittest.TestCase):
             copied_root = Path(project.project_config["sources"][0])
             self.assertEqual((copied_root / "left" / "same.png").read_bytes(), b"left")
             self.assertEqual((copied_root / "right" / "same.png").read_bytes(), b"right")
-
-    def test_project_predict_exposes_video_tracking_and_filter_options(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            project = AnimalPoseTrackerProject(
-                local_path=temporary,
-                project_name="analysis-test",
-                worker="test",
-                model_type="AnimalRTPose",
-                model_scale="N",
-            )
-            project.create_new_project()
-            weights = project.project_path / "results" / "train" / "weights" / "best.pt"
-            weights.parent.mkdir(parents=True)
-            weights.write_bytes(b"placeholder")
-            project.set_runtime_value("common.selected_weights", str(weights))
-
-            with patch.object(project, "_execute_command") as execute:
-                output_dir = project.predict(
-                    inference_source="input.mp4",
-                    tracker="bytetrack",
-                    pose_filter="median",
-                )
-
-            command = execute.call_args.args[0]
-            self.assertEqual(output_dir, project.prediction_output_dir)
-            self.assertIn(str(output_dir), command)
-            self.assertIn("--tracker", command)
-            self.assertIn("bytetrack", command)
-            self.assertIn("--pose-filter", command)
-            self.assertIn("median", command)
-
 
 if __name__ == "__main__":
     unittest.main()

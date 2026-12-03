@@ -10,7 +10,7 @@ from animalposetracker.pose3d.angles_cli import _clip_of
 from animalposetracker.pose3d.angles_cli import _tables as angle_tables
 from animalposetracker.pose3d.render_cli import _tables as render_tables
 from animalposetracker.postprocessing.filter_cli import _default_targets
-from animalposetracker.prediction.cli import _split_session_camera
+from animalposetracker.pose2d.cli import _split_session_camera
 
 
 def _touch(path: Path) -> None:

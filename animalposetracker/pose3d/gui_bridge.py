@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Union
 
 DEFAULT_CALIBRATION = "configs/cameras.yaml"
-DEFAULT_RUNTIME = "configs/runtime.yaml"
+DEFAULT_CONFIG = "project.yaml"
 
 
 def _module_command(command: str) -> List[str]:
@@ -41,10 +41,11 @@ def camera_names(project_dir: Path | str) -> List[str]:
     return [str(name) for name in cameras] if isinstance(cameras, Mapping) else []
 
 
-def prediction_path(project_dir: Path | str, camera: str, filtered: bool = False) -> Path:
-    """Where the 2D stage wrote this camera's predictions (filtered on request)."""
-    directory = Path(project_dir).expanduser() / "results" / "pose2d" / str(camera)
-    return directory / ("predictions-filter.json" if filtered else "predictions.json")
+def prediction_path(project_dir: Path | str, camera: str, filtered: bool = False,
+                    clip: str = "*") -> Path:
+    """Where the 2D stage wrote this camera's predictions for a clip."""
+    state = "-2d-filtered" if filtered else "-2d-unfiltered"
+    return Path(project_dir).expanduser() / "results" / "pose2d" / f"{clip}_{camera}{state}.csv"
 
 
 def _view_arguments(views: Mapping[str, Union[str, Path]]) -> List[str]:
@@ -106,33 +107,26 @@ def build_calibrate_command(
 def build_pose3d_command(
     project_dir: Path | str,
     *,
-    views: Optional[Mapping[str, Union[str, Path]]] = None,
     association: str = "index",
     max_sampson: float = 25.0,
     min_views: int = 2,
     confidence_threshold: float = 0.05,
     reprojection_threshold: float = 8.0,
     check_sync: bool = False,
-    pose_filter: str = "none",
-    filter_window: int = 5,
-    output: Optional[Union[str, Path]] = None,
+    filtered: bool = False,
 ) -> List[str]:
     """Command that triangulates every camera's predictions into 3D."""
     command = _module_command("pose3d")
-    command.extend(["--config", DEFAULT_RUNTIME])
+    command.extend(["--config", DEFAULT_CONFIG])
     command.extend(["--association", str(association)])
     command.extend(["--max-sampson", f"{float(max_sampson):g}"])
     command.extend(["--min-views", str(int(min_views))])
     command.extend(["--confidence-threshold", f"{float(confidence_threshold):g}"])
     command.extend(["--reprojection-threshold", f"{float(reprojection_threshold):g}"])
-    command.extend(["--pose-filter", str(pose_filter)])
-    command.extend(["--filter-window", str(int(filter_window))])
     if check_sync:
         command.append("--check-sync")
-    if output:
-        command.extend(["--output", str(output)])
-    for camera, path in (views or {}).items():
-        command.extend(["--views", f"{camera}={Path(path).expanduser()}"])
+    if filtered:
+        command.append("--filtered")
     return command
 
 
@@ -140,26 +134,15 @@ def build_export_command(
     project_dir: Path | str,
     *,
     filtered: bool = False,
-    plot: Optional[Union[str, Path]] = None,
-    instance: int = 0,
-    summary_output: Optional[Union[str, Path]] = None,
-    include_invalid: bool = False,
-    video: str = "none",
+    plot: Optional[str] = None,
 ) -> List[str]:
-    """Command that writes the CSV, the JSON summary, the plot and the videos."""
-    command = _module_command("pose3d-render")
-    command.extend(["--config", DEFAULT_RUNTIME])
+    """Command that renders the 3D view; the tables are already written by pose3d."""
+    command = _module_command("render-3d")
+    command.extend(["--config", DEFAULT_CONFIG])
     if filtered:
         command.append("--filtered")
     if plot:
         command.extend(["--plot", str(Path(plot).expanduser())])
-        command.extend(["--instance", str(int(instance))])
-    if summary_output:
-        command.extend(["--summary-output", str(Path(summary_output).expanduser())])
-    if include_invalid:
-        command.append("--include-invalid")
-    if video != "none":
-        command.extend(["--video", str(video)])
     return command
 
 

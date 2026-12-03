@@ -131,52 +131,26 @@ class ProjectJobsMixin:
         ]
         self._execute_command(cmd)
 
-    def predict(
-        self,
-        inference_source: Union[str, Path] = None,
-        split: str = None,
-        tracker: str = None,
-        pose_filter: str = None,
-    ) -> Path:
-        """Predict a dataset/video and optionally track and filter its video poses."""
-        from animalposetracker.project.model_context import unique_output_directory
+    def predict(self, source: Union[str, Path] = None, split: str = None) -> Path:
+        """Predict keypoints on images; writes results/predict/coco.json plus drawings.
 
-        # The subprocess reads configs/runtime.yaml, not this process's memory, so flush the
-        # prediction page's edits first -- otherwise the run uses the file's earlier values
-        # while the form shows the new ones.
+        Images and dataset splits belong to `predict`; the project videos belong to
+        `pose2d`, which the offline chain drives on its own.
+        """
         self.save_configs("runtime")
-        model_path = self._resolve_project_prediction_model()
-        if inference_source is None:
-            inference_source = self.get_runtime_value("predict.source")
-        output_root = Path(self.get_runtime_value("common.project", "results")).expanduser()
-        if not output_root.is_absolute():
-            output_root = self._project_path / output_root
-        # Inference writes tables and overwrites them on rerun; smoothing is a separate
-        # stage now, so tracker and pose_filter are no longer flags here.
-        self.prediction_output_dir = output_root / "pose2d"
-        if tracker or pose_filter:
-            print("tracker/pose_filter no longer belong to pose2d; run filter-2d afterwards")
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.prediction.cli",
+            "animalposetracker.predict.cli",
             "--config",
-            "configs/runtime.yaml",
-            "--weights",
-            str(model_path),
-            "--project",
-            str(self.prediction_output_dir),
+            "project.yaml",
         ]
-        if inference_source is not None:
-            source_values = (
-                list(inference_source)
-                if isinstance(inference_source, (list, tuple))
-                else [inference_source]
-            )
-            cmd.extend(["--source", *[str(value) for value in source_values]])
-        prediction_split = split or self.get_runtime_value("predict.split")
-        if prediction_split:
-            cmd.extend(["--split", str(prediction_split)])
+        if source:
+            values = list(source) if isinstance(source, (list, tuple)) else [source]
+            cmd.extend(["--source", *[str(value) for value in values]])
+        else:
+            cmd.extend(["--split", str(split or "test")])
+        self.prediction_output_dir = self._project_path / "results" / "predict"
         self._execute_command(cmd)
         return self.prediction_output_dir
 

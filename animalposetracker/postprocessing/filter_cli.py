@@ -14,8 +14,9 @@ from animalposetracker.postprocessing.table_filter import filter_table
 
 
 def _project_dir(config: str) -> Path:
-    path = Path(config).expanduser().resolve()
-    return path.parent.parent if path.name == "runtime.yaml" else path
+    from animalposetracker.config.resolver import project_dir_from
+
+    return project_dir_from(config)
 
 
 def _build_parser(kind: str) -> argparse.ArgumentParser:
@@ -23,12 +24,11 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
         prog=f"animalpose-cli filter-{kind}",
         description=f"Smooth the {kind} keypoint table column by column.",
     )
-    parser.add_argument("--config", default="configs/runtime.yaml",
+    parser.add_argument("--config", default="project.yaml",
                         help="project directory or its configs/runtime.yaml")
     parser.add_argument("--input",
                         help="table to smooth (default: the project's existing tables)")
-    parser.add_argument("--output",
-                        help="destination (default: next to the input, suffixed '-filter')")
+
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--method", choices=("median", "savgol"), default="savgol")
@@ -61,8 +61,7 @@ def _default_targets(kind: str, project: Path, clips=()) -> list:
 def run(kind: str, argv=None) -> int:
     args = _build_parser(kind).parse_args(list(argv) if argv is not None else None)
     project = _project_dir(args.config)
-    targets = ([Path(args.input).expanduser()] if args.input
-               else _default_targets(kind, project, args.clips))
+    targets = _default_targets(kind, project, args.clips)
     if not targets:
         print(f"no {kind} tables found under {project / 'results'}")
         return 0
@@ -70,9 +69,7 @@ def run(kind: str, argv=None) -> int:
         if not source.is_file():
             print(f"skip missing {source}")
             continue
-        if args.output:
-            destination = Path(args.output).expanduser()
-        elif kind == "2d":
+        if kind == "2d":
             base = source.stem[: -len("-2d-unfiltered")]
             destination = source.with_name(f"{base}-2d-filtered{source.suffix}")
         else:

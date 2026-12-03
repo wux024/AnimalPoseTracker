@@ -42,12 +42,12 @@ class CommandDispatcherTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
 
     def test_predict_and_export_dispatch(self):
-        prediction_cli = ModuleType("animalposetracker.prediction.cli")
+        prediction_cli = ModuleType("animalposetracker.predict.cli")
         export_cli = ModuleType("animalposetracker.export.cli")
         prediction_cli.run = Mock(return_value=7)
         export_cli.run = Mock(return_value=0)
         with patch.dict("sys.modules", {
-            "animalposetracker.prediction.cli": prediction_cli,
+            "animalposetracker.predict.cli": prediction_cli,
             "animalposetracker.export.cli": export_cli,
         }):
             self.assertEqual(main(["predict", "--weights", "best.pt"]), 7)

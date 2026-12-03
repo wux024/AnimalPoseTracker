@@ -54,7 +54,7 @@ need them.
 Each subcommand is a function that takes its flags as a list:
 
 ```python
-from animalposetracker.prediction.cli import run as pose2d
+from animalposetracker.pose2d.cli import run as pose2d
 from animalposetracker.postprocessing.filter_cli import run as filters
 from animalposetracker.pose3d.cli import run as pose3d
 from animalposetracker.pose3d.angles_cli import run as angles
