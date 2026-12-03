@@ -49,7 +49,9 @@ def _default_targets(kind: str, project: Path, clips=()) -> list:
                        if table.stem.rsplit("_", 1)[0] in wanted]
         return targets
     root = project / "results" / "pose3d"
-    targets = sorted(root.glob("*-2d-unfiltered.csv"))
+    # Both 2D states get a 3D pass, so the full cross product exists.
+    targets = sorted(list(root.glob("*-2d-unfiltered.csv"))
+                     + list(root.glob("*-2d-filtered.csv")))
     if wanted:
         targets = [table for table in targets
                    if table.stem.rsplit("-2d-unfiltered", 1)[0] in wanted]

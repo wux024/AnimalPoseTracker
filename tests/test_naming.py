@@ -31,13 +31,13 @@ def test_filter_2d_reads_only_unfiltered(tmp_path):
     assert names == ["hand_0_camA-2d-unfiltered.csv"]
 
 
-def test_filter_3d_reads_only_unfiltered_3d(tmp_path):
+def test_filter_3d_covers_both_2d_states(tmp_path):
     root = tmp_path / "results" / "pose3d"
     _touch(root / "hand_0-2d-unfiltered.csv")
     _touch(root / "hand_0-2d-filtered.csv")
     _touch(root / "hand_0-2d-unfiltered-3d-filtered.csv")
     names = [path.name for path in _default_targets("3d", tmp_path)]
-    assert names == ["hand_0-2d-unfiltered.csv"]
+    assert names == ["hand_0-2d-filtered.csv", "hand_0-2d-unfiltered.csv"]
 
 
 def test_angles_skip_angles_tables(tmp_path):
