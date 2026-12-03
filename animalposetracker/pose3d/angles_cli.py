@@ -18,37 +18,57 @@ def _project_dir(config: str) -> Path:
     return path.parent.parent if path.name == "runtime.yaml" else path
 
 
+def _tables(project: Path) -> list:
+    """Every 3D table under results/pose3d, skipping the derived ones."""
+    root = project / "results" / "pose3d"
+    if not root.is_dir():
+        return []
+    tables = []
+    for table in sorted(root.glob("*.csv")):
+        stem = table.stem
+        if stem.endswith("-angles") or stem.endswith("-filter"):
+            continue
+        tables.append(table)
+    return tables
+
+
 def run(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="animalpose-cli angles",
-        description="Compute joint angles from the 3D keypoint table.",
+        description="Compute joint angles from the 3D keypoint tables.",
     )
-    parser.add_argument("--config", required=True,
+    parser.add_argument("--config", default="configs/runtime.yaml",
                         help="project directory or its configs/runtime.yaml")
-    parser.add_argument("--poses",
-                        help="3D table (default: results/pose3d/poses3d.csv)")
-    parser.add_argument("--output", help="angle table (default: results/pose3d/angles.csv)")
+    parser.add_argument("--poses", help="one explicit 3D table instead of all of them")
+    parser.add_argument("--clips", nargs="+",
+                        help="only these recordings, e.g. --clips hand_0 hand_1")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     from .export import _configured_angles, load_poses
 
     project = _project_dir(args.config)
-    poses_path = Path(args.poses).expanduser() if args.poses else (
-        project / "results" / "pose3d" / "poses3d.csv"
-    )
-    if not poses_path.is_file():
-        print(f"no 3D table at {poses_path}; run pose3d first")
-        return 1
     declared = _configured_angles(project)
     if not declared:
         print("no `angles` in configs/dataset.yaml; nothing to compute")
         return 0
 
-    payload = load_poses(poses_path)
-    columns, rows = compute_angles(payload, declared)
-    output = Path(args.output).expanduser() if args.output else poses_path.with_name("angles.csv")
-    write_angles_csv(output, columns, rows)
-    print(f"wrote {output} ({len(rows)} rows, {len(columns)} angle columns)")
+    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project)
+    if getattr(args, "clips", None):
+        wanted = {str(clip) for clip in args.clips}
+        tables = [table for table in tables if table.stem in wanted]
+    if not tables:
+        print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
+        return 1
+
+    for table in tables:
+        if not table.is_file():
+            print(f"skip missing {table}")
+            continue
+        payload = load_poses(table)
+        columns, rows = compute_angles(payload, declared)
+        output = table.with_name(f"{table.stem}-angles.csv")
+        write_angles_csv(output, columns, rows)
+        print(f"wrote {output} ({len(rows)} rows, {len(columns)} angle columns)")
     return 0
 
 

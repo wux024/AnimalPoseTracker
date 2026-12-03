@@ -166,6 +166,8 @@ def reconstruct_project(
     views: Optional[Mapping[str, Path | str]] = None,
     association: str = "index",
     output_dir: Optional[Path | str] = None,
+    session: Optional[str] = None,
+    filtered_input: bool = False,
     confidence_threshold: float = 0.05,
     reprojection_threshold: float = 8.0,
     min_views: int = 2,
@@ -206,7 +208,11 @@ def reconstruct_project(
 
     view_paths: Dict[str, Path] = {}
     for camera in rig.cameras:
-        candidate = Path((views or {}).get(camera) or project / "results" / "pose2d" / camera / "predictions.csv")
+        default_table = (
+            project / "results" / "pose2d" / f"{session}_{camera}.csv"
+            if session else project / "results" / "pose2d" / camera / "predictions.csv"
+        )
+        candidate = Path((views or {}).get(camera) or default_table)
         if not candidate.is_absolute():
             candidate = project / candidate
         view_paths[camera] = candidate
@@ -328,10 +334,13 @@ def reconstruct_project(
 
     target = Path(output_dir or project / "results" / "pose3d")
     target.mkdir(parents=True, exist_ok=True)
+    stem = session or "poses3d"
+    if filtered_input:
+        stem = f"{stem}-filter"
     from .table import write_poses3d_csv
 
     write_poses3d_csv({"schema": SCHEMA, "world_unit": rig.world_unit, "frames": frames},
-                      target / "poses3d.csv")
+                      target / f"{stem}.csv")
 
     filtered_path = None
     if pose_filter:
@@ -339,7 +348,7 @@ def reconstruct_project(
 
         method = str(pose_filter.get("method") or "none")
         if method != "none":
-            filtered_path = target / "poses3d-filter.csv"
+            filtered_path = target / f"{stem}-filter.csv"
             write_poses3d_csv(_filtered_payload(frames, rig.world_unit, pose_filter),
                               filtered_path)
 
@@ -389,7 +398,7 @@ def reconstruct_project(
             "poses3d_filtered": "poses3d-filter.csv" if filtered_path else None,
         },
     }
-    _atomic_write(target / "report.json", report)
+    _atomic_write(target / f"{stem}-report.json", report)
     return report
 
 

@@ -558,16 +558,20 @@ def _write_video(
     fps = capture.get(cv2.CAP_PROP_FPS) or 30.0
     width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    writer = cv2.VideoWriter(
-        str(output_path),
-        cv2.VideoWriter_fourcc(*"mp4v"),
-        float(fps),
-        (width, height),
-    )
-    if not writer.isOpened():
-        capture.release()
-        raise RuntimeError(f"Could not create output video {output_path}")
+    # Inference writes tables only; the video is drawn afterwards by render-2d, which reads
+    # the table and the source. Passing no path keeps the fast path free of encoding.
+    writer = None
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        writer = cv2.VideoWriter(
+            str(output_path),
+            cv2.VideoWriter_fourcc(*"mp4v"),
+            float(fps),
+            (width, height),
+        )
+        if not writer.isOpened():
+            capture.release()
+            raise RuntimeError(f"Could not create output video {output_path}")
     frame_index = 0
     total_frames = max(0, int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0))
     processed_records = []
@@ -608,7 +612,8 @@ def _write_video(
                     "frame": frame_index,
                     "predictions": tracked_records,
                 })
-            writer.write(rendered)
+            if writer is not None:
+                writer.write(rendered)
             all_records.append({
                 "source": str(source_path),
                 "frame": frame_index,
@@ -619,7 +624,8 @@ def _write_video(
                 progress_callback(frame_index, total_frames)
     finally:
         capture.release()
-        writer.release()
+        if writer is not None:
+            writer.release()
     return frame_index, processed_records
 
 
@@ -637,7 +643,15 @@ def _make_argument_parser():
         default="configs/runtime.yaml",
         help="Project directory or its configs/runtime.yaml (new-format projects)",
     )
-    parser.add_argument("--weights", required=True, help="Pose checkpoint, exported artifact, or Triton model URL")
+    parser.add_argument("--weights",
+                        help="Pose checkpoint (default: results/train/weights/best.pt)")
+    parser.add_argument(
+        "--clips", nargs="+",
+        help="only process these recordings, e.g. --clips hand_0 hand_1 (the filename part "
+             "before the trailing _camX)",
+    )
+    parser.add_argument("--render-2d", action="store_true",
+                        help="also draw the 2D keypoints back onto each source video")
     parser.add_argument(
         "--detector-weights",
         help="Ultralytics YOLO detector (.pt or exported file) that supplies instance boxes to "
@@ -731,6 +745,19 @@ def _make_argument_parser():
         else:
             parser.add_argument(flag, dest=f"track_{name}", type=value_type, default=None)
     return parser
+
+
+def _split_session_camera(stem: str) -> tuple:
+    """``hand_0_camA`` -> ``("hand_0", "camA")``.
+
+    Session-level products have to be named after the clip, or a second recording
+    overwrites the first. The trailing ``camX`` is the camera; everything before it is the
+    session.
+    """
+    head, separator, tail = stem.rpartition("_")
+    if separator and tail.lower().startswith("cam"):
+        return head, tail
+    return stem, "camera"
 
 
 def _write_predictions_csv(results, path: Path, frame_counts=None) -> int:
@@ -896,14 +923,18 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     import torch
 
     args = _make_argument_parser().parse_args(argv)
-    if box_provider is None and getattr(args, "detector_weights", None):
+    config_path = Path(args.config).expanduser().resolve()
+    project_dir = project_dir_from(config_path)
+    # A two-stage model needs --detector-weights; a one-stage model simply omits it. The
+    # project only decides where that file lives (results/detector/<name>.pt), not whether
+    # one is used.
+    detector_weights = getattr(args, "detector_weights", None)
+    if box_provider is None and detector_weights:
         # A YOLO detector fills the gap that dataset annotations otherwise cover: top-down
         # pose models need a box per instance, and videos ship none.
         box_provider = DetectorBoxProvider(
-            YoloBoxDetector(args.detector_weights, confidence=args.detector_conf, device=args.device)
+            YoloBoxDetector(detector_weights, confidence=args.detector_conf, device=args.device)
         )
-    config_path = Path(args.config).expanduser().resolve()
-    project_dir = project_dir_from(config_path)
     overrides = {}
     if args.device is not None:
         overrides["common.device"] = args.device
@@ -917,9 +948,13 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     # runtime.yaml doubles as this project's argument record: a threshold passed once
     # stays for the next run. Device is excluded because it is a property of the machine.
     persist_overrides(project_dir, overrides, skip=("common.device",))
-    remote_model = str(args.weights).startswith(("http://", "grpc://"))
+    weights_value = (
+        str(args.weights) if args.weights
+        else str(project_dir / "results" / "train" / "weights" / "best.pt")
+    )
+    remote_model = weights_value.startswith(("http://", "grpc://"))
     weights_path = (
-        str(args.weights) if remote_model else Path(args.weights).expanduser().resolve()
+        str(weights_value) if remote_model else Path(weights_value).expanduser().resolve()
     )
     artifact_metadata = {} if remote_model else read_artifact_metadata(weights_path)
     artifact_format = detect_artifact_format(weights_path, artifact_metadata)
@@ -998,7 +1033,10 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
 
     project_dir = context["project_dir"]
     predict_values = context["resolved"].nested_for("pose2d")
-    source_value = args.source or predict_values.get("source")
+    source_value = (
+        args.source or predict_values.get("source")
+        or str(project_dir / "sources" / "videos")
+    )
     dataset_predict = source_value is None
     # An explicit --split wins; otherwise honour predict.split from the project so the
     # CLI and the GUI pick the same dataset instead of the CLI silently defaulting to auto.
@@ -1087,7 +1125,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         output_root = Path(args.project or "results").expanduser()
         if not output_root.is_absolute():
             output_root = context["project_dir"] / output_root
-        config.output_dir = output_root / (args.name or "pose2d")
+        config.output_dir = output_root / args.name if args.name else output_root
     else:
         # Prediction runs get their own namespace instead of inheriting the
         # training run name (project/name = results/train) from the runtime config.
@@ -1221,6 +1259,16 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
 
     image_progress.close()
 
+    # --clips narrows the run to a few recordings, e.g. --clips hand_0 hand_1. The clip is
+    # the filename without the trailing _camX, the same key the later stages group by.
+    if getattr(args, "clips", None):
+        wanted = {str(clip) for clip in args.clips}
+        videos = [video for video in videos
+                  if Path(video).stem.rsplit("_", 1)[0] in wanted]
+        if not videos:
+            print(f"no videos match --clips {' '.join(sorted(wanted))}")
+            return 1
+
     for video_path in videos:
         output_path = output_dir / "videos" / f"{_output_stem(video_path, videos)}.mp4"
         if head_name == "YOLOPoseHead":
@@ -1276,11 +1324,12 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             if current > bar.n:
                 bar.update(current - bar.n)
 
+        video_records = []
         frame_count, processed_records = _write_video(
             video_path,
-            output_path,
+            None,
             frame_predictor,
-            results,
+            video_records,
             tracker=tracker,
             class_names=context["class_names"],
             progress_callback=update_video_progress,
@@ -1298,9 +1347,31 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
             tracked_results.extend(processed_records)
             tracked_results.append(video_summary)
         results.append(video_summary)
+        # One table per clip: hand_0_camA.csv. Written here rather than once at the end so
+        # a folder of videos yields a folder of tables, the way Anipose's pose-2d does.
+        _write_predictions_csv(
+            [video_summary] + list(video_records),
+            output_dir / f"{Path(video_path).stem}.csv",
+            {str(video_path): frame_count},
+        )
 
-    results_path = output_dir / "predictions.csv"
-    row_count = _write_predictions_csv(results, results_path, video_frame_counts)
+    if args.render_2d:
+        from animalposetracker.pose3d.render import load_skeleton, render_2d
+
+        skeleton = load_skeleton(project_dir)
+        video_dir = output_dir / "videos"
+        for table in sorted(output_dir.glob("*.csv")):
+            target = render_2d(table, video_dir, skeleton)
+            print(f"wrote {target}")
+
+    # Image sources are still one table, named after the image or after the run.
+    if image_paths:
+        clip_name = Path(image_paths[0]).stem if len(image_paths) == 1 else "predictions"
+        row_count = _write_predictions_csv(
+            results, output_dir / f"{clip_name}.csv", video_frame_counts
+        )
+    else:
+        row_count = sum(1 for _ in results)
     metadata_path = output_dir / "prediction_metadata.json"
     metadata_path.write_text(
         json.dumps({

@@ -22,11 +22,13 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
         prog=f"animalpose-cli render-{kind}",
         description=f"Render the {labels.get(kind, kind)} from the 3D table.",
     )
-    parser.add_argument("--config", required=True,
+    parser.add_argument("--config", default="configs/runtime.yaml",
                         help="project directory or its configs/runtime.yaml")
     parser.add_argument("--poses", help="3D table (default: results/pose3d/poses3d.csv)")
     parser.add_argument("--filtered", action="store_true",
                         help="read results/pose3d/poses3d-filter.csv instead")
+    parser.add_argument("--clips", nargs="+",
+                        help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--fps", type=float, default=30.0)
     parser.add_argument("--stride", type=int, default=1)
     parser.add_argument("--width", type=int, default=960, help="3D view width")
@@ -93,6 +95,23 @@ def _combine_videos(overlay_path: Path, space_path: Path, output_path: Path) -> 
     return frames
 
 
+def _tables(project: Path, filtered: bool) -> list:
+    """Every 3D table under results/pose3d, skipping the derived ones."""
+    root = project / "results" / "pose3d"
+    if not root.is_dir():
+        return []
+    tables = []
+    for table in sorted(root.glob("*.csv")):
+        stem = table.stem
+        if stem.endswith("-angles"):
+            continue
+        is_filtered = stem.endswith("-filter")
+        if is_filtered != bool(filtered):
+            continue
+        tables.append(table)
+    return tables
+
+
 def run(kind: str, argv=None) -> int:
     args = _build_parser(kind).parse_args(list(argv) if argv is not None else None)
     from types import SimpleNamespace
@@ -100,38 +119,68 @@ def run(kind: str, argv=None) -> int:
     from .export import _render_videos, load_poses
 
     project = _project_dir(args.config)
-    table_name = "poses3d-filter.csv" if args.filtered else "poses3d.csv"
-    poses_path = Path(args.poses).expanduser() if args.poses else (
-        project / "results" / "pose3d" / table_name
-    )
-    if not poses_path.is_file():
-        print(f"no 3D table at {poses_path}; run pose3d first")
+
+    if kind == "2d":
+        # 2D visualisation reads the pose2d tables and replays their source videos; the 3D
+        # table is not involved, which is the whole point of the split.
+        from .render import load_skeleton, render_2d
+
+        skeleton = load_skeleton(project)
+        tables_2d = sorted((project / "results" / "pose2d").glob("*.csv"))
+        if args.filtered:
+            tables_2d = [table for table in tables_2d if table.stem.endswith("-filter")]
+        else:
+            tables_2d = [table for table in tables_2d if not table.stem.endswith("-filter")]
+        if getattr(args, "clips", None):
+            wanted = {str(clip) for clip in args.clips}
+            tables_2d = [table for table in tables_2d
+                         if table.stem.rsplit("_", 1)[0] in wanted]
+        if not tables_2d:
+            print(f"no 2D tables under {project / 'results' / 'pose2d'}; run pose2d first")
+            return 1
+        video_dir = project / "results" / "pose3d" / "videos"
+        for table in tables_2d:
+            target = render_2d(table, video_dir, skeleton, args.max_width)
+            print(f"wrote {target}")
+        return 0
+
+    tables = [Path(args.poses).expanduser()] if args.poses else _tables(project, args.filtered)
+    if getattr(args, "clips", None):
+        wanted = {str(clip) for clip in args.clips}
+        tables = [table for table in tables
+                  if table.stem in wanted or table.stem.rsplit("-", 1)[0] in wanted]
+    if not tables:
+        print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
         return 1
 
-    payload = load_poses(poses_path)
     video_kind = {"2d": "overlay", "3d": "space", "combined": "both"}.get(kind, "space")
-    render_args = SimpleNamespace(
-        video=video_kind, filtered=False, images=args.images, fps=args.fps,
-        stride=args.stride, layout="horizontal", max_width=args.max_width,
-        width=args.width, height=args.height, revolve=args.revolve,
-        calibration=None, views=[], view_camera=args.view_camera,
-        azimuth=args.azimuth, elevation=args.elevation, zoom=args.zoom,
-    )
-    written = _render_videos(payload, project, render_args)
-    for path, frames in written:
-        print(f"wrote {path} ({frames} frames)")
-    if kind == "combined" and written:
-        overlay = next((p for p, _ in written if "overlay" in p.name), None)
-        space = next((p for p, _ in written if "space" in p.name), None)
-        if overlay and space:
-            target = project / "results" / "pose3d" / "videos" / "poses3d-combined.mp4"
-            combined_frames = _combine_videos(Path(overlay), Path(space), target)
-            print(f"wrote {target} ({combined_frames} frames)")
-    if args.plot:
-        from .export import write_plot
+    for table in tables:
+        if not table.is_file():
+            print(f"skip missing {table}")
+            continue
+        payload = load_poses(table)
+        render_args = SimpleNamespace(
+            video=video_kind, filtered=args.filtered, images=args.images, fps=args.fps,
+            stride=args.stride, layout="horizontal", max_width=args.max_width,
+            width=args.width, height=args.height, revolve=args.revolve,
+            calibration=None, views=[], view_camera=args.view_camera,
+            azimuth=args.azimuth, elevation=args.elevation, zoom=args.zoom,
+        )
+        written = _render_videos(payload, project, render_args, stem=table.stem)
+        for path, frames in written:
+            print(f"wrote {path} ({frames} frames)")
+        if kind == "combined" and written:
+            overlay = next((p for p, _ in written if "-2d" in p.name), None)
+            space = next((p for p, _ in written if "-3d" in p.name), None)
+            if overlay and space:
+                target = project / "results" / "pose3d" / "videos" / f"{table.stem}-combined.mp4"
+                combined_frames = _combine_videos(Path(overlay), Path(space), target)
+                print(f"wrote {target} ({combined_frames} frames)")
+        if args.plot:
+            from .export import write_plot
 
-        write_plot(payload, Path(args.plot))
-        print(f"wrote {args.plot}")
+            write_plot(payload, Path(args.plot))
+            print(f"wrote {args.plot}")
     return 0
 
 

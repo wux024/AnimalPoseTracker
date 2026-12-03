@@ -29,6 +29,8 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
                         help="table to smooth (default: the project's existing tables)")
     parser.add_argument("--output",
                         help="destination (default: next to the input, suffixed '-filter')")
+    parser.add_argument("--clips", nargs="+",
+                        help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--method", choices=("median", "savgol"), default="savgol")
     parser.add_argument("--window", type=int, default=5,
                         help="odd window length; larger smooths more (default: 5)")
@@ -37,16 +39,28 @@ def _build_parser(kind: str) -> argparse.ArgumentParser:
     return parser
 
 
-def _default_targets(kind: str, project: Path) -> list:
+def _default_targets(kind: str, project: Path, clips=()) -> list:
+    """Every table the stage before produced, narrowed to the requested clips."""
+    wanted = set(clips or ())
     if kind == "2d":
-        return sorted((project / "results" / "pose2d").glob("*/predictions.csv"))
-    return [project / "results" / "pose3d" / "poses3d.csv"]
+        targets = sorted((project / "results" / "pose2d").glob("*.csv"))
+        if wanted:
+            targets = [table for table in targets
+                       if table.stem.rsplit("_", 1)[0] in wanted]
+        return targets
+    root = project / "results" / "pose3d"
+    targets = [table for table in sorted(root.glob("*.csv"))
+               if not table.stem.endswith(("-filter", "-angles"))]
+    if wanted:
+        targets = [table for table in targets if table.stem in wanted]
+    return targets
 
 
 def run(kind: str, argv=None) -> int:
     args = _build_parser(kind).parse_args(list(argv) if argv is not None else None)
     project = _project_dir(args.config)
-    targets = [Path(args.input).expanduser()] if args.input else _default_targets(kind, project)
+    targets = ([Path(args.input).expanduser()] if args.input
+               else _default_targets(kind, project, args.clips))
     if not targets:
         print(f"no {kind} tables found under {project / 'results'}")
         return 0
