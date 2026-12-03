@@ -19,9 +19,16 @@ def _project_dir(config: str) -> Path:
 
 
 def _clip_of(stem: str) -> str:
-    for state in ("-2d-unfiltered", "-2d-filtered", "-3d-filtered"):
-        if stem.endswith(state):
-            return stem[: -len(state)]
+    """Strip every filter-state segment: hand_0-2d-filtered-3d-filtered -> hand_0."""
+    states = ("-2d-unfiltered", "-2d-filtered", "-3d-filtered")
+    stripped = True
+    while stripped:
+        stripped = False
+        for state in states:
+            if stem.endswith(state):
+                stem = stem[: -len(state)]
+                stripped = True
+                break
     return stem
 
 

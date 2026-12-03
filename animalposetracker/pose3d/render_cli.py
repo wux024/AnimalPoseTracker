@@ -147,7 +147,9 @@ def run(kind: str, argv=None) -> int:
         pose2d_videos = project / "results" / "pose2d" / "videos"
         pose3d_videos = project / "results" / "pose3d" / "videos"
         state = "2d-filtered" if args.input_filter == "filtered" else "2d-unfiltered"
-        clips = [table.stem[: -len(f"-{state}")]
+        from .angles_cli import _clip_of
+
+        clips = [_clip_of(table.stem)
                  for table in _tables(project) if table.stem.endswith(f"-{state}")]
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
