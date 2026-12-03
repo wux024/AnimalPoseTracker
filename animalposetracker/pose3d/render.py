@@ -25,6 +25,14 @@ INSTANCE_COLORS = (
     (60, 220, 220), (220, 220, 80), (160, 120, 255), (255, 80, 120),
 )
 
+#: The 3D view sits on a near-black slate rather than matplotlib's white so the coloured
+#: bones carry the contrast instead of fighting the frame around them.
+SPACE_BACKGROUND = "#0b0e14"
+JOINT_FACE = "#f4f7ff"
+JOINT_EDGE = "#0b0e14"
+SPACE_ELEVATION = 16.0
+SPACE_AZIMUTH = -30.0
+
 
 def load_skeleton(project_dir: Path | str) -> List[Tuple[int, int]]:
     """Keypoint connections declared in ``configs/dataset.yaml`` (empty when absent)."""
@@ -249,6 +257,30 @@ def render_overlay(
     return written
 
 
+def _place_camera(plotter, center, radius: float, view: Optional[Mapping[str, Any]] = None) -> None:
+    """Aim the 3D camera.
+
+    ``view`` holds ``azimuth`` / ``elevation`` in degrees; the caller derives the baseline
+    from a calibrated camera, so the default view is the angle the footage was shot from and
+    the 3D skeleton lines up with the 2D overlay.
+    """
+    distance = max(radius, 1e-6) * 2.6
+    azimuth = float((view or {}).get("azimuth", SPACE_AZIMUTH))
+    elevation = float((view or {}).get("elevation", SPACE_ELEVATION))
+    elevation_rad = np.radians(elevation)
+    azimuth_rad = np.radians(azimuth)
+    direction = np.array([
+        np.cos(elevation_rad) * np.cos(azimuth_rad),
+        np.cos(elevation_rad) * np.sin(azimuth_rad),
+        np.sin(elevation_rad),
+    ])
+    plotter.camera.position = np.asarray(center, dtype=np.float64) + direction * distance
+    plotter.camera.focal_point = center
+    plotter.camera.up = (0.0, 0.0, 1.0)
+    plotter.camera.parallel_projection = True
+    plotter.camera.parallel_scale = max(radius, 1e-6) * 0.85
+
+
 def render_space(
     payload: Mapping[str, Any],
     output: Path | str,
@@ -258,23 +290,23 @@ def render_space(
     stride: int = 1,
     width: int = 960,
     height: int = 720,
-    revolve: bool = True,
+    revolve: bool = False,
     degrees_per_frame: float = 1.5,
     images_dir: Optional[Path] = None,
 ) -> int:
-    """Draw the skeletons in world space and revolve the camera around them.
+    """Draw shaded skeletons with VTK, the same renderer Anipose reaches through mayavi.
 
-    The axis limits come from the whole sequence, so the animal does not jitter while the
-    plot rescales. ``images_dir`` additionally keeps one JPEG per written frame. Returns the
-    number of frames written.
+    Bones become tubes and joints become spheres, so a light source gives them volume; a
+    matplotlib polyline cannot. The camera stays put unless ``revolve`` is set, which keeps
+    the world axes stable and lets the animal's own motion read.
     """
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    import pyvista as pv
 
     if int(stride) < 1:
         raise ValueError("stride must be at least 1")
+
+    pv.OFF_SCREEN = True
+
     frames = list(payload.get("frames") or [])
     if not frames:
         raise ValueError("poses3d payload holds no frames")
@@ -292,55 +324,70 @@ def render_space(
     if not stacked:
         raise ValueError("poses3d payload holds no valid 3D points")
     everything = np.vstack(stacked)
-    limits = []
-    for axis in range(3):
-        low, high = float(everything[:, axis].min()), float(everything[:, axis].max())
-        span = max(high - low, 1e-6)
-        pad = span * 0.1
-        limits.append((low - pad, high + pad))
+    low, high = everything.min(axis=0), everything.max(axis=0)
+    center = (low + high) * 0.5
+    span = float(np.max(high - low))
+    # Frame on the actual cloud radius, not the span: a big subject in a small motion
+    # envelope (a fish) would otherwise overflow, and a small subject in a wide envelope
+    # (a hand) would shrink to a speck.
+    radius = float(np.max(np.linalg.norm(everything - center, axis=1)))
+    tube_radius = max(span * 0.0075, 1e-6)
+    joint_radius = tube_radius * 1.8
+    # Principal plane of the whole sequence: the smallest-variance direction is the sheet
+    # normal, and facing it keeps every limb of a flat subject from overlapping.
 
-    figure = plt.figure(figsize=(width / 100.0, height / 100.0), dpi=100)
-    axes = figure.add_subplot(111, projection="3d")
-    # Equal box aspect: a stick figure must not look stretched because x spans more than z.
-    spans = tuple(limits[axis][1] - limits[axis][0] for axis in range(3))
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+    palette = [matplotlib.colors.to_hex(plt.cm.turbo(x))
+               for x in np.linspace(0.05, 0.95, max(len(skeleton), 1))]
+
+    plotter = pv.Plotter(off_screen=True, window_size=(width, height))
+    plotter.set_background(SPACE_BACKGROUND)
+    # Super-sampled anti-aliasing, the VTK counterpart of Anipose's
+    # ``anti_aliasing_frames = 2``: tube edges stay clean instead of stair-stepping.
+    plotter.enable_anti_aliasing("ssaa")
     writer = None
     written = 0
     try:
         for step, instances in enumerate(collected):
             if step % int(stride):
                 continue
-            axes.cla()
-            axes.set_box_aspect(spans)
-            axes.set_xlim(*limits[0])
-            axes.set_ylim(*limits[1])
-            axes.set_zlim(*limits[2])
-            axes.set_xlabel("x")
-            axes.set_ylabel("y")
-            axes.set_zlabel("z")
-            if revolve:
-                axes.view_init(elev=20.0, azim=(step * float(degrees_per_frame)) % 360.0)
-            for position, (points, valid) in enumerate(instances):
-                color = np.asarray(INSTANCE_COLORS[position % len(INSTANCE_COLORS)][::-1]) / 255.0
-                for first, second in skeleton:
+            plotter.clear()
+            # A corner tripod: Anipose draws one too, and without panes or ticks it is
+            # the only cue for which way is up once the view stops revolving.
+            plotter.add_axes(color="#8b98ad", line_width=3)
+            for points, valid in instances:
+                for index, (first, second) in enumerate(skeleton):
                     if valid[first] and valid[second]:
-                        axes.plot(
-                            [points[first, 0], points[second, 0]],
-                            [points[first, 1], points[second, 1]],
-                            [points[first, 2], points[second, 2]],
-                            color=color, linewidth=2.0,
-                        )
-                axes.scatter(points[valid, 0], points[valid, 1], points[valid, 2],
-                             color=color, s=12, depthshade=False)
-            figure.canvas.draw()
-            buffer = np.asarray(figure.canvas.buffer_rgba())
-            frame = buffer[:, :, :3][:, :, ::-1].copy()   # RGBA -> BGR
+                        tube = pv.Line(points[first], points[second]).tube(
+                            radius=tube_radius, n_sides=14)
+                        plotter.add_mesh(tube, color=palette[index % len(palette)],
+                                         smooth_shading=True, specular=0.4)
+                visible = points[valid]
+                if len(visible):
+                    cloud = pv.PolyData(visible)
+                    spheres = cloud.glyph(
+                        geom=pv.Sphere(radius=joint_radius, theta_resolution=14,
+                                       phi_resolution=14),
+                        scale=False,
+                    )
+                    plotter.add_mesh(spheres, color=JOINT_FACE, smooth_shading=True,
+                                     specular=0.6)
+            frame_view = view
+            if view is not None and revolve:
+                base = float(view.get("azimuth", SPACE_AZIMUTH))
+                frame_view = dict(view)
+                frame_view["azimuth"] = (base + step * float(degrees_per_frame)) % 360.0
+            _place_camera(plotter, center, radius, view=frame_view)
+            frame = np.asarray(plotter.screenshot(return_img=True))[:, :, :3][:, :, ::-1]
             if writer is None:
                 writer = _open_writer(Path(output), fps, (frame.shape[1], frame.shape[0]))
             writer.write(frame)
             _write_still(images_dir, written, frame)
             written += 1
     finally:
-        plt.close(figure)
+        plotter.close()
         if writer is not None:
             writer.release()
     if writer is None:

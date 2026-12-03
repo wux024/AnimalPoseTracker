@@ -106,6 +106,14 @@ class SourceVideoTests(unittest.TestCase):
 class RenderTests(unittest.TestCase):
     EYES = {"camA": (1.2, 0.0, 0.3), "camB": (-0.9, 0.8, 0.3)}
 
+    def setUp(self):
+        # The 3D view is VTK-only now: no matplotlib fallback, so a machine without
+        # pyvista cannot render at all and these tests cannot run.
+        try:
+            import pyvista  # noqa: F401
+        except ImportError:
+            self.skipTest("pyvista is required to render the 3D view")
+
     def test_the_3d_view_writes_a_video_without_any_source_video(self):
         rig = _rig(self.EYES)
         payload = _payload(_skeleton_points(12), rig.cameras)

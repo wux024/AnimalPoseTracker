@@ -415,6 +415,47 @@ class DetectorBoxProvider(InstanceBoxProvider):
         raise TypeError("A detector provider must be callable or implement predict_boxes(image)")
 
 
+class YoloBoxDetector:
+    """Ultralytics YOLO wrapped as the box provider top-down pose models need.
+
+    Training a ViTPose project uses annotated boxes to crop; at prediction time there are
+    none, so the crop has to come from a detector. The weights may be a ``.pt`` checkpoint
+    or an Ultralytics export, since the family handles both.
+    """
+
+    def __init__(self, weights: str, confidence: float = 0.25, device: Any = None) -> None:
+        self.weights = str(weights)
+        self.confidence = float(confidence)
+        self.device = device
+        self._model = None
+
+    def _ensure_model(self):
+        if self._model is None:
+            from ultralytics import YOLO
+            self._model = YOLO(self.weights)
+        return self._model
+
+    def predict_boxes(self, image: np.ndarray) -> List[Dict[str, Any]]:
+        kwargs: Dict[str, Any] = {"conf": self.confidence, "verbose": False}
+        if self.device is not None:
+            kwargs["device"] = self.device
+        result = self._ensure_model().predict(image, **kwargs)[0]
+        boxes = result.boxes
+        if boxes is None or len(boxes) == 0:
+            return []
+        xyxy = boxes.xyxy.detach().cpu().numpy()
+        scores = boxes.conf.detach().cpu().numpy()
+        classes = boxes.cls.detach().cpu().numpy() if boxes.cls is not None else np.zeros(len(scores))
+        return [
+            {
+                "bbox_xyxy": xyxy[index].tolist(),
+                "score": float(scores[index]),
+                "class_id": int(classes[index]),
+            }
+            for index in range(len(scores))
+        ]
+
+
 def _predict_topdown_image(image, image_path, boxes, model, context, settings, external_backend=False):
     """Predict all supplied instance boxes using AnimalViTPose's evaluation geometry."""
     import torch
@@ -599,6 +640,17 @@ def _make_argument_parser():
     )
     parser.add_argument("--weights", required=True, help="Pose checkpoint, exported artifact, or Triton model URL")
     parser.add_argument(
+        "--detector-weights",
+        help="Ultralytics YOLO detector (.pt or exported file) that supplies instance boxes to "
+             "a top-down pose model; required for video sources, since they carry no annotations",
+    )
+    parser.add_argument(
+        "--detector-conf",
+        type=float,
+        default=0.25,
+        help="Detector confidence threshold (default: 0.25)",
+    )
+    parser.add_argument(
         "--source",
         nargs="+",
         help="Optional local image/video paths, directories, globs, or text manifests",
@@ -779,6 +831,12 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     import torch
 
     args = _make_argument_parser().parse_args(argv)
+    if box_provider is None and getattr(args, "detector_weights", None):
+        # A YOLO detector fills the gap that dataset annotations otherwise cover: top-down
+        # pose models need a box per instance, and videos ship none.
+        box_provider = DetectorBoxProvider(
+            YoloBoxDetector(args.detector_weights, confidence=args.detector_conf, device=args.device)
+        )
     config_path = Path(args.config).expanduser().resolve()
     project_dir = project_dir_from(config_path)
     overrides = {}
