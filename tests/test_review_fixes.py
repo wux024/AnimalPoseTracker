@@ -11,7 +11,7 @@ import yaml
 from PIL import Image
 
 from animalposetracker.cfg import DATA_YAML_PATHS, MODEL_YAML_PATHS
-from animalposetracker.build.nn import MODEL_YAML_PATHS as NN_MODEL_YAML_PATHS
+from animalposetracker.engine.nn import MODEL_YAML_PATHS as NN_MODEL_YAML_PATHS
 from animalposetracker.analysis.commands.pose2d import _output_stem
 from animalposetracker.inference.workflows import (
     track_frame_predictions,
@@ -19,14 +19,14 @@ from animalposetracker.inference.workflows import (
 from animalposetracker.analysis.pose3d.bridge import triangulate_multiview_predictions
 from animalposetracker.analysis.pose3d import CameraCalibration
 from animalposetracker.project.api import AnimalPoseTrackerProject
-from animalposetracker.build.training.config import TrainingConfig
-from animalposetracker.build.training.checkpoint import load_model_weights, save_checkpoint
+from animalposetracker.engine.training.config import TrainingConfig
+from animalposetracker.engine.training.checkpoint import load_model_weights, save_checkpoint
 from animalposetracker.data.pose import PoseTextDataset
-from animalposetracker.build.training.engine import Trainer
-from animalposetracker.build.training.losses import PoseDetectionLoss
+from animalposetracker.engine.training.engine import Trainer
+from animalposetracker.engine.training.losses import PoseDetectionLoss
 from animalposetracker.data.simcc import SimCCLabel
-from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
-from animalposetracker.build.nn.head import YOLOPoseHead
+from animalposetracker.engine.evaluation.topdown import SimCCPoseValidator
+from animalposetracker.engine.nn.head import YOLOPoseHead
 from animalposetracker.inference.tracking import create_tracker
 from animalposetracker.project.model_context import unique_output_directory
 
@@ -401,7 +401,7 @@ class ReviewFixTests(unittest.TestCase):
                 _require_native_checkpoint(value)
 
     def test_batched_video_decode_keeps_one_geometry_per_frame(self):
-        from animalposetracker.build.runner import detect_images
+        from animalposetracker.engine.runner import detect_images
 
         class PositionAwareRTPose(torch.nn.Module):
             """One instance per frame, its box slid by the frame's index in the batch."""
@@ -492,7 +492,7 @@ class ReviewFixTests(unittest.TestCase):
         trainer.rank = 0
         trainer.config = SimpleNamespace(save=False)
 
-        with patch("animalposetracker.build.training.engine.save_checkpoint") as save_checkpoint:
+        with patch("animalposetracker.engine.training.engine.save_checkpoint") as save_checkpoint:
             trainer._save_checkpoint(None, None, None, None, 0, 0, None, 0, None)
 
         save_checkpoint.assert_not_called()

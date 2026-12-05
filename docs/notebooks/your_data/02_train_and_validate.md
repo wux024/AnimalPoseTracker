@@ -15,7 +15,7 @@ project.load_project_config("projects/mice-me-AnimalRTPose-N-demo/project.yaml")
 
 Everything the run needs is already in the project: the keypoints and classes from the
 dataset descriptor, the model family from `project.yaml`, the epochs and batch size from
-`configs/build.yaml`.
+`configs/engine.yaml`.
 
 ## A short run
 
@@ -25,7 +25,7 @@ project.train()
 
 `train()` blocks while the configured training runs — the same engine as
 `animalpose-cli train`, so a notebook cell and a terminal produce identical runs. For a
-first pass on your own labels, set a small budget in `configs/build.yaml` first:
+first pass on your own labels, set a small budget in `configs/engine.yaml` first:
 
 ```yaml
 train:

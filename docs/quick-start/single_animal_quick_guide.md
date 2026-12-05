@@ -27,7 +27,7 @@ descriptor. The project directory is `name-worker-model-scale-date`.
 
 ### 2. Configure the project
 
-Defaults are already usable. Change what matters for your data in `configs/build.yaml`:
+Defaults are already usable. Change what matters for your data in `configs/engine.yaml`:
 
 ```yaml
 train:
@@ -87,7 +87,7 @@ run. What you can check up front:
 ### 7. Train the network
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --epochs 100 --batch-size 8 --device 0
 ```
 
@@ -97,7 +97,7 @@ the end. Early stopping can end the run before `--epochs`, and that is a normal 
 ### 8. Evaluate the trained network
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt
 ```
 
@@ -107,7 +107,7 @@ where it applies.
 ### 9. Analyze videos
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
@@ -116,9 +116,9 @@ animalpose-cli pose2d --config configs/build.yaml \
 ### 10. Smooth the predictions
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt
-animalpose-cli filter-2d --config configs/build.yaml --method median --window 7
+animalpose-cli filter-2d --config configs/engine.yaml --method median --window 7
 ```
 
 `pose2d` writes `analysis/pose2d/unfiltered/hand_0_camA.csv`; `filter-2d` writes the smoothed
@@ -130,7 +130,7 @@ The summaries that ship are the training curves, the validation metrics and — 
 projects — a trajectory plot:
 
 ```bash
-animalpose-cli render-3d --config configs/build.yaml --plot analysis/pose3d/trajectory.png
+animalpose-cli render-3d --config configs/engine.yaml --plot analysis/pose3d/trajectory.png
 ```
 
 For a 2D sequence there is no plotting command; read the records with the API and plot them
@@ -139,7 +139,7 @@ with your own tools.
 ### 12. Create labeled videos
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source videos/clip.mp4 \
     --show-skeletons --show-keypoints --line-width 3
 ```

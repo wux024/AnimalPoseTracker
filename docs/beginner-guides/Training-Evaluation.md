@@ -16,8 +16,8 @@ The **Train** and **Evaluate** tabs are the desktop equivalents of `animalpose-c
 | Freeze | freeze the backbone for the first N epochs |
 
 Everything else — optimizer, learning rate, augmentation, early stopping patience — comes from
-`configs/build.yaml`. The form shows the values it will use, so a hand-edited key is visible
-before the run starts. Every form writes what it shows into `configs/build.yaml` before its
+`configs/engine.yaml`. The form shows the values it will use, so a hand-edited key is visible
+before the run starts. Every form writes what it shows into `configs/engine.yaml` before its
 run starts — the training and evaluate pages always did, and the predict and export pages now
 do the same — so the window and the run can never disagree.
 

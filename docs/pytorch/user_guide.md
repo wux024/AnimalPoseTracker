@@ -8,7 +8,7 @@ records. This page covers what it does and which parts you can change without to
 Through the CLI:
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --epochs 200 --batch-size 8 --image-size 640 --device 0 --num-workers 8
 ```
 
@@ -19,11 +19,11 @@ from animalposetracker.project.api import AnimalPoseTrackerProject
 
 project = AnimalPoseTrackerProject()
 project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
-project.train()          # reads configs/build.yaml; no per-call arguments
+project.train()          # reads configs/engine.yaml; no per-call arguments
 ```
 
 Both paths build the same `TrainingConfig`, call the same engine, and write the same files.
-The Python call takes no overrides — edit `configs/build.yaml` or use the CLI, which records
+The Python call takes no overrides — edit `configs/engine.yaml` or use the CLI, which records
 each flag it was given. A run started one way can be resumed the other.
 
 ## Major concepts
@@ -32,14 +32,14 @@ each flag it was given. A run started one way can be resumed the other.
 
 `animalposetracker/cfg/training.yaml` holds two layers: `training.shared` with the values both
 families use, and `training.models.<Family>` with only what differs. A project's
-`configs/build.yaml` starts as a snapshot of the selected profile, so every key is visible
+`configs/engine.yaml` starts as a snapshot of the selected profile, so every key is visible
 and editable.
 
 ### Optimizer
 
 `--optimizer auto` picks per family: MuSGD for the one-stage models, AdamW for the top-down
 ones. Naming an optimizer explicitly overrides the choice; the learning-rate schedule is
-derived from `--learning-rate` unless a key in `build.yaml` says otherwise.
+derived from `--learning-rate` unless a key in `engine.yaml` says otherwise.
 
 ### EMA and AMP
 
@@ -110,20 +110,20 @@ finished; `--resume` appends to the same file.
 
 | Object | Purpose |
 |---|---|
-| `animalposetracker.build.training.cli` | the `train` command and its flags |
-| `animalposetracker.build.training.config.TrainingConfig` | the resolved settings for one run |
-| `animalposetracker.build.training.engine` | the epoch loop, EMA, AMP, checkpointing |
-| `animalposetracker.build.training.profiles` | per-family defaults and scale mapping |
-| `animalposetracker.build.training.checkpoint` | save, load, resume |
+| `animalposetracker.engine.training.cli` | the `train` command and its flags |
+| `animalposetracker.engine.training.config.TrainingConfig` | the resolved settings for one run |
+| `animalposetracker.engine.training.engine` | the epoch loop, EMA, AMP, checkpointing |
+| `animalposetracker.engine.training.profiles` | per-family defaults and scale mapping |
+| `animalposetracker.engine.training.checkpoint` | save, load, resume |
 
 ## Changing the training recipe
 
 Three levels, in increasing order of commitment:
 
 1. **A flag** — `--epochs`, `--batch-size`, `--learning-rate`: wins the run, then is recorded
-   into `configs/build.yaml` so the next run starts from it. Run-level keys (`--project`,
+   into `configs/engine.yaml` so the next run starts from it. Run-level keys (`--project`,
    `--name`, `--exist-ok`, `--device`) describe the run and are never written back.
-2. **`configs/build.yaml`** — durable for the project: the profile snapshot plus every
+2. **`configs/engine.yaml`** — durable for the project: the profile snapshot plus every
    override a run has recorded.
 3. **`cfg/training.yaml`** — changes the default for every new project; a package edit, and it
    needs the tests to stay green.

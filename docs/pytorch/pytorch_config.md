@@ -11,12 +11,12 @@ home, and the layers only decide "default vs project vs this command":
    - `configs/dataset.yaml` -- the data and its shape (classes, keypoints,
      skeleton, flip table, OKS sigmas). The shape's single home.
    - `configs/model.yaml` -- the model's architecture graph.
-   - `configs/build.yaml` -- the project's runtime parameters, sectioned by
+   - `configs/engine.yaml` -- the project's runtime parameters, sectioned by
      flow: `common` / `train` / `predict` / `export`. A snapshot of the
      selected profile plus every explicit override a run has recorded, so
      the file always carries what the project actually used.
 3. **This run** -- command-line flags (or the GUI's own controls) beat
-   everything and are recorded back into `configs/build.yaml`; the same key
+   everything and are recorded back into `configs/engine.yaml`; the same key
    name is used at every layer. Run-level keys (`--project`, `--name`,
    `--exist-ok`, `--device`) describe the run, not the project, and are never
    written back.

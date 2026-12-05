@@ -38,7 +38,7 @@ annotation format. A mismatch fails here, not during training.
 ### 3. Train
 
 ```bash
-animalpose-cli train --config configs/build.yaml --epochs 50 --device 0
+animalpose-cli train --config configs/engine.yaml --epochs 50 --device 0
 ```
 
 Watch `build/train/training.jsonl` while it runs. Early stopping may end the run before
@@ -48,7 +48,7 @@ Watch `build/train/training.jsonl` while it runs. Early stopping may end the run
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
 ```
 
 `build/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
@@ -57,7 +57,7 @@ dataset descriptor, so numbers are comparable across runs on the same data.
 ### 5. Predict on new material
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
@@ -67,7 +67,7 @@ written beside it. Without `--source`, the worker predicts the configured `test`
 ### 6. Export
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx
 ```
 

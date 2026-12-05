@@ -12,7 +12,7 @@ Overview:
     AnimalPoseTracker model-building layer (yaml driven).
 
     Usage:
-        from animalposetracker.build.nn import build_model, MODEL_YAML_PATHS
+        from animalposetracker.engine.nn import build_model, MODEL_YAML_PATHS
 
         model = build_model(MODEL_YAML_PATHS["AnimalRTPose"], scale="m")
         out = model(torch.zeros(1, 3, 256, 256))
@@ -65,7 +65,7 @@ _LAZY = {
 
 def rule_names():
     """List all registered module names (torch-free, usable for self-checks)."""
-    from animalposetracker.build.nn.registry import RULES
+    from animalposetracker.engine.nn.registry import RULES
 
     return sorted(RULES)
 

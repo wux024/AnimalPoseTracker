@@ -15,7 +15,7 @@
 - decoding runs on a reader thread, so the next frames are ready while the GPU works;
   raising N helps until the GPU or host memory saturates
 - the flag is also a project setting (`pose2d.video_batch`), so a server run can keep its
-  own value in `configs/build.yaml`
+  own value in `configs/engine.yaml`
 
 ## Where the paths come from
 

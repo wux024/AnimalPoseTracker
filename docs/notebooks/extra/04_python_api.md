@@ -25,7 +25,7 @@ project.create_analysis_project()
 project.enable_analysis()
 ```
 
-`create_analysis_project` writes `configs/dataset.yaml` and `configs/build.yaml`;
+`create_analysis_project` writes `configs/dataset.yaml` and `configs/engine.yaml`;
 `enable_analysis` adds the multi-camera configuration and an empty `configs/cameras.yaml`.
 
 ## Training and validating
@@ -60,11 +60,11 @@ from animalposetracker.analysis.commands.pose3d import run as pose3d
 from animalposetracker.analysis.pose3d.angles_cli import run as angles
 from animalposetracker.analysis.commands.render import run as render
 
-pose2d(["--config", "configs/build.yaml", "--clips", "hand_0", "--render-2d"])
-filters("2d", ["--config", "configs/build.yaml", "--method", "savgol", "--window", "5"])
-pose3d(["--config", "configs/build.yaml", "--filtered", "--render-3d"])
-angles(["--config", "configs/build.yaml"])
-render("3d", ["--config", "configs/build.yaml", "--clips", "hand_0"])
+pose2d(["--config", "configs/engine.yaml", "--clips", "hand_0", "--render-2d"])
+filters("2d", ["--config", "configs/engine.yaml", "--method", "savgol", "--window", "5"])
+pose3d(["--config", "configs/engine.yaml", "--filtered", "--render-3d"])
+angles(["--config", "configs/engine.yaml"])
+render("3d", ["--config", "configs/engine.yaml", "--clips", "hand_0"])
 ```
 
 ## Triangulating in memory

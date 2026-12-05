@@ -20,7 +20,7 @@ people who want to change the model rather than just run it.
 - **AnimalViTPose** — a ViT backbone with a SimCC head, run on a crop supplied by a box.
 
 Both are described in `configs/model.yaml` and both are built by
-`animalposetracker.build.nn.builder`, so adding a backbone or a head is a YAML change plus a
+`animalposetracker.engine.nn.builder`, so adding a backbone or a head is a YAML change plus a
 registry entry, not a new training stack.
 
 ## Reading order

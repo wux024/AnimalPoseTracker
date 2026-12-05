@@ -187,10 +187,10 @@ inferencer runs an exported artifact on a camera, a video or a stream.
 animalpose-cli --help
 animalpose-cli create --dataset trimouse --workspace projects --name demo --worker me \
     --model AnimalRTPose --scale N --date demo
-animalpose-cli train --config projects/demo-me-AnimalRTPose-N-demo/configs/build.yaml
+animalpose-cli train --config projects/demo-me-AnimalRTPose-N-demo/configs/engine.yaml
 ```
 
-Every command takes `--help`. Command-line values override `configs/build.yaml` and are
+Every command takes `--help`. Command-line values override `configs/engine.yaml` and are
 recorded there, so the next run starts from what this one used; run-level keys (`--project`,
 `--name`, `--exist-ok`, `--device`) are never written back.
 

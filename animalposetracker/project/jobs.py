@@ -48,7 +48,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.train",
+            "animalposetracker.engine.commands.train",
             "--config",
             "project.yaml",
         ]
@@ -107,7 +107,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.train",
+            "animalposetracker.engine.commands.train",
             "--config",
             "project.yaml",
             "--validate-only",
@@ -128,7 +128,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.predict",
+            "animalposetracker.engine.commands.predict",
             "--config",
             "project.yaml",
         ]
@@ -176,7 +176,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.train",
+            "animalposetracker.engine.commands.train",
             "--config",
             "project.yaml",
             "--resume",
@@ -193,7 +193,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.export",
+            "animalposetracker.engine.commands.export",
             "--config",
             "project.yaml",
             "--weights",

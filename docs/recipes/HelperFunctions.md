@@ -19,7 +19,7 @@ project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
 | `create_analysis_project()` | the same as `animalpose-cli create` |
 | `create_from_public_dataset(name)` | create from a packaged benchmark descriptor |
 | `load_project_config(path)` | read `project.yaml` and its `configs/` companions |
-| `train()` | one training run, configured by `configs/build.yaml` |
+| `train()` | one training run, configured by `configs/engine.yaml` |
 | `evaluate()` | validation on the configured split, writes `build/val/metrics.json` |
 | `predict(source=None, split=None)` | image/split prediction, writes `build/predict/` |
 | `resume(resume_path)` | continue from `last.pt` or a path you pass |
@@ -30,7 +30,7 @@ project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
 | `request_training_stop()` | ask a running training to stop at the next batch |
 
 `train()`, `evaluate()` and `export()` take no per-call overrides — set values in
-`configs/build.yaml` (or use the CLI) first.
+`configs/engine.yaml` (or use the CLI) first.
 
 ## Tracking API
 
@@ -86,7 +86,7 @@ machine with no PyTorch.
 
 ## Export API
 
-`animalposetracker.build.export`:
+`animalposetracker.engine.export`:
 
 | Name | Does |
 |---|---|

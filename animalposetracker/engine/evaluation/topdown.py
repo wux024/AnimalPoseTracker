@@ -10,7 +10,7 @@ from animalposetracker.postprocessing.simcc_decode import simcc_argmax
 import torch
 from tqdm import tqdm
 
-from animalposetracker.build.evaluation.metrics import (
+from animalposetracker.engine.evaluation.metrics import (
     OKS_BBOX_AREA_FACTOR,
     build_coco_ground_truth,
     evaluate_coco_keypoints,

@@ -2,7 +2,7 @@
 
 Everything that saves configuration -- the GUI forms, the CLI, future tools -- goes through
 here, so the split files have exactly one author. A scope is written into the file that owns
-it (``configs/build.yaml`` for the model side, ``configs/analysis.yaml`` for the analysis
+it (``configs/engine.yaml`` for the model side, ``configs/analysis.yaml`` for the analysis
 side) and the other sections of that file are left as they are.
 
 What this writer deliberately does not do: migrate. A project that predates the split is

@@ -70,9 +70,9 @@ from typing import List, Optional, Sequence, Tuple
 import torch
 import torch.nn as nn
 
-from animalposetracker.build.nn.block import DFL, RealNVP
-from animalposetracker.build.nn.conv import Conv
-from animalposetracker.build.nn.tal import dist2bbox, make_anchors
+from animalposetracker.engine.nn.block import DFL, RealNVP
+from animalposetracker.engine.nn.conv import Conv
+from animalposetracker.engine.nn.tal import dist2bbox, make_anchors
 
 
 class YOLOPoseHead(nn.Module):

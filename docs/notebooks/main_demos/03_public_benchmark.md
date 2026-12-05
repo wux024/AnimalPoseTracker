@@ -44,7 +44,7 @@ AP stays computable but is no longer comparable with published numbers.
 ### 3. Train at the benchmark's input size
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --epochs 300 --batch-size 96 --image-size 640 --device 0
 ```
 
@@ -55,7 +55,7 @@ accuracy table is 640×640, the AnimalViTPose table is 256×256. Watch
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt --output-dir build/val-bench
 ```
 

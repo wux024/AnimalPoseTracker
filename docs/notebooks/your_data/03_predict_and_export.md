@@ -6,7 +6,7 @@ track and filter the sequence, then ship the checkpoint as a deployment artifact
 ## Predicting on a folder or a video
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source newfootage/ --conf 0.25
 ```
 
@@ -18,9 +18,9 @@ and stream URLs — those are `infer` sources.
 ## Smoothing the sequence
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt
-animalpose-cli filter-2d --config configs/build.yaml --method median --window 7
+animalpose-cli filter-2d --config configs/engine.yaml --method median --window 7
 ```
 
 `pose2d` writes one table per camera; `filter-2d` writes a smoothed sibling
@@ -35,7 +35,7 @@ the postures that break. Those frames are what goes back to
 ## Exporting to ONNX
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx
 ```
 

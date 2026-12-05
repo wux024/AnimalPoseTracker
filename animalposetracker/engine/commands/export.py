@@ -8,11 +8,11 @@ from pathlib import Path
 
 import torch
 
-from animalposetracker.build.nn.head import SimCCHead, YOLOPoseHead
+from animalposetracker.engine.nn.head import SimCCHead, YOLOPoseHead
 from animalposetracker.artifacts import EXPORT_FORMATS
 from animalposetracker.config import default_subtree, persist_overrides, resolve_scopes
 from animalposetracker.config.resolver import project_dir_from
-from animalposetracker.build.export.backends import export_with_backend
+from animalposetracker.engine.export.backends import export_with_backend
 from animalposetracker.project.model_context import (
     load_project_runtime_model,
     unique_output_directory,
@@ -54,7 +54,7 @@ def _make_argument_parser():
     parser.add_argument("--name", help="Export run name inside the output root")
     parser.add_argument(
         "--format",
-        help="Explicit deployment format; may also be set as export.format in configs/build.yaml",
+        help="Explicit deployment format; may also be set as export.format in configs/engine.yaml",
     )
     parser.add_argument("--device", help="Export device; defaults to the project setting")
     parser.add_argument("--imgsz", "--image-size", dest="image_size", type=int,
@@ -147,7 +147,7 @@ def _quantize_onnx(source: Path, calibration_images, image_size: int) -> Path:
             "ONNX INT8 calibration requires onnxruntime; install the `export` extra"
         ) from exc
 
-    from animalposetracker.build.export.calibration import calibrated_tensor
+    from animalposetracker.engine.export.calibration import calibrated_tensor
 
     class _FrameReader(CalibrationDataReader):
         def __init__(self, paths, width, height):
@@ -184,7 +184,7 @@ def _resolve_export_format(requested, configured):
     if value is None or not str(value).strip():
         raise ValueError(
             "No export format selected. Pass --format <format> or set export.format "
-            "in configs/build.yaml. Training checkpoints are already saved as .pt."
+            "in configs/engine.yaml. Training checkpoints are already saved as .pt."
         )
     return str(value).strip().lower()
 
@@ -436,7 +436,7 @@ def run(argv=None) -> int:
     elif export_format == "onnx":
         _export_onnx(adapter, dummy, output_path, context, values)
         if bool(values.get("int8", False)):
-            from animalposetracker.build.export.calibration import calibration_images
+            from animalposetracker.engine.export.calibration import calibration_images
 
             calibration = calibration_images(config.data, limit=200)
             quantized = _quantize_onnx(output_path, calibration, size)

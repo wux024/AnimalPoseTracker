@@ -122,7 +122,7 @@ class FileTests(unittest.TestCase):
             (project / "results" / "pose3d" / "poses3d.json").write_text(
                 json.dumps(_payload()), encoding="utf-8"
             )
-            self.assertEqual(run(["--config", str(project / "configs" / "build.yaml"), "--filtered"]), 1)
+            self.assertEqual(run(["--config", str(project / "configs" / "engine.yaml"), "--filtered"]), 1)
 
 
 if __name__ == "__main__":

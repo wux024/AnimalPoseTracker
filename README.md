@@ -55,23 +55,23 @@ From an empty folder to an exportable model in two steps. The install above is a
 ```bash
 animalpose-cli create --dataset trimouse --workspace projects --name smoke --worker user \
     --model AnimalRTPose --scale N --date demo
-animalpose-cli train --config projects/smoke-user-AnimalRTPose-N-demo/configs/build.yaml \
+animalpose-cli train --config projects/smoke-user-AnimalRTPose-N-demo/configs/engine.yaml \
     --epochs 100 --batch-size 8 --image-size 640
 ```
 
 - [2] Evaluate it, then export the checkpoint:
 
 ```bash
-animalpose-cli val --config <project>/configs/build.yaml \
+animalpose-cli val --config <project>/configs/engine.yaml \
     --weights <project>/build/train/weights/best.pt
-animalpose-cli export --config <project>/configs/build.yaml \
+animalpose-cli export --config <project>/configs/engine.yaml \
     --weights <project>/build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 `create` writes the project and its four configs, filled from the model profile's defaults;
 `train` takes the values you want to change for this run.
 `load` validates a project and prints a summary without opening the GUI or writing files.
-Command-line values override `configs/build.yaml` and are recorded there, so the next run
+Command-line values override `configs/engine.yaml` and are recorded there, so the next run
 starts from what this one used. Run-level keys (`--project`, `--name`, `--exist-ok`,
 `--device`) describe the run, not the project, and are never written back.
 

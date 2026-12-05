@@ -151,7 +151,7 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
             'head': None,
         }
 
-        # The project's split configuration (configs/build.yaml + analysis.yaml): filled
+        # The project's split configuration (configs/engine.yaml + analysis.yaml): filled
         # by create_runtime_config at creation, or by load_config_file.
         self.runtime_config = {}
 

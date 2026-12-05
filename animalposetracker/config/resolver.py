@@ -1,6 +1,6 @@
 """Three-layer configuration resolution: defaults < project < overrides.
 
-The project's ``configs/build.yaml`` and ``configs/analysis.yaml`` carry a section per scope
+The project's ``configs/engine.yaml`` and ``configs/analysis.yaml`` carry a section per scope
 (``common`` / ``train`` / ``predict`` / ``export``). Resolution flattens each
 layer to dotted paths (``export.opset``, ``train.models.training.batch_size``),
 merges them in priority order and records where every final value came from.
@@ -43,15 +43,15 @@ __all__ = [
     "resolve_scopes",
 ]
 
-BUILD_CONFIG_RELATIVE = "configs/build.yaml"
+ENGINE_CONFIG_RELATIVE = "configs/engine.yaml"
 ANALYSIS_CONFIG_RELATIVE = "configs/analysis.yaml"
 #: Which file owns a scope. The build side always exists; the analysis side only in a
 #: project whose ``project.yaml`` sets ``analysis: true``.
 SCOPE_FILES = {
-    "common": BUILD_CONFIG_RELATIVE,
-    "train": BUILD_CONFIG_RELATIVE,
-    "metrics": BUILD_CONFIG_RELATIVE,
-    "export": BUILD_CONFIG_RELATIVE,
+    "common": ENGINE_CONFIG_RELATIVE,
+    "train": ENGINE_CONFIG_RELATIVE,
+    "metrics": ENGINE_CONFIG_RELATIVE,
+    "export": ENGINE_CONFIG_RELATIVE,
     "pose2d": ANALYSIS_CONFIG_RELATIVE,
     "pipeline": ANALYSIS_CONFIG_RELATIVE,
     "pose3d": ANALYSIS_CONFIG_RELATIVE,
@@ -178,7 +178,7 @@ def project_dir_from(config_arg) -> Path:
         return path
     if path.name == "project.yaml":
         return path.parent
-    if path.name in ("build.yaml", "analysis.yaml") and path.parent.name == "configs":
+    if path.name in ("engine.yaml", "analysis.yaml") and path.parent.name == "configs":
         return path.parent.parent
     return path.parent  # a custom file name: the project is its directory's parent
 
@@ -217,7 +217,7 @@ def config_files(project_dir: Path) -> Sequence[Path]:
     """The configuration files this project has, in merge order: build, then analysis."""
     project_dir = Path(project_dir)
     found = []
-    for relative in (BUILD_CONFIG_RELATIVE, ANALYSIS_CONFIG_RELATIVE):
+    for relative in (ENGINE_CONFIG_RELATIVE, ANALYSIS_CONFIG_RELATIVE):
         path = project_dir / relative
         if path.is_file():
             found.append(path)
@@ -225,14 +225,14 @@ def config_files(project_dir: Path) -> Sequence[Path]:
 
 
 def read_runtime_tree(project_dir: Path) -> Dict[str, Any]:
-    """Read the project's configuration: ``build.yaml`` and, when it exists, ``analysis.yaml``.
+    """Read the project's configuration: ``engine.yaml`` and, when it exists, ``analysis.yaml``.
 
     The two files are merged into the scope tree every caller already expects. A project
-    without ``build.yaml`` is not a project this version can read: there is no single-file
+    without ``engine.yaml`` is not a project this version can read: there is no single-file
     fallback, because a project is either built by this version or rebuilt.
     """
     project_dir = Path(project_dir)
-    build_path = project_dir / BUILD_CONFIG_RELATIVE
+    build_path = project_dir / ENGINE_CONFIG_RELATIVE
     if not build_path.is_file():
         raise ConfigFormatError(
             f"Project is missing {build_path}; create it with `animalpose-cli create`"
@@ -324,7 +324,7 @@ def resolve_scopes(
         import yaml as _yaml
 
         model_type = (_yaml.safe_load(identity_path.read_text(encoding="utf-8")) or {}).get("model_type")
-    source_name = str(project_dir / BUILD_CONFIG_RELATIVE)
+    source_name = str(project_dir / ENGINE_CONFIG_RELATIVE)
 
     merged: Dict[str, ResolvedValue] = {}
     for scope in scopes:

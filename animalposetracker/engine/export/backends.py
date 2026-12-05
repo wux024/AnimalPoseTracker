@@ -37,7 +37,7 @@ def _export_openvino(onnx_path: Path, output_path: Path, metadata, half=False, i
     ov_model = ov.convert_model(str(onnx_path))
     if int8:
         nncf = _require("nncf")
-        from animalposetracker.build.export.calibration import iter_tensors
+        from animalposetracker.engine.export.calibration import iter_tensors
 
         if not calibration or not image_size:
             raise ValueError("openvino int8 export needs calibration images and an input size")
@@ -56,7 +56,7 @@ def _make_tensorrt_calibrator(trt, images, input_shape, image_size: int, output_
     """Entropy calibrator over preprocessed batches, with the cache kept next to the engine."""
     import torch
 
-    from animalposetracker.build.export.calibration import calibrated_tensor
+    from animalposetracker.engine.export.calibration import calibrated_tensor
 
     shape = tuple(int(value) for value in input_shape)
     cache_path = output_path.with_suffix(output_path.suffix + ".calibration.cache")
@@ -472,7 +472,7 @@ def export_with_backend(
     calibration = None
     image_size = None
     if int8_format:
-        from animalposetracker.build.export.calibration import calibration_images
+        from animalposetracker.engine.export.calibration import calibration_images
 
         input_size = metadata.get("input_size") or []
         image_size = int(input_size[0]) if input_size else None

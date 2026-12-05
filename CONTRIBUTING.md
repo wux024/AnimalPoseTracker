@@ -68,7 +68,7 @@ moving a file, update the links that pointed at it.
 Include:
 
 - the `animalpose-cli` command or the GUI action;
-- the project's `configs/build.yaml` and `configs/analysis.yaml` (redact paths if needed);
+- the project's `configs/engine.yaml` and `configs/analysis.yaml` (redact paths if needed);
 - the traceback, or the console output around the failure;
 - the environment: `python -c "import torch; print(torch.__version__, torch.cuda.is_available())"`.
 

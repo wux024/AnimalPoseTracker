@@ -18,7 +18,7 @@ from animalposetracker.config.resolver import project_dir_from
 from animalposetracker.project.model_context import (
     load_project_runtime_model,
 )
-from animalposetracker.build.runner import (
+from animalposetracker.engine.runner import (
     detect_images,
     detect_topdown,
     detections_to_records,

@@ -43,10 +43,10 @@ class ProjectConfigurationMixin:
 
         from animalposetracker.config.resolver import (
             ANALYSIS_CONFIG_RELATIVE,
-            BUILD_CONFIG_RELATIVE,
+            ENGINE_CONFIG_RELATIVE,
         )
 
-        build_path = self._project_path / BUILD_CONFIG_RELATIVE
+        build_path = self._project_path / ENGINE_CONFIG_RELATIVE
         if not build_path.is_file():
             raise FileNotFoundError(f"Config file not found: {build_path}")
         self._load_config_file("runtime", build_path)
@@ -173,13 +173,13 @@ class ProjectConfigurationMixin:
         """
         from animalposetracker.config.resolver import (
             ANALYSIS_CONFIG_RELATIVE,
-            BUILD_CONFIG_RELATIVE,
+            ENGINE_CONFIG_RELATIVE,
             SCOPE_FILES,
         )
 
-        buckets = {BUILD_CONFIG_RELATIVE: {}, ANALYSIS_CONFIG_RELATIVE: {}}
+        buckets = {ENGINE_CONFIG_RELATIVE: {}, ANALYSIS_CONFIG_RELATIVE: {}}
         for scope, subtree in (self.runtime_config or {}).items():
-            buckets[SCOPE_FILES.get(scope, BUILD_CONFIG_RELATIVE)][scope] = subtree
+            buckets[SCOPE_FILES.get(scope, ENGINE_CONFIG_RELATIVE)][scope] = subtree
 
         analysis_on = bool((self.project_config or {}).get("analysis", False))
         try:
@@ -290,7 +290,7 @@ class ProjectConfigurationMixin:
         Command-line spellings are canonical now; each key lands in the
         section the trainer's flatten actually reads it from.
         """
-        from animalposetracker.build.training.profiles import train_key_targets
+        from animalposetracker.engine.training.profiles import train_key_targets
 
         model_type = self.project_config.get("model_type", "AnimalRTPose")
         targets = train_key_targets(model_type)

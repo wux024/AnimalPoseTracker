@@ -5,7 +5,7 @@ import sys
 from typing import Optional, Sequence
 
 from animalposetracker import __version__
-from animalposetracker.build.commands.val import run as val_run
+from animalposetracker.engine.commands.val import run as val_run
 
 
 COMMANDS = {
@@ -59,12 +59,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     command_args = list(forwarded)
     if parsed.command == "train":
-        from animalposetracker.build.commands.train import run
+        from animalposetracker.engine.commands.train import run
 
     elif parsed.command == "val":
         return val_run(command_args)
     elif parsed.command == "predict":
-        from animalposetracker.build.commands.predict import run
+        from animalposetracker.engine.commands.predict import run
 
     elif parsed.command == "pose2d":
         from animalposetracker.analysis.commands.pose2d import run
@@ -111,7 +111,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return int(run(parsed.command.split("-", 1)[1], command_args) or 0)
 
     else:
-        from animalposetracker.build.commands.export import run
+        from animalposetracker.engine.commands.export import run
 
     return int(run(command_args) or 0)
 

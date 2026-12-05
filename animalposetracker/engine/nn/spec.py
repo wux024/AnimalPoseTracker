@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from animalposetracker.build.nn.registry import BuildContext, get_rule
+from animalposetracker.engine.nn.registry import BuildContext, get_rule
 
 __all__ = ["LayerSpec", "ModelSpec", "parse", "describe"]
 

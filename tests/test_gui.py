@@ -527,7 +527,7 @@ class InferencerControlTests(unittest.TestCase):
 class ConfigureTreeTests(unittest.TestCase):
     """The parameter trees must only offer keys the backend actually reads.
 
-    A row whose key is not in the project's build.yaml raises the moment it is edited, and a
+    A row whose key is not in the project's engine.yaml raises the moment it is edited, and a
     row whose key nothing consumes is a knob that silently does nothing. The trees are generated
     from the key registry's `views` annotations, so only registered keys reach the screen.
     """

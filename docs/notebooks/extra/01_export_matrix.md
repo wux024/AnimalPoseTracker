@@ -9,7 +9,7 @@ self-describing. Start from the trained model in the
 ### 1. ONNX first
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx --opset 17
 ```
 
@@ -44,9 +44,9 @@ instead of running it.
 ### 3. The derivatives
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format openvino
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format engine --device 0
 ```
 
@@ -60,7 +60,7 @@ pieces are missing — that is a dependency statement, not a crash.
 ### 4. Verify by predicting with the artifact
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/export/best.onnx --split val
 ```
 

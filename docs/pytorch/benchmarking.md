@@ -42,7 +42,7 @@ computable but makes it incomparable with published numbers, which use per-keypo
 ## Running a benchmark
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt \
     --output-dir build/val-benchmark
 ```
@@ -65,8 +65,8 @@ same project are directly comparable — different checkpoints, different scales
 augmentation settings.
 
 ```bash
-animalpose-cli val --config configs/build.yaml --weights runA/best.pt --output-dir build/valA
-animalpose-cli val --config configs/build.yaml --weights runB/best.pt --output-dir build/valB
+animalpose-cli val --config configs/engine.yaml --weights runA/best.pt --output-dir build/valA
+animalpose-cli val --config configs/engine.yaml --weights runB/best.pt --output-dir build/valB
 ```
 
 To compare across model families, create both projects from the same dataset descriptor. The

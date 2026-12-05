@@ -111,7 +111,7 @@ def run(argv=None) -> int:
 
     from animalposetracker.postprocessing.nms_params import PREDICT_NMS_CONF, PREDICT_NMS_IOU
     from animalposetracker.config.resolver import resolve_scopes
-    from animalposetracker.build.runner import detect_images, draw_detections
+    from animalposetracker.engine.runner import detect_images, draw_detections
     from animalposetracker.project.model_context import load_project_runtime_model
 
     from animalposetracker.config.resolver import project_dir_from

@@ -47,13 +47,13 @@ How the crop is built, and where to tune it:
 | Setting | Meaning | Lives in |
 |---|---|---|
 | `bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
-| `image_size` | the square the crop is resized to | `configs/build.yaml` (`train.training`) |
+| `image_size` | the square the crop is resized to | `configs/engine.yaml` (`train.training`) |
 | `simcc_split_ratio` | SimCC binning granularity | `configs/model.yaml` |
 
 ### 3. Train
 
 ```bash
-animalpose-cli train --config configs/build.yaml --epochs 100 --batch-size 16 --device 0
+animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 --device 0
 ```
 
 `auto` picks AdamW for this family. Training reads the boxes from the labels and applies the
@@ -62,7 +62,7 @@ same crop-and-normalize path the deployment uses, so what you validate is what y
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt
 ```
 
@@ -73,7 +73,7 @@ than the deployment path produces.
 ### 5. Predict
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --split test
 ```
 
@@ -86,7 +86,7 @@ comes from the labels.
 Run both families on the same dataset descriptor and split, then compare `metrics.json`:
 
 ```bash
-animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
 ```
 
 The numbers are directly comparable: same split, same OKS sigmas, same evaluation code. What
@@ -108,7 +108,7 @@ it, the stream becomes: detector → box → crop → ViT → points mapped back
 Export the pose model first; the detector is any artifact that emits boxes:
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 

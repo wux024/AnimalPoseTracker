@@ -38,12 +38,12 @@ from typing import Any, Dict, Optional, Union
 import torch
 import torch.nn as nn
 
-from animalposetracker.build.nn import block as _block_mod
-from animalposetracker.build.nn import conv as _conv_mod
-from animalposetracker.build.nn import head as _head_mod
-from animalposetracker.build.nn import transformer as _transformer_mod
-from animalposetracker.build.nn.registry import get_rule
-from animalposetracker.build.nn.spec import ModelSpec, parse
+from animalposetracker.engine.nn import block as _block_mod
+from animalposetracker.engine.nn import conv as _conv_mod
+from animalposetracker.engine.nn import head as _head_mod
+from animalposetracker.engine.nn import transformer as _transformer_mod
+from animalposetracker.engine.nn.registry import get_rule
+from animalposetracker.engine.nn.spec import ModelSpec, parse
 
 __all__ = ["build_model", "GraphSequential"]
 

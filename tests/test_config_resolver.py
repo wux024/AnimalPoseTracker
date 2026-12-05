@@ -45,7 +45,7 @@ def _make_project(temporary: str, runtime: dict | None = None,
     root = Path(temporary)
     (root / "configs").mkdir(parents=True, exist_ok=True)
     (root / "project.yaml").write_text(yaml.safe_dump(PROJECT_YAML), encoding="utf-8")
-    (root / "configs" / "build.yaml").write_text(yaml.safe_dump(runtime or {}), encoding="utf-8")
+    (root / "configs" / "engine.yaml").write_text(yaml.safe_dump(runtime or {}), encoding="utf-8")
     if analysis is not None:
         (root / "configs" / "analysis.yaml").write_text(
             yaml.safe_dump(analysis), encoding="utf-8"
@@ -126,7 +126,7 @@ class ResolverTests(unittest.TestCase):
     def test_missing_build_file_is_refused(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
-            (root / "configs" / "build.yaml").unlink()
+            (root / "configs" / "engine.yaml").unlink()
             with self.assertRaises(ConfigFormatError):
                 resolve_scopes(root, ("export",))
 
@@ -191,7 +191,7 @@ class ResolverTests(unittest.TestCase):
         # group disagrees with the defaults tree, the profile default silently
         # re-decides the value. Pin the alignment for every registered key.
         from animalposetracker.config.defaults import default_subtree
-        from animalposetracker.build.training.profiles import train_key_targets
+        from animalposetracker.engine.training.profiles import train_key_targets
 
         # Each project carries one model's flat profile; a key must exist in the model
         # that owns it, so both recipes are checked.
@@ -248,7 +248,7 @@ class ResolverTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
             self.assertEqual(project_dir_from(root), root.resolve())
-            self.assertEqual(project_dir_from(root / "configs" / "build.yaml"), root.resolve())
+            self.assertEqual(project_dir_from(root / "configs" / "engine.yaml"), root.resolve())
 
 
 class WriterTests(unittest.TestCase):
@@ -270,7 +270,7 @@ class WriterTests(unittest.TestCase):
             write_scope(root, "export", {"format": "onnx"})
             write_scope(root, "pose2d", {"confidence": 0.4})
 
-            build = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8"))
+            build = yaml.safe_load((root / "configs" / "engine.yaml").read_text(encoding="utf-8"))
             analysis = yaml.safe_load(
                 (root / "configs" / "analysis.yaml").read_text(encoding="utf-8")
             )
@@ -325,7 +325,7 @@ class PersistOverridesTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary, runtime={"train": {"epochs": 10}})
             persist_overrides(root, {"train.training.image_size": 192})
-            tree = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8"))
+            tree = yaml.safe_load((root / "configs" / "engine.yaml").read_text(encoding="utf-8"))
 
         self.assertEqual(tree["train"]["training"]["image_size"], 192)
         self.assertEqual(tree["train"]["epochs"], 10)
@@ -336,7 +336,7 @@ class PersistOverridesTests(unittest.TestCase):
             result = persist_overrides(
                 root, {"common.project": "results/x"}, skip=("common.project",)
             )
-            tree = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8")) or {}
+            tree = yaml.safe_load((root / "configs" / "engine.yaml").read_text(encoding="utf-8")) or {}
 
         self.assertIsNone(result)
         self.assertNotIn("project", tree.get("common", {}))

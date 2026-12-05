@@ -35,8 +35,8 @@ import math
 import torch
 import torch.nn as nn
 
-from animalposetracker.build.nn.attention import ChannelAttention
-from animalposetracker.build.nn.conv import Conv, DWConv
+from animalposetracker.engine.nn.attention import ChannelAttention
+from animalposetracker.engine.nn.conv import Conv, DWConv
 
 
 class Concat(nn.Module):

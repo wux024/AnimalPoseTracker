@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Mapping, Tuple
 
 import yaml
 
-from animalposetracker.cfg import ANALYSIS_CFG_PATH, BUILD_CFG_PATH
+from animalposetracker.cfg import ANALYSIS_CFG_PATH, ENGINE_CFG_PATH
 
 __all__ = [
     "DEFAULTS_DIR",
@@ -31,7 +31,7 @@ __all__ = [
     "orphan_default_paths",
 ]
 
-DEFAULTS_DIR = Path(BUILD_CFG_PATH).parent
+DEFAULTS_DIR = Path(ENGINE_CFG_PATH).parent
 
 #: Recipes whose own training setup seeds differently. `create` writes the value into the one
 #: `train.run.seed` key, so a project has a single seed to read and edit.
@@ -49,7 +49,7 @@ def _read(path: Path) -> Mapping[str, Any]:
 #: Which default file carries a scope. The pair mirrors the project's own two files, so
 #: "where does this default live" has the same answer as "which file do I edit".
 _SCOPE_FILE = {
-    **{scope: BUILD_CFG_PATH for scope in ("common", "train", "metrics", "export")},
+    **{scope: ENGINE_CFG_PATH for scope in ("common", "train", "metrics", "export")},
     **{scope: ANALYSIS_CFG_PATH for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline")},
 }
 
@@ -76,7 +76,7 @@ def runtime_defaults() -> Mapping[str, Any]:
 
 def training_defaults() -> Mapping[str, Any]:
     """The ``train`` section of the build defaults."""
-    return dict(_tree(BUILD_CFG_PATH).get("train") or {})
+    return dict(_tree(ENGINE_CFG_PATH).get("train") or {})
 
 
 def _flatten_model_profile(section: Dict[str, Any], model_type: Any) -> Dict[str, Any]:

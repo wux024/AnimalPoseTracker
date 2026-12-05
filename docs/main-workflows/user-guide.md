@@ -11,7 +11,7 @@ directory.
 `animalpose-cli` exposes every stage as a subcommand — `create`, `load`, `train`, `val`,
 `calibrate`, `pose2d`, `filter-2d`, `pose3d`, `filter-3d`, `angles`, `render-2d`,
 `render-3d`, `render-combined`, `pipeline`, `infer`, `export`. Each takes `--help`,
-and each reads the project's `configs/build.yaml` unless a flag overrides it for that run.
+and each reads the project's `configs/engine.yaml` unless a flag overrides it for that run.
 `pipeline` runs the offline stages in order; `--no-vis` skips the two videos.
 
 ```bash
@@ -78,7 +78,7 @@ animalpose-cli create --keypoints 12 --classes 3 --class-names mus1,mus2,mus3 \
 ```
 
 `create` stops at the project: identity, `configs/`, and the dataset layout. Training values
-are `train`'s business, or an edit to `configs/build.yaml` — which `create` fills with the
+are `train`'s business, or an edit to `configs/engine.yaml` — which `create` fills with the
 model profile's defaults, so a plain `animalpose-cli train --config ...` already works.
 
 ##### Output & directory structure
@@ -89,7 +89,7 @@ projects/demo-me-AnimalRTPose-N-demo/
 ├── configs/
 │   ├── dataset.yaml              keypoints, classes, skeleton, OKS sigmas, split folders
 │   ├── model.yaml                backbone, head, scale, preprocessing
-│   ├── build.yaml                training, metrics and export parameters
+│   ├── engine.yaml                training, metrics and export parameters
 │   ├── analysis.yaml             pose2d, calibration and 3D (analysis projects only)
 │   └── cameras.yaml              only in projects created with --analysis
 ├── datasets/                     links or copies of the descriptor's split folders
@@ -118,11 +118,11 @@ owns it rather than in one growing blob:
 | `project.yaml` | Identity only: project name, worker, model type/scale, date, sources, `pose3d` / `public_dataset` flags |
 | `configs/dataset.yaml` | Dataset paths and the dataset's shape — class names, keypoint names, counts, skeleton, flip table, OKS sigmas |
 | `configs/model.yaml` | The network graph: scale variants, SimCC head geometry, input normalization |
-| `configs/build.yaml` | Every runtime parameter, sectioned by flow (`common` / `train` / `predict` / `export`) |
+| `configs/engine.yaml` | Every runtime parameter, sectioned by flow (`common` / `train` / `predict` / `export`) |
 
 ##### Code example
 
-Edit `configs/build.yaml` for a durable change:
+Edit `configs/engine.yaml` for a durable change:
 
 ```yaml
 train:
@@ -144,10 +144,10 @@ resolver accepts — [the configuration reference](../pytorch/pytorch_config.md)
 Override it on the command line:
 
 ```bash
-animalpose-cli train --config configs/build.yaml --epochs 50 --batch-size 4
+animalpose-cli train --config configs/engine.yaml --epochs 50 --batch-size 4
 ```
 
-The flag wins, and `train` records it back into `configs/build.yaml`, so the next run
+The flag wins, and `train` records it back into `configs/engine.yaml`, so the next run
 starts from the values this one actually used — no re-typing after a one-off experiment.
 Run-level keys (`--project`, `--name`, `--exist-ok`, `--device`) describe the run rather
 than the recipe and are never written back.
@@ -155,7 +155,7 @@ than the recipe and are never written back.
 ##### Precedence
 
 1. a command-line flag,
-2. the project's `configs/build.yaml` — the profile snapshot plus every override a run
+2. the project's `configs/engine.yaml` — the profile snapshot plus every override a run
    has recorded,
 3. the model profile's defaults in `animalposetracker/cfg/training.yaml`.
 
@@ -324,20 +324,20 @@ three retries; a first epoch with no checkpoint yet still raises.
 ##### Code example
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --epochs 200 --batch-size 8 --image-size 640 --device 0 --num-workers 8
 ```
 
 Continue a run that was interrupted:
 
 ```bash
-animalpose-cli train --config configs/build.yaml --resume build/train/weights/last.pt
+animalpose-cli train --config configs/engine.yaml --resume build/train/weights/last.pt
 ```
 
 Start from a checkpoint with a frozen backbone:
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --pretrained projects/old/build/train/weights/best.pt --freeze 10
 ```
 
@@ -356,9 +356,9 @@ an error exits `1`. That makes `val` and `export` safe to chain in a `set -e` sc
 
 ##### API Docs
 
-- `animalposetracker.build.training.cli` — the command and its flags.
-- `animalposetracker.build.training.engine` — the epoch loop, EMA and AMP.
-- `animalposetracker.build.training.profiles` — the per-model defaults.
+- `animalposetracker.engine.training.cli` — the command and its flags.
+- `animalposetracker.engine.training.engine` — the epoch loop, EMA and AMP.
+- `animalposetracker.engine.training.profiles` — the per-model defaults.
 
 #### (H) Evaluate the Trained Network
 
@@ -385,7 +385,7 @@ it — expect higher numbers than the deployment path.
 ##### Code example
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt --split test
 ```
 
@@ -397,9 +397,9 @@ uses.
 
 ##### API Docs
 
-- `animalposetracker.build.evaluation.metrics` — OKS, PCK, AUC and EPE.
-- `animalposetracker.build.evaluation.animalrtpose` — the one-stage adapter.
-- `animalposetracker.build.evaluation.topdown` — the top-down adapter.
+- `animalposetracker.engine.evaluation.metrics` — OKS, PCK, AUC and EPE.
+- `animalposetracker.engine.evaluation.animalrtpose` — the one-stage adapter.
+- `animalposetracker.engine.evaluation.topdown` — the top-down adapter.
 
 ### Phase 4 — Analysis
 
@@ -425,18 +425,18 @@ forward pass.
 ##### Code example
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt \
     --conf 0.25 --iou 0.7 --max-detections 300
 ```
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml --clips hand_0 --video-batch 8 \
+animalpose-cli pose2d --config configs/engine.yaml --clips hand_0 --video-batch 8 \
     --render-2d
 ```
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --detector-weights build/detector/yolo26n.pt      # AnimalViTPose
 ```
 
@@ -450,7 +450,7 @@ animalpose-cli pose2d --config configs/build.yaml \
 ##### API Docs
 
 - `animalposetracker.analysis.commands.pose2d` — the command and its flags.
-- `animalposetracker.build.runner` — image to keypoints; `pose2d` builds on it.
+- `animalposetracker.engine.runner` — image to keypoints; `pose2d` builds on it.
 - `animalposetracker.sources` — how a source path is resolved.
 
 #### (J) Filter Pose Data
@@ -498,12 +498,12 @@ you already use.
 ##### Code example
 
 ```bash
-animalpose-cli render-3d --config configs/build.yaml --plot
+animalpose-cli render-3d --config configs/engine.yaml --plot
 ```
 
 ##### API Docs
 
-- `animalposetracker.build.evaluation.metrics` — the numbers behind the curves.
+- `animalposetracker.engine.evaluation.metrics` — the numbers behind the curves.
 - `animalposetracker.analysis.pose3d.export` — CSV, summary and trajectory plot writers.
 
 #### (L) Create Labeled Videos
@@ -524,7 +524,7 @@ configurable, and the toggles are the same ones the inferencer uses.
 ##### Code example
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source videos/clip.mp4 \
     --show-skeletons --show-keypoints --line-width 3 --point-radius 4
 ```
@@ -557,7 +557,7 @@ Take the frames those point at, and relabel them with `animalpose-annotator`.
 ##### Code example
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt --output-dir build/val-check
 ```
 
@@ -565,7 +565,7 @@ Then open `build/val-check/metrics.json` and sort the per-keypoint entries.
 
 ##### API Docs
 
-- `animalposetracker.build.evaluation.metrics` — per-keypoint AP and EPE.
+- `animalposetracker.engine.evaluation.metrics` — per-keypoint AP and EPE.
 - `animalposetracker.gui.annotatorpage` — relabelling.
 
 #### (N) Refine and Retrain
@@ -586,15 +586,15 @@ split.
 ##### Code example
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --pretrained build/train/weights/best.pt --freeze 10 --epochs 60
-animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
 ```
 
 ##### API Docs
 
-- `animalposetracker.build.training.cli` — `--pretrained`, `--freeze`, `--epochs`.
-- `animalposetracker.build.training.checkpoint` — how a checkpoint is resumed.
+- `animalposetracker.engine.training.cli` — `--pretrained`, `--freeze`, `--epochs`.
+- `animalposetracker.engine.training.checkpoint` — how a checkpoint is resumed.
 
 ### Phase 6 — Deployment
 
@@ -608,7 +608,7 @@ format; [Deployment formats](../recipes/DeploymentFormats.md) lists what each on
 ##### Code example
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
@@ -618,7 +618,7 @@ the normalisation and crop padding.
 
 ##### API Docs
 
-- `animalposetracker.build.export` — the format matrix and the per-backend exporters.
+- `animalposetracker.engine.export` — the format matrix and the per-backend exporters.
 
 #### (P) Run the Artifact Live
 

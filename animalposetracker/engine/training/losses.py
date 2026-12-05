@@ -6,8 +6,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from animalposetracker.build.nn.tal import dist2bbox, make_anchors
-from animalposetracker.build.training.assigner import TaskAlignedAssigner, aligned_complete_iou
+from animalposetracker.engine.nn.tal import dist2bbox, make_anchors
+from animalposetracker.engine.training.assigner import TaskAlignedAssigner, aligned_complete_iou
 
 
 def _xywh_to_xyxy(boxes: torch.Tensor) -> torch.Tensor:

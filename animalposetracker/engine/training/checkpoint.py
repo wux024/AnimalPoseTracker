@@ -367,7 +367,7 @@ def load_model_weights(path, model, map_location="cpu", strict=True):
                 and tensor.shape[1] != target[target_name].shape[1]
             ):
                 try:
-                    from animalposetracker.build.nn.transformer import resize_pos_embed
+                    from animalposetracker.engine.nn.transformer import resize_pos_embed
 
                     owner_name = target_name.rsplit(".", 1)[0]
                     owner = dict(model.named_modules()).get(owner_name)

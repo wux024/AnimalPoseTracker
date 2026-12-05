@@ -17,7 +17,7 @@ def _make_create_parser() -> argparse.ArgumentParser:
         description="Create a project from a dataset YAML without copying the dataset.",
         epilog=(
             "Training values are not create's business: this writes the project and its "
-            "configs, and `animalpose-cli train` (or configs/build.yaml) sets the rest."
+            "configs, and `animalpose-cli train` (or configs/engine.yaml) sets the rest."
         ),
     )
     parser.add_argument(
@@ -361,7 +361,7 @@ def run_load(argv=None) -> int:
         parser.error("project path must be a project directory or its project.yaml")
 
     project_config_path = project_dir / "project.yaml"
-    runtime_config_path = project_dir / "configs" / "build.yaml"
+    runtime_config_path = project_dir / "configs" / "engine.yaml"
     try:
         if not project_config_path.is_file():
             raise FileNotFoundError(f"Project config does not exist: {project_config_path}")

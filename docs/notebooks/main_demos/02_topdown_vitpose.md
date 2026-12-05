@@ -39,13 +39,13 @@ is skipped entirely. The crop is built from `configs/model.yaml`:
 | Setting | Meaning | Lives in |
 |---|---|---|
 | `bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
-| `image_size` | the square the crop is resized to | `configs/build.yaml` |
+| `image_size` | the square the crop is resized to | `configs/engine.yaml` |
 | `simcc_split_ratio` | SimCC binning granularity | `configs/model.yaml` |
 
 ### 3. Train
 
 ```bash
-animalpose-cli train --config configs/build.yaml --epochs 100 --batch-size 16 --device 0
+animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 --device 0
 ```
 
 Training crops with the same padding and normalization the deployment path uses, so what
@@ -54,7 +54,7 @@ you validate is what you serve. `auto` picks AdamW for this family.
 ### 4. Validate — and know what flip TTA does
 
 ```bash
-animalpose-cli val --config configs/build.yaml \
+animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt
 ```
 
@@ -67,7 +67,7 @@ produces.
 ### 5. Predict on a split
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --split test
 ```
 

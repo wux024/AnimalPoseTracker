@@ -5,6 +5,6 @@ loaded by the modules that need them, so the GUI and inference tools can run in
 environments without a training installation.
 """
 
-from animalposetracker.build.training.config import TrainingConfig
+from animalposetracker.engine.training.config import TrainingConfig
 
 __all__ = ["TrainingConfig"]

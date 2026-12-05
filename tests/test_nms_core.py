@@ -87,7 +87,7 @@ class NmsCoreEngineTests(unittest.TestCase):
         self.assertEqual(oks_similarity(kp_a, kp_b, 900.0, 900.0, variances), expected)
 
     def test_oks_nms_keeps_what_the_previous_loop_kept(self):
-        from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
+        from animalposetracker.engine.evaluation.topdown import SimCCPoseValidator
 
         class Fake:
             kpt_oks_sigmas = np.ones(3, dtype=np.float32)

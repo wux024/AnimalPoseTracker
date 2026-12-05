@@ -6,7 +6,7 @@ like, and your labels only have to teach it the landmarks.
 ## Start from pretrained
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --pretrained pretrained/best.pt --epochs 60 --freeze 10
 ```
 
@@ -47,8 +47,8 @@ fine-tuning is that you do not need thousands.
 ## Compare before and after
 
 ```bash
-animalpose-cli val --config configs/build.yaml --weights before.pt --output-dir build/val-before
-animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt \
+animalpose-cli val --config configs/engine.yaml --weights before.pt --output-dir build/val-before
+animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt \
     --output-dir build/val-after
 ```
 
@@ -59,7 +59,7 @@ breakdown before adding more epochs.
 ## Export
 
 ```bash
-animalpose-cli export --config configs/build.yaml \
+animalpose-cli export --config configs/engine.yaml \
     --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 

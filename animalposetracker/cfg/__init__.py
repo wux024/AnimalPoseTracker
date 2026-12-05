@@ -7,9 +7,9 @@ MODEL_DIR = CFG_DIR /'models'
 DEFAULTS_DIR = CFG_DIR / 'defaults'
 #: The two default files mirror the two project configuration files: one for the model side,
 #: one for the analysis side.
-BUILD_CFG_PATH = DEFAULTS_DIR / 'build.yaml'
+ENGINE_CFG_PATH = DEFAULTS_DIR / 'engine.yaml'
 ANALYSIS_CFG_PATH = DEFAULTS_DIR / 'analysis.yaml'
-TRAINING_CFG_PATH = BUILD_CFG_PATH
+TRAINING_CFG_PATH = ENGINE_CFG_PATH
 
 MODEL_YAML_PATHS = {
     'AnimalRTPose': MODEL_DIR / 'animalrtpose.yaml',
@@ -47,8 +47,8 @@ DATA_YAML_PATHS = {
 
 
 def training_defaults_tree():
-    """The ``train`` section of ``cfg/defaults/build.yaml``."""
+    """The ``train`` section of ``cfg/defaults/engine.yaml``."""
     import yaml
 
-    with BUILD_CFG_PATH.open("r", encoding="utf-8") as stream:
+    with ENGINE_CFG_PATH.open("r", encoding="utf-8") as stream:
         return (yaml.safe_load(stream) or {}).get("train", {})

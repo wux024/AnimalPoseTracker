@@ -164,7 +164,7 @@ class ProjectWeightsMixin:
     def weights_selection_file(self) -> Path:
         """The GUI's pick, kept next to the checkpoints instead of in the configuration.
 
-        A path in ``build.yaml`` outlives its meaning the moment the project moves to another
+        A path in ``engine.yaml`` outlives its meaning the moment the project moves to another
         machine; a one-line file under the weights directory moves with them.
         """
         return self._project_path / "build" / "weights" / "selected.txt"

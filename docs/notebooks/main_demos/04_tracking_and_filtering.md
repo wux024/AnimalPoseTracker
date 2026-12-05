@@ -26,7 +26,7 @@ survives), `--track-match-thresh` (association cost), `--track-new-track-thresh`
 ### 1. Predict with tracking
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt --source videos/camA.mp4 \
     --tracker bytetrack --output-dir analysis/pose2d/camA-tracked
 ```
@@ -45,9 +45,9 @@ file is not ID 3 in another.
 ### 2. Filter each track
 
 ```bash
-animalpose-cli pose2d --config configs/build.yaml \
+animalpose-cli pose2d --config configs/engine.yaml \
     --weights build/train/weights/best.pt
-animalpose-cli filter-2d --config configs/build.yaml --method median --window 7
+animalpose-cli filter-2d --config configs/engine.yaml --method median --window 7
 ```
 
 `median` is robust to single-frame outliers; `savgol` is smoother but can overshoot sharp

@@ -49,7 +49,7 @@ Pass the GPU through and keep the driver on the host:
 
 ```bash
 docker run --gpus all --rm animalposetracker \
-    train --config /work/project/configs/build.yaml --device 0
+    train --config /work/project/configs/engine.yaml --device 0
 ```
 
 `--gpus all` needs the NVIDIA Container Toolkit on the host. Without it, the same command
@@ -65,7 +65,7 @@ docker run --gpus all --rm \
     -v "$PWD/projects:/work/projects" \
     -v "$PWD/datasets:/work/datasets" \
     animalposetracker \
-    train --config /work/projects/demo-me-AnimalRTPose-N-demo/configs/build.yaml
+    train --config /work/projects/demo-me-AnimalRTPose-N-demo/configs/engine.yaml
 ```
 
 Paths inside `configs/dataset.yaml` are resolved as written, so either keep them absolute or
@@ -81,7 +81,7 @@ docker run --gpus all --rm -v "$PWD:/work" animalposetracker \
         --model AnimalRTPose --scale N --date demo
 
 docker run --gpus all --rm -v "$PWD:/work" animalposetracker \
-    train --config /work/projects/demo-me-AnimalRTPose-N-demo/configs/build.yaml \
+    train --config /work/projects/demo-me-AnimalRTPose-N-demo/configs/engine.yaml \
         --epochs 50 --batch-size 8 --device 0
 ```
 

@@ -11,27 +11,27 @@ import yaml
 
 from animalposetracker.cli import main
 from animalposetracker.project.api import AnimalPoseTrackerProject
-from animalposetracker.build.commands.train import _resolve_project_default_pretrained
-from animalposetracker.build.training.console import (
+from animalposetracker.engine.commands.train import _resolve_project_default_pretrained
+from animalposetracker.engine.training.console import (
     SIMCC_COLUMNS,
     YOLO_POSE_COLUMNS,
     PrettyTrainingRenderer,
     loss_columns,
 )
-from animalposetracker.build.training.events import TrainingEvent
+from animalposetracker.engine.training.events import TrainingEvent
 
 
 class CommandDispatcherTests(unittest.TestCase):
     def test_train_forwards_arguments(self):
-        with patch("animalposetracker.build.commands.train.run", return_value=0) as run:
-            self.assertEqual(main(["train", "--config", "project/configs/build.yaml"]), 0)
-        run.assert_called_once_with(["--config", "project/configs/build.yaml"])
+        with patch("animalposetracker.engine.commands.train.run", return_value=0) as run:
+            self.assertEqual(main(["train", "--config", "project/configs/engine.yaml"]), 0)
+        run.assert_called_once_with(["--config", "project/configs/engine.yaml"])
 
     def test_val_selects_validation_only_mode(self):
-        with patch("animalposetracker.build.commands.train.run", return_value=0) as run:
-            self.assertEqual(main(["val", "--config", "project/configs/build.yaml", "--weights", "best.pt"]), 0)
+        with patch("animalposetracker.engine.commands.train.run", return_value=0) as run:
+            self.assertEqual(main(["val", "--config", "project/configs/engine.yaml", "--weights", "best.pt"]), 0)
         run.assert_called_once_with([
-            "--validate-only", "--config", "project/configs/build.yaml", "--weights", "best.pt",
+            "--validate-only", "--config", "project/configs/engine.yaml", "--weights", "best.pt",
             "--split", "val",
         ])
 
@@ -42,13 +42,13 @@ class CommandDispatcherTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
 
     def test_predict_and_export_dispatch(self):
-        prediction_cli = ModuleType("animalposetracker.build.commands.predict")
-        export_cli = ModuleType("animalposetracker.build.commands.export")
+        prediction_cli = ModuleType("animalposetracker.engine.commands.predict")
+        export_cli = ModuleType("animalposetracker.engine.commands.export")
         prediction_cli.run = Mock(return_value=7)
         export_cli.run = Mock(return_value=0)
         with patch.dict("sys.modules", {
-            "animalposetracker.build.commands.predict": prediction_cli,
-            "animalposetracker.build.commands.export": export_cli,
+            "animalposetracker.engine.commands.predict": prediction_cli,
+            "animalposetracker.engine.commands.export": export_cli,
         }):
             self.assertEqual(main(["predict", "--weights", "best.pt"]), 7)
             prediction_cli.run.assert_called_once_with(["--weights", "best.pt"])
@@ -96,11 +96,11 @@ class CommandDispatcherTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertTrue((project / "project.yaml").is_file())
             self.assertTrue((project / "configs" / "model.yaml").is_file())
-            self.assertTrue((project / "configs" / "build.yaml").is_file())
+            self.assertTrue((project / "configs" / "engine.yaml").is_file())
             saved_data = yaml.safe_load((project / "configs" / "dataset.yaml").read_text(encoding="utf-8"))
             self.assertEqual(saved_data["path"], str(dataset_root.resolve()))
             self.assertEqual(saved_data["annotation_format"], "yolo")
-            saved_runtime = yaml.safe_load((project / "configs" / "build.yaml").read_text(encoding="utf-8"))
+            saved_runtime = yaml.safe_load((project / "configs" / "engine.yaml").read_text(encoding="utf-8"))
             # `create` no longer takes training flags, so the runtime file carries the profile
             # default rather than an override the caller passed.
             self.assertTrue(saved_runtime["train"]["run"]["pretrained"])
@@ -338,7 +338,7 @@ def _run_create(root: Path, *extra_args):
     with patch("sys.stdout"):
         result = main(argv)
     project = workspace / "trimouse-test-AnimalRTPose-N-20261009-120000"
-    saved_runtime = yaml.safe_load((project / "configs" / "build.yaml").read_text(encoding="utf-8"))
+    saved_runtime = yaml.safe_load((project / "configs" / "engine.yaml").read_text(encoding="utf-8"))
     return result, saved_runtime
 
 

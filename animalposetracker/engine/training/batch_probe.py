@@ -104,8 +104,8 @@ def probe_batch_size(
     smaller candidate.
     """
     import torch
-    from animalposetracker.build.data.pose import build_pose_dataloaders
-    from animalposetracker.build.nn import build_model
+    from animalposetracker.engine.data.pose import build_pose_dataloaders
+    from animalposetracker.engine.nn import build_model
 
     resolved = _resolve_probe_device(device)
     total_gb = torch.cuda.get_device_properties(resolved).total_memory / 2 ** 30

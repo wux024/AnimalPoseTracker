@@ -17,7 +17,7 @@ from typing import NamedTuple, Optional, TextIO, Tuple
 
 from tqdm import tqdm
 
-from animalposetracker.build.training.events import TrainingEvent
+from animalposetracker.engine.training.events import TrainingEvent
 
 # The keypoint metrics both heads report: PCK/AUC/EPE come straight from the
 # datasets, and the AP block is picked from whichever namespace the validator

@@ -51,8 +51,8 @@ folders point at wherever your copy lives.
 ```bash
 animalpose-cli create --dataset ap10k --workspace projects --name ap10k --worker me \
     --model AnimalRTPose --scale S --date run1
-animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/build.yaml
-animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/build.yaml \
+animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml
+animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml \
     --weights projects/ap10k-me-AnimalRTPose-S-run1/build/train/weights/best.pt
 ```
 
@@ -64,7 +64,7 @@ both come from the descriptor, so use the same one.
 Starting from a checkpoint rather than from scratch is one flag:
 
 ```bash
-animalpose-cli train --config configs/build.yaml \
+animalpose-cli train --config configs/engine.yaml \
     --pretrained pretrained/best.pt --freeze 10 --epochs 60
 ```
 

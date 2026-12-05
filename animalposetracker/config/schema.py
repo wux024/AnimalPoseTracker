@@ -4,7 +4,7 @@ This module is the single place where a configuration key is *defined* -- its
 canonical name, which scope and group it lives in, its type, when it takes
 effect and whether the GUI shows it. Default *values* live in the defaults
 files (``cfg/training.yaml``, ``cfg/runtime_defaults.yaml``); this registry
-describes the keys those files and the project's ``build.yaml`` / ``analysis.yaml`` may carry.
+describes the keys those files and the project's ``engine.yaml`` / ``analysis.yaml`` may carry.
 
 The registry is data, not code: the resolver, the CLI builders, the GUI and
 the generated documentation all read it, so none of them can drift from the

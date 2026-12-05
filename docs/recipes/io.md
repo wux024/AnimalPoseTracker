@@ -3,7 +3,7 @@
 ## What each stage reads
 
 - `create` — a dataset descriptor, or a registered name
-- `train` — `configs/build.yaml`, `dataset.yaml`, `model.yaml`
+- `train` — `configs/engine.yaml`, `dataset.yaml`, `model.yaml`
 - `val` — the same, plus a checkpoint
 - `predict` — a checkpoint, a split or `--source`
 - `infer` — an exported artifact and `infer.yaml`

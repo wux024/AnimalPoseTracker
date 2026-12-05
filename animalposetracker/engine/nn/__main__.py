@@ -17,13 +17,13 @@ Overview:
 
     Usage:
         # Validate one model
-        python -m animalposetracker.build.nn cfg/models/animalrtpose.yaml -s m
+        python -m animalposetracker.engine.nn cfg/models/animalrtpose.yaml -s m
 
         # Validate every built-in model across all scales
-        python -m animalposetracker.build.nn --all
+        python -m animalposetracker.engine.nn --all
 
         # Also instantiate and run a forward pass (requires torch)
-        python -m animalposetracker.build.nn cfg/models/animalrtpose.yaml -s m --build
+        python -m animalposetracker.engine.nn cfg/models/animalrtpose.yaml -s m --build
 
 Revision History:
     - [2026/9/16] wux024: Initial file creation
@@ -33,7 +33,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from animalposetracker.build.nn.spec import describe, parse
+from animalposetracker.engine.nn.spec import describe, parse
 
 SCALES = ("n", "s", "m", "l", "x")
 
@@ -51,7 +51,7 @@ def _check_one(path: Path, scale, build: bool) -> bool:
         try:
             import torch
 
-            from animalposetracker.build.nn.builder import build_model
+            from animalposetracker.engine.nn.builder import build_model
 
             model = build_model(spec)
             params = sum(p.numel() for p in model.parameters())
@@ -78,7 +78,7 @@ def main(argv=None) -> int:
     p.add_argument("--build", action="store_true", help="Also instantiate and run a forward pass (requires torch)")
     args = p.parse_args(argv)
 
-    from animalposetracker.build.nn import MODEL_YAML_PATHS
+    from animalposetracker.engine.nn import MODEL_YAML_PATHS
 
     if args.all:
         ok = True

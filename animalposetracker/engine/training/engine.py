@@ -8,10 +8,10 @@ import time
 from contextlib import nullcontext
 from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Tuple
 
-from animalposetracker.build.training.checkpoint import load_checkpoint, save_checkpoint
-from animalposetracker.build.training.config import TrainingConfig
-from animalposetracker.build.training.ema import ModelEMA
-from animalposetracker.build.training.events import EventEmitter, TrainingEvent
+from animalposetracker.engine.training.checkpoint import load_checkpoint, save_checkpoint
+from animalposetracker.engine.training.config import TrainingConfig
+from animalposetracker.engine.training.ema import ModelEMA
+from animalposetracker.engine.training.events import EventEmitter, TrainingEvent
 
 
 def _require_torch():
@@ -222,7 +222,7 @@ def build_optimizer(model, config: TrainingConfig):
         fitted_lr = round(0.002 * 5 / (4 + class_count), 6)
         if iterations > 10000:
             # "auto" picks the optimizer family and its momentum here; the learning rate
-            # stays whatever the config resolved, so a value written in build.yaml or
+            # stays whatever the config resolved, so a value written in engine.yaml or
             # passed on the command line actually reaches the optimizer.
             name, momentum = "musgd", 0.9
         else:
@@ -239,7 +239,7 @@ def build_optimizer(model, config: TrainingConfig):
     )
 
     if name == "musgd":
-        from animalposetracker.build.training.muon import MuSGD
+        from animalposetracker.engine.training.muon import MuSGD
 
         groups = {"weight": {}, "norm": {}, "bias": {}, "muon": {}}
         for module_name, module in model.named_modules():

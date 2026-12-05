@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from animalposetracker.build.evaluation.metrics import (
+from animalposetracker.engine.evaluation.metrics import (
     build_coco_ground_truth, evaluate_coco_keypoints,
     keypoint_error_metrics_from_coco_matches,
 )

@@ -97,7 +97,7 @@ Examples from the graphs above:
 
 ## Registry rules
 
-`animalposetracker.build.nn.registry` maps a module name to a class. Three rules matter when adding
+`animalposetracker.engine.nn.registry` maps a module name to a class. Three rules matter when adding
 one:
 
 1. **The name in the YAML is the class name** unless the registry declares an alias.

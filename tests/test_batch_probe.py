@@ -2,7 +2,7 @@
 
 import unittest
 
-from animalposetracker.build.training.batch_probe import parse_batch_size
+from animalposetracker.engine.training.batch_probe import parse_batch_size
 
 
 class ParseBatchSizeTests(unittest.TestCase):

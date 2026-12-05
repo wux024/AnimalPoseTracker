@@ -25,7 +25,7 @@ def run(argv: Sequence[str]) -> int:
     )
     values, overrides = parser.parse_known_args(list(argv))
 
-    from animalposetracker.build.commands.train import run
+    from animalposetracker.engine.commands.train import run
 
     forwarded = [
         "--validate-only", "--config", values.config, "--weights", values.weights,

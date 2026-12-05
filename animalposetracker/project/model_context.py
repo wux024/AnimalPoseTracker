@@ -6,9 +6,9 @@ from typing import Any, Dict, Tuple
 
 import yaml
 
-from animalposetracker.build.training.checkpoint import load_model_weights
-from animalposetracker.build.training.config import TrainingConfig
-from animalposetracker.build.training.profiles import configure_animalvitpose_model
+from animalposetracker.engine.training.checkpoint import load_model_weights
+from animalposetracker.engine.training.config import TrainingConfig
+from animalposetracker.engine.training.profiles import configure_animalvitpose_model
 
 
 def read_yaml_mapping(path: Path) -> Dict[str, Any]:
@@ -51,7 +51,7 @@ def unique_output_directory(path: Path, exist_ok: bool = False) -> Path:
 
 def configure_project_model_spec(config: TrainingConfig, context: Dict[str, Any]):
     """Materialize model architecture values from the project, model and dataset configs."""
-    from animalposetracker.build.nn.model_config import head_config, set_simcc_keypoint_count
+    from animalposetracker.engine.nn.model_config import head_config, set_simcc_keypoint_count
 
     model_spec = deepcopy(context["model_spec"])
     dataset_spec = context["dataset"]
@@ -86,7 +86,7 @@ def _instantiate_and_load(config, context, model_spec, head_name, scale, weights
     """
     import torch
 
-    from animalposetracker.build.nn import build_model
+    from animalposetracker.engine.nn import build_model
 
     model = build_model(model_spec, scale=scale)
     target_device = resolve_device(torch, device or config.device)

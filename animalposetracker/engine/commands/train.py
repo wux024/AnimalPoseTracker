@@ -16,10 +16,10 @@ from pathlib import Path
 from typing import Any, Dict, List
 from urllib.parse import urlparse
 
-from animalposetracker.build.training.batch_probe import parse_batch_size, probe_batch_size
-from animalposetracker.build.training.config import TrainingConfig
-from animalposetracker.build.training.events import EventEmitter, TrainingEvent
-from animalposetracker.build.training.profiles import (
+from animalposetracker.engine.training.batch_probe import parse_batch_size, probe_batch_size
+from animalposetracker.engine.training.config import TrainingConfig
+from animalposetracker.engine.training.events import EventEmitter, TrainingEvent
+from animalposetracker.engine.training.profiles import (
     ANIMALVITPOSE_AUGMENTATION,
     ANIMALVITPOSE_PREPROCESSING,
     ANIMALVITPOSE_VALIDATION,
@@ -29,7 +29,7 @@ from animalposetracker.build.training.profiles import (
     train_key_targets,
 )
 from animalposetracker.config import persist_overrides, project_dir_from, resolve_scopes
-from animalposetracker.build.nn.model_config import head_config, set_simcc_keypoint_count
+from animalposetracker.engine.nn.model_config import head_config, set_simcc_keypoint_count
 
 
 def _read_mapping(path: Path) -> Dict[str, Any]:
@@ -50,9 +50,9 @@ def _resolve_precision_for_run(model_spec, scale, config) -> str:
     doubling the accumulation keeps the nominal batch — and therefore the optimiser
     step — unchanged.
     """
-    from animalposetracker.build.nn import build_model
+    from animalposetracker.engine.nn import build_model
 
-    from animalposetracker.build.training.precision import resolve_precision
+    from animalposetracker.engine.training.precision import resolve_precision
 
     try:
         probe = build_model(model_spec, scale=scale)
@@ -71,7 +71,7 @@ def _resolve_precision_for_run(model_spec, scale, config) -> str:
 
 def _resolve_project_pretrained_path(source, project_dir: Path) -> Path:
     """Cache downloaded initialization weights inside their owning project."""
-    from animalposetracker.build.training.checkpoint import resolve_checkpoint_path
+    from animalposetracker.engine.training.checkpoint import resolve_checkpoint_path
 
     cache_dir = Path(project_dir) / "pretrained"
     source_text = str(source)
@@ -123,7 +123,7 @@ def _resolve_project_default_pretrained(project_dir: Path, project_values: Dict[
         raise FileNotFoundError(
             f"Pretrained weights not found: {candidate}\n"
             "Place the checkpoint at that path, record an explicit path in "
-            "configs/build.yaml (pretrained: /path/to/checkpoint.pt), or set "
+            "configs/engine.yaml (pretrained: /path/to/checkpoint.pt), or set "
             "pretrained: false to train from scratch."
         )
     return candidate
@@ -131,7 +131,7 @@ def _resolve_project_default_pretrained(project_dir: Path, project_values: Dict[
 
 def _print_train_banner(config, project_values: Dict[str, Any], validate_only: bool) -> None:
     """Ultralytics-style startup banner for interactive terminals."""
-    from animalposetracker.build.console import environment_line, format_summary_block
+    from animalposetracker.engine.console import environment_line, format_summary_block
 
     model_type = str(project_values.get("model_type") or "model")
     model_scale = str(project_values.get("model_scale") or "")
@@ -163,7 +163,7 @@ def _print_train_banner(config, project_values: Dict[str, Any], validate_only: b
 
 def _load_evaluation_weights(weights_path, trainer, emitter):
     """Load a full AnimalPoseTracker checkpoint or compatible weights-only file."""
-    from animalposetracker.build.training.checkpoint import load_checkpoint, load_model_weights, resolve_checkpoint_path
+    from animalposetracker.engine.training.checkpoint import load_checkpoint, load_model_weights, resolve_checkpoint_path
 
     path = resolve_checkpoint_path(weights_path)
     if not path.is_file():
@@ -252,7 +252,7 @@ def _launch_distributed(
         command = [
             sys.executable,
             "-m",
-            "animalposetracker.build.commands.train",
+            "animalposetracker.engine.commands.train",
             "--config",
             str(config_path),
         ]
@@ -548,7 +548,7 @@ def run(argv=None) -> int:
     pretty_console = not (args.json or not sys.stdout.isatty())
     renderer = None
     if pretty_console:
-        from animalposetracker.build.training.console import PrettyTrainingRenderer, loss_columns
+        from animalposetracker.engine.training.console import PrettyTrainingRenderer, loss_columns
 
         renderer = PrettyTrainingRenderer()
         emitter = EventEmitter(callback=renderer.emit)
@@ -692,7 +692,7 @@ def run(argv=None) -> int:
             values["pretrained_weights"] = None
             values["pretrained"] = False
             from dataclasses import fields
-            from animalposetracker.build.training.checkpoint import read_checkpoint_config
+            from animalposetracker.engine.training.checkpoint import read_checkpoint_config
 
             saved_values = read_checkpoint_config(args.resume)
             if saved_values is not None:
@@ -741,7 +741,7 @@ def run(argv=None) -> int:
             values["pretrained_weights"] = None
             values["resume"] = False
             values["resume_from"] = None
-        from animalposetracker.build.training.engine import initialize_distributed, seed_everything
+        from animalposetracker.engine.training.engine import initialize_distributed, seed_everything
 
         rank, world_size, _local_rank = initialize_distributed(values.get("device") or "auto")
         distributed_initialized = world_size > 1
@@ -811,13 +811,13 @@ def run(argv=None) -> int:
                 "copy_paste is a segmentation-only augmentation in this trainer; set it to 0 for pose training"
             )
 
-        from animalposetracker.build.nn import build_model
-        from animalposetracker.build.nn.head import SimCCHead, YOLOPoseHead
-        from animalposetracker.build.training.checkpoint import load_model_weights
+        from animalposetracker.engine.nn import build_model
+        from animalposetracker.engine.nn.head import SimCCHead, YOLOPoseHead
+        from animalposetracker.engine.training.checkpoint import load_model_weights
         from animalposetracker.data.pose import build_pose_dataloaders
-        from animalposetracker.build.training.engine import Trainer
-        from animalposetracker.build.training.losses import PoseDetectionLoss
-        from animalposetracker.build.evaluation.animalrtpose import PoseDetectionValidator
+        from animalposetracker.engine.training.engine import Trainer
+        from animalposetracker.engine.training.losses import PoseDetectionLoss
+        from animalposetracker.engine.evaluation.animalrtpose import PoseDetectionValidator
 
         seed_everything(rank_seed, config.deterministic)
         if config.single_cls:
@@ -840,7 +840,7 @@ def run(argv=None) -> int:
         simcc_input_size = None
         simcc_split_ratio = 2.0
         if head_name == "SimCCHead":
-            from animalposetracker.build.training.profiles import configure_animalvitpose_model
+            from animalposetracker.engine.training.profiles import configure_animalvitpose_model
 
             variant_name = configure_animalvitpose_model(
                 model_spec,
@@ -887,8 +887,8 @@ def run(argv=None) -> int:
                         "YOLO Mosaic, MixUp and HSV settings do not apply to AnimalViTPose."
                     ),
                 ))
-            from animalposetracker.build.training.simcc import SimCCKLLoss
-            from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
+            from animalposetracker.engine.training.simcc import SimCCKLLoss
+            from animalposetracker.engine.evaluation.topdown import SimCCPoseValidator
             from animalposetracker.data.topdown import build_topdown_dataloaders
 
             _resolve_precision_for_run(model_spec, scale, config)

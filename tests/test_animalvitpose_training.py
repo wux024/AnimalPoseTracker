@@ -12,22 +12,22 @@ import yaml
 from PIL import Image
 from torch.utils.data import DataLoader
 
-from animalposetracker.build.nn.transformer import ViTEncoderLayer, VisionTransformer, resize_pos_embed
-from animalposetracker.build.nn.spec import parse as parse_model_spec
-from animalposetracker.build.training.checkpoint import load_model_weights
-from animalposetracker.build.commands.train import _resolve_project_pretrained_path
-from animalposetracker.build.training.config import TrainingConfig
-from animalposetracker.build.training.engine import Trainer, build_optimizer
-from animalposetracker.build.training.events import EventEmitter
-from animalposetracker.build.evaluation.metrics import (
+from animalposetracker.engine.nn.transformer import ViTEncoderLayer, VisionTransformer, resize_pos_embed
+from animalposetracker.engine.nn.spec import parse as parse_model_spec
+from animalposetracker.engine.training.checkpoint import load_model_weights
+from animalposetracker.engine.commands.train import _resolve_project_pretrained_path
+from animalposetracker.engine.training.config import TrainingConfig
+from animalposetracker.engine.training.engine import Trainer, build_optimizer
+from animalposetracker.engine.training.events import EventEmitter
+from animalposetracker.engine.evaluation.metrics import (
     build_coco_ground_truth,
     evaluate_coco_keypoints,
     _coco_keypoint_api,
 )
-from animalposetracker.build.evaluation.animalrtpose import PoseDetectionValidator
+from animalposetracker.engine.evaluation.animalrtpose import PoseDetectionValidator
 from animalposetracker.data.pose import pose_collate
 from animalposetracker.config import resolve_scopes
-from animalposetracker.build.training.profiles import (
+from animalposetracker.engine.training.profiles import (
     TRAINING_PROFILES,
     apply_animalvitpose_recipe,
     configure_animalvitpose_model,
@@ -37,10 +37,10 @@ from animalposetracker.project.api import (
     AnimalPoseTrackerProject,
     _download_google_drive_checkpoint,
 )
-from animalposetracker.build.commands.export import _resolve_export_format
+from animalposetracker.engine.commands.export import _resolve_export_format
 from animalposetracker.data.simcc import SimCCLabel
-from animalposetracker.build.training.simcc import SimCCKLLoss
-from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
+from animalposetracker.engine.training.simcc import SimCCKLLoss
+from animalposetracker.engine.evaluation.topdown import SimCCPoseValidator
 from animalposetracker.data.topdown import (
     TopDownPoseDataset,
     build_topdown_dataloaders,
@@ -350,13 +350,13 @@ class SimCCTrainingTests(unittest.TestCase):
         url = "https://example.invalid/mae_pretrain_vit_small.pth"
         with tempfile.TemporaryDirectory() as temporary_directory:
             with patch(
-                "animalposetracker.build.training.checkpoint.urlopen",
+                "animalposetracker.engine.training.checkpoint.urlopen",
                 return_value=io.BytesIO(b"checkpoint-data"),
             ) as open_url:
                 resolved = _resolve_project_pretrained_path(url, Path(temporary_directory))
             self.assertEqual(resolved.read_bytes(), b"checkpoint-data")
             self.assertEqual(resolved.parent, Path(temporary_directory) / "pretrained")
-            with patch("animalposetracker.build.training.checkpoint.urlopen", side_effect=AssertionError):
+            with patch("animalposetracker.engine.training.checkpoint.urlopen", side_effect=AssertionError):
                 cached = _resolve_project_pretrained_path(url, Path(temporary_directory))
             self.assertEqual(cached, resolved)
             self.assertEqual(open_url.call_count, 1)
@@ -370,9 +370,9 @@ class SimCCTrainingTests(unittest.TestCase):
             (shared_cache / "mae_pretrain_vit_small.pth").write_bytes(b"cached-weights")
             project_dir = Path(temporary_directory) / "project"
 
-            with patch("animalposetracker.build.commands.train.Path.home", return_value=home):
+            with patch("animalposetracker.engine.commands.train.Path.home", return_value=home):
                 with patch(
-                    "animalposetracker.build.training.checkpoint.urlopen",
+                    "animalposetracker.engine.training.checkpoint.urlopen",
                     side_effect=AssertionError("existing cache should avoid a network request"),
                 ):
                     resolved = _resolve_project_pretrained_path(url, project_dir)
@@ -779,16 +779,16 @@ class SimCCTrainingTests(unittest.TestCase):
                 (config_dir / "model.yaml").read_text(encoding="utf-8")
             )
             runtime_config = yaml.safe_load(
-                (config_dir / "build.yaml").read_text(encoding="utf-8")
+                (config_dir / "engine.yaml").read_text(encoding="utf-8")
             )
 
             self.assertTrue((project_root / "project.yaml").is_file())
             self.assertTrue((config_dir / "dataset.yaml").is_file())
             self.assertTrue((config_dir / "model.yaml").is_file())
-            self.assertTrue((config_dir / "build.yaml").is_file())
+            self.assertTrue((config_dir / "engine.yaml").is_file())
             self.assertEqual(
                 {path.name for path in config_dir.glob("*.yaml")},
-                {"dataset.yaml", "model.yaml", "build.yaml", "analysis.yaml", "cameras.yaml"},
+                {"dataset.yaml", "model.yaml", "engine.yaml", "analysis.yaml", "cameras.yaml"},
             )
             project_metadata = yaml.safe_load(
                 (project_root / "project.yaml").read_text(encoding="utf-8")
@@ -850,7 +850,7 @@ class SimCCTrainingTests(unittest.TestCase):
             project.set_runtime_value("train.run.seed", 24)
             project.save_configs("runtime")
             saved_runtime = yaml.safe_load(
-                (config_dir / "build.yaml").read_text(encoding="utf-8")
+                (config_dir / "engine.yaml").read_text(encoding="utf-8")
             )
             self.assertEqual(saved_runtime["train"]["schedule"]["lr_gamma"], 0.2)
             self.assertEqual(saved_runtime["train"]["run"]["seed"], 24)
@@ -888,7 +888,7 @@ class SimCCTrainingTests(unittest.TestCase):
 
             command = execute.call_args.args[0]
             self.assertEqual(command[0], sys.executable)
-            self.assertIn("animalposetracker.build.commands.train", command)
+            self.assertIn("animalposetracker.engine.commands.train", command)
             self.assertIn("--validate-only", command)
             self.assertIn(str(checkpoint.resolve()), command)
             self.assertNotIn("yolo", command)
@@ -904,7 +904,7 @@ class SimCCTrainingTests(unittest.TestCase):
             with patch.object(project, "_execute_command") as execute:
                 project.predict(source="input.png")
             predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.build.commands.predict", predict_command)
+            self.assertIn("animalposetracker.engine.commands.predict", predict_command)
             self.assertIn("--source", predict_command)
             self.assertIn("input.png", predict_command)
             self.assertNotIn("yolo", predict_command)
@@ -912,20 +912,20 @@ class SimCCTrainingTests(unittest.TestCase):
             with patch.object(project, "_execute_command") as execute:
                 project.predict()
             dataset_predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.build.commands.predict", dataset_predict_command)
+            self.assertIn("animalposetracker.engine.commands.predict", dataset_predict_command)
             self.assertNotIn("--source", dataset_predict_command)
 
             with patch.object(project, "_execute_command") as execute:
                 project.export(format="onnx")
             export_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.build.commands.export", export_command)
+            self.assertIn("animalposetracker.engine.commands.export", export_command)
             self.assertIn("--weights", export_command)
             self.assertIn("--format", export_command)
             self.assertIn("onnx", export_command)
             self.assertNotIn("yolo", export_command)
 
             saved_runtime = yaml.safe_load(
-                (project.project_path / "configs" / "build.yaml").read_text(encoding="utf-8")
+                (project.project_path / "configs" / "engine.yaml").read_text(encoding="utf-8")
             )
             self.assertIsNone(saved_runtime["export"]["format"])
 
@@ -962,7 +962,7 @@ class SimCCTrainingTests(unittest.TestCase):
         self.assertEqual(detect_artifact_format("grpc://localhost:8001/animal_pose"), "triton")
 
     def test_topdown_prediction_uses_dataset_or_detector_box_provider(self):
-        from animalposetracker.build.runner import (
+        from animalposetracker.engine.runner import (
             detect_topdown,
             detections_to_records,
             draw_detections,

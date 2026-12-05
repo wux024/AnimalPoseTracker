@@ -10,7 +10,7 @@ files, the frames, the splits and the configuration.
 | `project.yaml` | identity: name, worker, model, scale, date, flags |
 | `configs/dataset.yaml` | keypoints, classes, skeleton, OKS sigmas, split folders |
 | `configs/model.yaml` | backbone, head, scale, preprocessing |
-| `configs/build.yaml` | every runtime parameter, by flow |
+| `configs/engine.yaml` | every runtime parameter, by flow |
 | `configs/cameras.yaml` | multi-camera calibration, 3D projects only |
 
 Editing a file outside the window is fine — the tab re-reads it when you switch back, and
@@ -51,7 +51,7 @@ disagree, fix the labels before starting a run.
 ## Editing configuration
 
 The tab exposes the common runtime values directly: epochs, batch size, image size, device,
-workers. Anything not on the form is in `configs/build.yaml` and can be edited by hand.
+workers. Anything not on the form is in `configs/engine.yaml` and can be edited by hand.
 
 The full key list, with types and defaults, is the
 [configuration reference](../pytorch/pytorch_config.md) — generated from the schema, so it

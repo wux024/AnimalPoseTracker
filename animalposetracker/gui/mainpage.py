@@ -304,7 +304,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         if config_path:
             chosen = Path(config_path)
             # The dialog lists every yaml; only project.yaml identifies the project, so a
-            # build.yaml/analysis.yaml pick is resolved back to its project first.
+            # engine.yaml/analysis.yaml pick is resolved back to its project first.
             project_dir = chosen.parent.parent if chosen.parent.name == "configs" else chosen.parent
             self.project.load_project_config(project_dir / "project.yaml")
             self.AnimalPoseTrackerPage.setCurrentIndex(1)
@@ -368,7 +368,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
             return cached
 
         from animalposetracker.config.schema import fields as schema_fields
-        from animalposetracker.build.training.profiles import train_field_path
+        from animalposetracker.engine.training.profiles import train_field_path
 
         model_type = self.project.project_config.get("model_type")
         tables = {}
