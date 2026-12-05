@@ -104,7 +104,7 @@ def probe_batch_size(
     smaller candidate.
     """
     import torch
-    from animalposetracker.engine.data.pose import build_pose_dataloaders
+    from animalposetracker.data.pose import build_pose_dataloaders
     from animalposetracker.engine.nn import build_model
 
     resolved = _resolve_probe_device(device)

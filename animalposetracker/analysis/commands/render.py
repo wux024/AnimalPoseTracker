@@ -30,8 +30,6 @@ def _build_parser(kind: str, argv=None) -> argparse.ArgumentParser:
 
     parser.add_argument("--config", default="project.yaml",
                         help="project directory or its project.yaml")
-    parser.add_argument("--filtered", action="store_true",
-                        help="read the smoothed tables instead of the raw ones")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
     parser.add_argument("--fps", type=float, default=configured("fps", 30.0))
@@ -51,49 +49,62 @@ def _build_parser(kind: str, argv=None) -> argparse.ArgumentParser:
     return parser
 
 
-def _combine_videos(overlay_path: Path, space_path: Path, output_path: Path) -> int:
-    """Stack the 2D camera row above the 3D view in one frame.
+def _combine_videos(overlay_paths, space_path: Path, output_path: Path) -> int:
+    """Stack the camera row above the 3D view in one frame.
 
-    Anipose's ``label_combined`` lays it out this way: cameras side by side across the top,
-    the 3D view below them, so a frame and its reconstruction are readable together.
+    Every camera video of the clip goes side by side across the top and the 3D view sits
+    below them, so a frame and its reconstruction are readable together. Tiles are
+    normalised to one row height and the 3D view is scaled to the row width when it is
+    wider; a narrower 3D view stays centred instead of being magnified.
     """
     import cv2
     import numpy as np
 
-    top = cv2.VideoCapture(str(overlay_path))
+    top = [cv2.VideoCapture(str(path)) for path in overlay_paths]
     bottom = cv2.VideoCapture(str(space_path))
-    if not (top.isOpened() and bottom.isOpened()):
-        raise RuntimeError("cannot open the two videos to combine")
-    top_width = int(top.get(cv2.CAP_PROP_FRAME_WIDTH))
-    top_height = int(top.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if not top or not all(capture.isOpened() for capture in top) or not bottom.isOpened():
+        for capture in top:
+            capture.release()
+        bottom.release()
+        raise RuntimeError("cannot open the videos to combine")
+    heights = [int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT)) for capture in top]
+    widths = [int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)) for capture in top]
+    row_height = max(1, min(height for height in heights))
+    tile_widths = [max(1, round(width * row_height / max(1, height)))
+                   for width, height in zip(widths, heights)]
+    row_width = sum(tile_widths)
     bottom_width = max(1, int(bottom.get(cv2.CAP_PROP_FRAME_WIDTH)))
     bottom_height = int(bottom.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    fps = float(top.get(cv2.CAP_PROP_FPS) or 30.0)
-    # Keep the 3D view at its own size and centre it: stretching it to the tile row's width
-    # would magnify a small skeleton into a mostly empty frame.
-    if bottom_width > top_width:
-        scale = top_width / bottom_width
+    fps = float(top[0].get(cv2.CAP_PROP_FPS) or 30.0)
+    if bottom_width > row_width:
+        scale = row_width / bottom_width
         bottom_height = max(1, round(bottom_height * scale))
-        bottom_width = top_width
-    canvas_height = top_height + bottom_height
-    offset = max(0, (top_width - bottom_width) // 2)
+        bottom_width = row_width
+    canvas_height = row_height + bottom_height
+    offset = max(0, (row_width - bottom_width) // 2)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     writer = cv2.VideoWriter(str(output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
-                             (top_width, canvas_height))
+                             (row_width, canvas_height))
     frames = 0
     while True:
-        ok_top, frame_top = top.read()
+        reads = [capture.read() for capture in top]
         ok_bottom, frame_bottom = bottom.read()
-        if not (ok_top and ok_bottom):
+        if not ok_bottom or not all(ok for ok, _frame in reads):
             break
-        if bottom_width == top_width and frame_bottom.shape[1] != top_width:
-            frame_bottom = cv2.resize(frame_bottom, (top_width, bottom_height))
-        canvas = np.zeros((canvas_height, top_width, 3), dtype=np.uint8)
-        canvas[:top_height] = frame_top
-        canvas[top_height:, offset:offset + frame_bottom.shape[1]] = frame_bottom
+        canvas = np.zeros((canvas_height, row_width, 3), dtype=np.uint8)
+        left = 0
+        for (_ok, frame), tile_width in zip(reads, tile_widths):
+            if frame.shape[1] != tile_width or frame.shape[0] != row_height:
+                frame = cv2.resize(frame, (tile_width, row_height))
+            canvas[:row_height, left:left + tile_width] = frame
+            left += tile_width
+        if bottom_width == row_width and frame_bottom.shape[1] != row_width:
+            frame_bottom = cv2.resize(frame_bottom, (row_width, bottom_height))
+        canvas[row_height:, offset:offset + frame_bottom.shape[1]] = frame_bottom
         writer.write(canvas)
         frames += 1
-    top.release()
+    for capture in top:
+        capture.release()
     bottom.release()
     writer.release()
     return frames
@@ -109,9 +120,12 @@ def _tables(project: Path) -> list:
 
 
 def run(kind: str, argv=None) -> int:
+    from animalposetracker.analysis.scope_defaults import analysis_state, scope_value
+
     args = _build_parser(kind, argv).parse_args(list(argv) if argv is not None else None)
-    if not args.filtered:
-        args.filtered = bool(scope_value(argv, "render", "filtered", False))
+    # The two states are project-wide, so every render reads them instead of offering
+    # flags that could disagree with the rest of the chain.
+    args.filtered, args.filtered_3d = analysis_state(argv)
     if not args.revolve:
         args.revolve = bool(scope_value(argv, "render", "revolve", False))
     from animalposetracker.project.gate import require_analysis
@@ -121,75 +135,81 @@ def run(kind: str, argv=None) -> int:
 
     from types import SimpleNamespace
 
-    from animalposetracker.analysis.export import _render_videos, load_poses
+    from animalposetracker.analysis.pose3d.export import _render_videos, load_poses
 
     project = _project_dir(args.config)
 
     if kind == "2d":
         # 2D visualisation reads the pose2d tables and replays their source videos; the 3D
         # table is not involved, which is the whole point of the split.
-        from animalposetracker.analysis.angles_cli import _clip_of
+        from animalposetracker.analysis.pose3d.angles_cli import _clip_of
         from animalposetracker.rendering.video2d import load_skeleton, render_2d
 
         skeleton = load_skeleton(project)
-        # The 2D state lives in the filename, so render-2d draws every table it finds.
-        tables_2d = sorted((project / "analysis" / "pose2d").glob("*.csv"))
+        from animalposetracker.analysis.layout import pose2d_dir
+
+        # The 2D state is a directory, not a filename suffix, so the tables for the
+        # requested state sit one level down from analysis/pose2d.
+        video_dir = pose2d_dir(project, bool(args.filtered)) / "videos"
+        tables_2d = sorted(pose2d_dir(project, bool(args.filtered)).glob("*.csv"))
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
             tables_2d = [table for table in tables_2d
                          if _clip_of(table.stem).rsplit("_", 1)[0] in wanted]
         if not tables_2d:
-            print(f"no 2D tables under {project / 'results' / 'pose2d'}; run pose2d first")
+            print(f"no 2D tables under {pose2d_dir(project, bool(args.filtered))}; run pose2d first")
             return 1
-        from animalposetracker.analysis.layout import pose2d_dir
-
-        video_dir = pose2d_dir(project, bool(args.filtered)) / "videos"
         for table in tables_2d:
             target = render_2d(table, video_dir, skeleton, args.max_width)
             print(f"wrote {target}")
         return 0
 
     if kind == "combined":
-        # Stack what the two earlier stages already wrote: the 2D pass drew the keypoints
-        # onto the camera video, the 3D pass rendered the space view. Combining should not
-        # re-render either of them.
-        from animalposetracker.analysis.layout import pose2d_dir, pose3d_dir
+        # The state pair the project selects is the only pair this stage touches: every
+        # camera video of the clip across the top, its 3D view below.
+        from animalposetracker.analysis.layout import pose2d_dir, pose3d_dir, table_paths
 
-        pair = (bool(args.filtered), False)
-        pose2d_videos = pose2d_dir(project, pair[0]) / "videos"
-        pose3d_videos = pose3d_dir(project, *pair) / "videos"
-
-        clips = [table.stem for current, table in _tables(project) if current == pair]
+        wanted = None
         if getattr(args, "clips", None):
             wanted = {str(clip) for clip in args.clips}
-            clips = [clip for clip in clips if clip in wanted]
-        if not clips:
-            print(f"no 3D tables in {pose3d_dir(project, *pair)}; run pose3d first")
-            return 1
-        for clip in clips:
-            left = pose2d_videos / f"{clip}_camA.mp4"
+        filtered_2d = bool(args.filtered)
+        filtered_3d = bool(args.filtered_3d)
+        pose2d_videos = pose2d_dir(project, filtered_2d) / "videos"
+        pose3d_videos = pose3d_dir(project, filtered_2d, filtered_3d) / "videos"
+        wrote = 0
+        for table in table_paths(project, "pose3d", filtered_2d, filtered_3d):
+            clip = table.stem
+            if wanted is not None and clip not in wanted:
+                continue
             right = pose3d_videos / f"{clip}.mp4"
-            if not left.is_file() or not right.is_file():
-                print(f"skip {clip}: needs {left.name} and {right.name}; "
-                      "run pose2d --render-2d and pose3d --render-3d first")
+            cameras = sorted(pose2d_videos.glob(f"{clip}_*.mp4"))
+            if not right.is_file() or not cameras:
                 continue
             target = pose3d_videos / f"{clip}-combined.mp4"
-            frames = _combine_videos(left, right, target)
-            print(f"wrote {target} ({frames} frames)")
+            frames = _combine_videos(cameras, right, target)
+            print(f"wrote {target} ({frames} frames, {len(cameras)} cameras)")
+            wrote += 1
+        if not wrote:
+            print(f"nothing to combine in {pose3d_dir(project, filtered_2d, filtered_3d)}; "
+                  "run render-2d and render-3d first")
+            return 1
         return 0
 
-    tables = _tables(project)
+    from animalposetracker.analysis.layout import pose3d_dir, table_paths
+
+    entries = [((bool(args.filtered), bool(args.filtered_3d)), table)
+               for table in table_paths(project, "pose3d", bool(args.filtered), bool(args.filtered_3d))]
     if getattr(args, "clips", None):
-        from animalposetracker.analysis.angles_cli import _clip_of
+        from animalposetracker.analysis.pose3d.angles_cli import _clip_of
 
         wanted = {str(clip) for clip in args.clips}
-        tables = [table for table in tables if _clip_of(table.stem) in wanted]
-    if not tables:
-        print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
+        entries = [(state, table) for state, table in entries if _clip_of(table.stem) in wanted]
+    if not entries:
+        print(f"no 3D tables under {project / 'analysis' / 'pose3d'}; run pose3d first")
         return 1
 
     video_kind = "space"
-    for table in tables:
+    for state, table in entries:
         if not table.is_file():
             print(f"skip missing {table}")
             continue
@@ -201,11 +221,16 @@ def run(kind: str, argv=None) -> int:
             calibration=None, views=[], view_camera=args.view_camera,
             azimuth=args.azimuth, elevation=args.elevation, zoom=args.zoom,
         )
-        written = _render_videos(payload, project, render_args, stem=table.stem)
+        # The video belongs beside the table it was drawn from, so a raw and a filtered
+        # triangulation never overwrite each other's render.
+        written = _render_videos(
+            payload, project, render_args, stem=table.stem,
+            video_dir=pose3d_dir(project, *state) / "videos",
+        )
         for path, frames in written:
             print(f"wrote {path} ({frames} frames)")
         if args.plot:
-            from animalposetracker.analysis.export import write_plot
+            from animalposetracker.analysis.pose3d.export import write_plot
 
             write_plot(payload, Path(args.plot))
             print(f"wrote {args.plot}")

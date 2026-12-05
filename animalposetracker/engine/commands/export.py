@@ -72,7 +72,7 @@ def _make_argument_parser():
         default=None,
         help="Export precision; overrides the project's half/int8 pair",
     )
-    for option in ("dynamic", "simplify", "optimize", "nms", "keras", "exist-ok"):
+    for option in ("dynamic", "simplify", "optimize", "nms", "keras"):
         dest = option.replace("-", "_")
         # Bare switch: present turns it on, absent leaves the project setting in charge.
         # `simplify` is the only one whose project default is on, so it is also the only one
@@ -80,6 +80,8 @@ def _make_argument_parser():
         parser.add_argument(f"--{option}", dest=dest, action="store_true", default=None)
         if option == "simplify":
             parser.add_argument(f"--no-{option}", dest=dest, action="store_false", default=None)
+    parser.add_argument("--no-overwrite", dest="exist_ok", action="store_false", default=argparse.SUPPRESS,
+                        help="Keep an existing export directory and write this run beside it (default: overwrite).")
     return parser
 
 
@@ -304,7 +306,7 @@ def run(argv=None) -> int:
         config.output_dir = context["project_dir"] / "build" / "export"
     config.output_dir = unique_output_directory(
         config.output_dir,
-        exist_ok=bool(args.exist_ok),
+        exist_ok=bool(getattr(args, "exist_ok", True)),
     )
     output_dir = config.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)

@@ -57,7 +57,9 @@ SCOPE_FILES = {
     "pose3d": ANALYSIS_CONFIG_RELATIVE,
     "calibrate": ANALYSIS_CONFIG_RELATIVE,
     "render": ANALYSIS_CONFIG_RELATIVE,
-    "filter": ANALYSIS_CONFIG_RELATIVE,
+    "filter_2d": ANALYSIS_CONFIG_RELATIVE,
+    "filter_3d": ANALYSIS_CONFIG_RELATIVE,
+    "angles": ANALYSIS_CONFIG_RELATIVE,
 }
 
 
@@ -74,7 +76,7 @@ def file_for_scope(scope: str) -> str:
 #: Scopes whose project-file keys are checked against the registry one by one.
 _STRICT_SCOPES: Tuple[str, ...] = (
     "common", "pose2d", "export", "pipeline",
-    "pose3d", "calibrate", "render", "filter",
+    "pose3d", "calibrate", "render", "filter_2d", "filter_3d", "angles",
 )
 
 
@@ -242,6 +244,13 @@ def read_runtime_tree(project_dir: Path) -> Dict[str, Any]:
     for path in config_files(project_dir):
         for scope, subtree in _read_tree_file(path).items():
             if scope in tree:
+                # ``common`` is deliberately shared: the engine file keeps device, the
+                # analysis file keeps the two filter states, and readers see one section.
+                if scope == "common" and isinstance(tree[scope], dict) and isinstance(subtree, dict):
+                    merged = dict(tree[scope])
+                    merged.update(subtree)
+                    tree[scope] = merged
+                    continue
                 raise ConfigFormatError(
                     f"{path} repeats the {scope!r} section, which another file already carries"
                 )

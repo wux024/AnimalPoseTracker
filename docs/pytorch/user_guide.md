@@ -122,7 +122,7 @@ Three levels, in increasing order of commitment:
 
 1. **A flag** — `--epochs`, `--batch-size`, `--learning-rate`: wins the run, then is recorded
    into `configs/engine.yaml` so the next run starts from it. Run-level keys (`--project`,
-   `--name`, `--exist-ok`, `--device`) describe the run and are never written back.
+   `--name`, `--no-overwrite`, `--device`) describe the run and are never written back.
 2. **`configs/engine.yaml`** — durable for the project: the profile snapshot plus every
    override a run has recorded.
 3. **`cfg/training.yaml`** — changes the default for every new project; a package edit, and it

@@ -64,15 +64,22 @@ def _forward(tensor, model):
 
 
 def _nms(prediction, context, settings):
+    spec = context.get("model_spec") or {}
+    names = context.get("class_names") or {}
+    shape = context.get("kpt_shape") or spec.get("kpt_shape") or (17, 3)
+    num_classes = context.get("model_nc") or spec.get("nc") or len(names) or 1
+    # The pose2d scope names the cap `max_det`; callers that never resolved that scope
+    # only carry the predictor's own key, so both spellings resolve here.
+    max_detections = settings.get("max_detections") or settings.get("max_det") or 300
     return pose_non_max_suppression(
         prediction.float(),
-        num_classes=int(context["model_nc"]),
-        num_keypoints=int(context["kpt_shape"][0]),
-        keypoint_dimensions=int(context["kpt_shape"][1]),
-        confidence_threshold=settings["confidence"],
-        iou_threshold=settings["iou"],
-        max_detections=settings["max_detections"],
-        agnostic=settings["agnostic_nms"],
+        num_classes=int(num_classes),
+        num_keypoints=int(shape[0]),
+        keypoint_dimensions=int(shape[1]),
+        confidence_threshold=float(settings.get("confidence", 0.25)),
+        iou_threshold=float(settings.get("iou", 0.45)),
+        max_detections=int(max_detections),
+        agnostic=bool(settings.get("agnostic_nms", False)),
         multi_label=False,  # prediction keeps only the best class, like Ultralytics predict
     )
 

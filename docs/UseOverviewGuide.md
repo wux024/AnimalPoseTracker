@@ -192,7 +192,7 @@ animalpose-cli train --config projects/demo-me-AnimalRTPose-N-demo/configs/engin
 
 Every command takes `--help`. Command-line values override `configs/engine.yaml` and are
 recorded there, so the next run starts from what this one used; run-level keys (`--project`,
-`--name`, `--exist-ok`, `--device`) are never written back.
+`--name`, `--no-overwrite`, `--device`) are never written back.
 
 ## Useful links
 

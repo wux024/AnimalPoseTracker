@@ -48,10 +48,26 @@ def _read(path: Path) -> Mapping[str, Any]:
 
 #: Which default file carries a scope. The pair mirrors the project's own two files, so
 #: "where does this default live" has the same answer as "which file do I edit".
-_SCOPE_FILE = {
-    **{scope: ENGINE_CFG_PATH for scope in ("common", "train", "metrics", "export")},
-    **{scope: ANALYSIS_CFG_PATH for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline")},
+#: ``common`` is the one scope the two files share: device belongs to the engine, the
+#: analysis filter states belong to the analysis config.
+_SCOPE_FILES: Dict[str, Tuple[Path, ...]] = {
+    "common": (ENGINE_CFG_PATH, ANALYSIS_CFG_PATH),
+    "train": (ENGINE_CFG_PATH,),
+    "metrics": (ENGINE_CFG_PATH,),
+    "export": (ENGINE_CFG_PATH,),
+    **{scope: (ANALYSIS_CFG_PATH,) for scope in (
+        "pose2d", "pose3d", "calibrate", "render", "filter_2d", "filter_3d",
+        "angles", "pipeline",
+    )},
 }
+
+
+def _default_section(scope: str) -> Dict[str, Any]:
+    """The default subtree of one scope, merged across the files that carry it."""
+    merged: Dict[str, Any] = {}
+    for path in _SCOPE_FILES[scope]:
+        merged.update(_tree(path).get(scope) or {})
+    return merged
 
 #: ``train`` nests its keys under the model profile and carries derived keys, so its
 #: alignment is checked separately; every other scope is a flat section.
@@ -70,7 +86,7 @@ def runtime_defaults() -> Mapping[str, Any]:
     """Every scope's defaults, stitched into the tree callers expect."""
     merged: Dict[str, Any] = {}
     for scope in _CHECKED_SCOPES:
-        merged[scope] = dict(_tree(_SCOPE_FILE[scope]).get(scope) or {})
+        merged[scope] = _default_section(scope)
     return merged
 
 
@@ -107,7 +123,7 @@ def default_subtree(scope: str, model_type: Any = None) -> Dict[str, Any]:
     """
     if scope not in SCOPES:
         raise ValueError(f"Unknown scope {scope!r}; expected one of {SCOPES}")
-    section = dict(_tree(_SCOPE_FILE[scope]).get(scope) or {})
+    section = _default_section(scope)
     if scope == "train":
         section = _flatten_model_profile(section, model_type)
     return deepcopy(section)

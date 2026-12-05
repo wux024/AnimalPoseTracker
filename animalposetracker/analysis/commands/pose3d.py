@@ -72,8 +72,6 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-views", type=int, default=configured("min_views", 2))
     parser.add_argument("--clips", nargs="+",
                         help="only triangulate these recordings, e.g. --clips hand_0 hand_1")
-    parser.add_argument("--filtered", action="store_true",
-                        help="triangulate the smoothed 2D tables under analysis/pose2d/filtered")
     parser.add_argument("--render-3d", action="store_true",
                         help="also render the 3D view")
     parser.add_argument("--check-sync", action="store_true",
@@ -82,8 +80,12 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
     # A flag means "on for this run"; without it the project's own value applies.
     if not args.no_refine:
         args.no_refine = not bool(configured("refine", True))
-    if not args.filtered:
-        args.filtered = bool(configured("filtered", False))
+    from animalposetracker.analysis.scope_defaults import analysis_state
+
+    # The two states come from the project, not from this command: which 2D table to
+    # triangulate and whether to smooth the result are analysis-wide decisions.
+    filtered_2d, filtered_3d = analysis_state(argv)
+    args.filtered = filtered_2d
     from animalposetracker.project.gate import require_analysis
 
     if not require_analysis(args.config, "pose3d"):
@@ -121,7 +123,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         return 1
 
     if args.render_3d:
-        from animalposetracker.analysis.pose3d.render_cli import run as render_run
+        from animalposetracker.analysis.commands.render import run as render_run
 
         config_arg = ["--config", str(Path(args.config).expanduser().resolve())]
         if args.clips:
@@ -142,6 +144,19 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
         )
         print(f"wrote {target / (session + '.csv')}"
               + (f" (+ {session}-filter.csv)" if report["outputs"]["poses3d_filtered"] else ""))
+
+    if filtered_3d:
+        # The analysis is configured for smoothed 3D tables, so produce them here rather
+        # than making the caller remember a separate filter-3d pass.
+        from animalposetracker.analysis.commands.filter import run as filter_run
+
+        filter_args = ["--config", str(Path(args.config).expanduser().resolve())]
+        if args.clips:
+            filter_args += ["--clips", *args.clips]
+        print("filter-3d (common.filtered_3d = true)")
+        if filter_run("3d", filter_args):
+            print("filter-3d failed")
+            return 1
 
     return 0
 

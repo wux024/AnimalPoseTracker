@@ -384,6 +384,7 @@ def _write_predictions_csv(results, path: Path, frame_counts=None) -> int:
         writer.writerow(row)
 
     rows_written = 0
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv_module.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
@@ -505,7 +506,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     persist_overrides(project_dir, overrides, skip=("common.device",))
     weights_value = (
         str(args.weights) if args.weights
-        else str(project_dir / "analysis" / "train" / "weights" / "best.pt")
+        else str(project_dir / "build" / "train" / "weights" / "best.pt")
     )
     weights_path = _require_native_checkpoint(weights_value)
 
@@ -733,6 +734,22 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         f"{video_frames} video frames in {elapsed:.1f}s"
     )
     print(f"Predictions saved to {output_dir}")
+
+    from animalposetracker.analysis.scope_defaults import analysis_state
+
+    filtered_2d, _filtered_3d = analysis_state(argv)
+    if filtered_2d:
+        # The analysis is configured for smoothed 2D tables, so produce them here rather
+        # than making the caller remember a separate filter-2d pass.
+        from animalposetracker.analysis.commands.filter import run as filter_run
+
+        filter_args = ["--config", str(project_dir)]
+        if getattr(args, "clips", None):
+            filter_args += ["--clips", *[str(clip) for clip in args.clips]]
+        print("filter-2d (common.filtered_2d = true)")
+        if filter_run("2d", filter_args):
+            print("filter-2d failed")
+            return 1
     return 0
 
 if __name__ == "__main__":

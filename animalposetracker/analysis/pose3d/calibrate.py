@@ -175,6 +175,16 @@ def _detect(
     marker_corners, marker_ids, _ = detector.detectMarkers(gray)
     if marker_ids is None or len(marker_ids) < 5:
         return None
+    # OpenCV 5 dropped interpolateCornersCharuco; CharucoDetector covers the same job there.
+    engine = getattr(cv2.aruco, "CharucoDetector", None)
+    if engine is not None:
+        charuco_corners, charuco_ids, _, _ = engine(board).detectBoard(gray)
+        if charuco_ids is None or len(charuco_ids) < min_corners:
+            return None
+        return (
+            charuco_ids.ravel().astype(np.int64),
+            charuco_corners.reshape(-1, 2).astype(np.float64),
+        )
     count, corners, ids = cv2.aruco.interpolateCornersCharuco(marker_corners, marker_ids, gray, board)
     if not count or count < min_corners:
         return None

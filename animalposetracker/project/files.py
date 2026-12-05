@@ -98,7 +98,7 @@ class ProjectFilesMixin:
         self.project_config["analysis"] = True
         # The analysis scopes were never written for a model-only project; seed them now so
         # the new file is a full snapshot, like the one `create --analysis` writes.
-        for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline"):
+        for scope in ("pose2d", "pose3d", "calibrate", "render", "filter_2d", "filter_3d", "angles", "pipeline"):
             self.runtime_config.setdefault(scope, default_subtree(scope))
         self.save_configs("project")
         self.save_configs("runtime")

@@ -11,7 +11,24 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-__all__ = ["scope_value"]
+__all__ = ["scope_value", "analysis_state"]
+
+
+def analysis_state(argv=None) -> tuple:
+    """``(filtered_2d, filtered_3d)``: the two states every analysis stage reads.
+
+    They live in ``common`` so one pair of switches decides, once, which table each
+    stage consumes and writes; a stage never scans the other combinations.
+    """
+    try:
+        from animalposetracker.config import resolve_scopes
+        from animalposetracker.config.resolver import project_dir_from
+
+        resolved = resolve_scopes(project_dir_from(_config_arg(argv)), ("common",))
+        common = resolved.nested_for("common")
+    except Exception:
+        return False, False
+    return bool(common.get("filtered_2d", False)), bool(common.get("filtered_3d", False))
 
 
 def _config_arg(argv) -> str:

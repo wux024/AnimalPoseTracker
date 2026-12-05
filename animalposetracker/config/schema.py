@@ -55,7 +55,7 @@ __all__ = [
 
 SCOPES: Tuple[str, ...] = (
     "train", "common", "pose2d", "export", "metrics", "pipeline",
-    "pose3d", "calibrate", "render", "filter",
+    "pose3d", "calibrate", "render", "filter_2d", "filter_3d", "angles",
 )
 APPLY_MODES: Tuple[str, ...] = ("build", "live", "run_end")
 VISIBILITIES: Tuple[str, ...] = ("form", "advanced", "hidden")
@@ -223,10 +223,6 @@ FIELDS: Tuple[Field, ...] = (
     _f("flip_tta", "pose2d", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
 
     # pipeline -- which optional stages `pipeline` runs
-    _f("filter_2d", "pipeline", "", bool,
-       "Run filter-2d between pose2d and pose3d", visibility="advanced"),
-    _f("filter_3d", "pipeline", "", bool,
-       "Run filter-3d after pose3d", visibility="advanced"),
     _f("angles", "pipeline", "", bool,
        "Run angles after pose3d", visibility="advanced"),
 
@@ -241,6 +237,11 @@ FIELDS: Tuple[Field, ...] = (
     # common
     # ------------------------------------------------------------------
     _f("device", "common", "", str, "Device (auto, or a concrete device name)", visibility="form", views=("train", "evaluate", "infer", "export")),
+    # common -- the analysis state every later stage reads to pick its one table
+    _f("filtered_2d", "common", "", bool,
+       "Analysis reads the smoothed 2D tables", visibility="advanced"),
+    _f("filtered_3d", "common", "", bool,
+       "Analysis reads the smoothed 3D tables", visibility="advanced"),
 
     # ------------------------------------------------------------------
     # predict
@@ -285,7 +286,6 @@ ANALYSIS_STAGE_FIELDS: Tuple[Field, ...] = (
     _f("confidence_threshold", "pose3d", "", float, "Drop 2D points below this confidence before triangulation"),
     _f("reprojection_threshold", "pose3d", "", float, "Drop triangulated points above this reprojection error"),
     _f("min_views", "pose3d", "", int, "Minimum camera views for a 3D point"),
-    _f("filtered", "pose3d", "", bool, "Triangulate the smoothed 2D tables"),
     _f("board_squares", "calibrate", "", str, "ChArUco board squares, e.g. 10x7"),
     _f("square_size", "calibrate", "", float, "Square side in millimetres"),
     _f("marker_size", "calibrate", "", float, "ArUco marker side in millimetres"),
@@ -307,10 +307,19 @@ ANALYSIS_STAGE_FIELDS: Tuple[Field, ...] = (
     _f("revolve", "render", "", bool, "Revolve the 3D view once over the clip"),
     _f("azimuth", "render", "", float, "Fixed azimuth when not revolving"),
     _f("elevation", "render", "", float, "Fixed elevation when not revolving"),
-    _f("method", "filter", "", str, "Smoothing method: median or savgol"),
-    _f("window", "filter", "", int, "Smoothing window length"),
-    _f("polyorder", "filter", "", int, "Savitzky-Golay polynomial order"),
-    _f("workers", "filter", "", int, "Worker processes; 0 = serial"),
+
+    # filter_2d / filter_3d -- one smoothing recipe per stage; the two never share numbers
+    _f("method", "filter_2d", "", str, "Smoothing method: median or savgol"),
+    _f("window", "filter_2d", "", int, "Smoothing window length"),
+    _f("polyorder", "filter_2d", "", int, "Savitzky-Golay polynomial order"),
+    _f("workers", "filter_2d", "", int, "Worker processes; 0 = serial"),
+    _f("method", "filter_3d", "", str, "Smoothing method: median or savgol"),
+    _f("window", "filter_3d", "", int, "Smoothing window length"),
+    _f("polyorder", "filter_3d", "", int, "Savitzky-Golay polynomial order"),
+    _f("workers", "filter_3d", "", int, "Worker processes; 0 = serial"),
+
+    # angles -- which triples to measure; an empty list means the stage has nothing to do
+    _f("joints", "angles", "", list, "Angle triples: [[a, b, c], ...], names or indices"),
 )
 
 FIELDS = FIELDS + ANALYSIS_STAGE_FIELDS

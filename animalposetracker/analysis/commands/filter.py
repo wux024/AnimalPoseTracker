@@ -29,7 +29,7 @@ def _build_parser(kind: str, argv=None) -> argparse.ArgumentParser:
     from animalposetracker.analysis.scope_defaults import scope_value
 
     def configured(key, fallback):
-        return scope_value(argv, "filter", key, fallback)
+        return scope_value(argv, f"filter_{kind}", key, fallback)
 
     parser.add_argument("--config", default="project.yaml",
                         help="project directory or its project.yaml")
@@ -50,7 +50,7 @@ def _build_parser(kind: str, argv=None) -> argparse.ArgumentParser:
     return parser
 
 
-def _default_targets(kind: str, project: Path, clips=()) -> list:
+def _default_targets(kind: str, project: Path, clips=(), filtered_2d=False) -> list:
     """``(source, destination)`` for every table the stage before produced."""
     from animalposetracker.analysis.layout import (
         pose2d_dir, pose3d_dir, table_paths,
@@ -64,28 +64,30 @@ def _default_targets(kind: str, project: Path, clips=()) -> list:
                 continue
             pairs.append((source, pose2d_dir(project, True) / source.name))
         return pairs
-    # A 3D table from either 2D state can be smoothed; the copy stays under its own 2D state.
-    for filtered_2d in (False, True):
-        for source in table_paths(project, "pose3d", filtered_2d, False):
-            if wanted and source.stem not in wanted:
-                continue
-            pairs.append((source, pose3d_dir(project, filtered_2d, True) / source.name))
+    # Only the 2D state the project is set to reads forward: the other state was never
+    # asked for, so smoothing it would spawn a table nothing consumes.
+    for source in table_paths(project, "pose3d", filtered_2d, False):
+        if wanted and source.stem not in wanted:
+            continue
+        pairs.append((source, pose3d_dir(project, filtered_2d, True) / source.name))
     return pairs
 
 
 def run(kind: str, argv=None) -> int:
     args = _build_parser(kind, argv).parse_args(list(argv) if argv is not None else None)
     from animalposetracker.project.gate import require_analysis
+    from animalposetracker.analysis.scope_defaults import analysis_state
 
     if not require_analysis(args.config, "filter"):
         return 1
 
     project = _project_dir(args.config)
+    filtered_2d, _filtered_3d = analysis_state(argv)
     if args.input:
         chosen = Path(args.input).expanduser().resolve()
-        targets = [(chosen, _destination(kind, project, chosen))]
+        targets = [(chosen, _destination(kind, project, chosen, filtered_2d))]
     else:
-        targets = _default_targets(kind, project, args.clips)
+        targets = _default_targets(kind, project, args.clips, filtered_2d)
     if not targets:
         print(f"no {kind} tables found in {project / 'analysis'}")
         return 0
@@ -113,13 +115,13 @@ def run(kind: str, argv=None) -> int:
     return 0
 
 
-def _destination(kind: str, project: Path, source: Path) -> Path:
+def _destination(kind: str, project: Path, source: Path, filtered_2d: bool = False) -> Path:
     """Where an explicit ``--input`` table's filtered copy belongs (same name, next state)."""
     from animalposetracker.analysis.layout import pose2d_dir, pose3d_dir
 
     if kind == "2d":
         return pose2d_dir(project, True) / source.name
-    return pose3d_dir(project, False, True) / source.name
+    return pose3d_dir(project, filtered_2d, True) / source.name
 
 
 def _filter_one(task):

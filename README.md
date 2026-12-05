@@ -72,7 +72,7 @@ animalpose-cli export --config <project>/configs/engine.yaml \
 `train` takes the values you want to change for this run.
 `load` validates a project and prints a summary without opening the GUI or writing files.
 Command-line values override `configs/engine.yaml` and are recorded there, so the next run
-starts from what this one used. Run-level keys (`--project`, `--name`, `--exist-ok`,
+starts from what this one used. Run-level keys (`--project`, `--name`, `--no-overwrite`,
 `--device`) describe the run, not the project, and are never written back.
 
 # Documentation: The AnimalPoseTracker Process

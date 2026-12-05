@@ -149,7 +149,7 @@ animalpose-cli train --config configs/engine.yaml --epochs 50 --batch-size 4
 
 The flag wins, and `train` records it back into `configs/engine.yaml`, so the next run
 starts from the values this one actually used — no re-typing after a one-off experiment.
-Run-level keys (`--project`, `--name`, `--exist-ok`, `--device`) describe the run rather
+Run-level keys (`--project`, `--name`, `--no-overwrite`, `--device`) describe the run rather
 than the recipe and are never written back.
 
 ##### Precedence

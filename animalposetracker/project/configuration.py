@@ -178,7 +178,18 @@ class ProjectConfigurationMixin:
         )
 
         buckets = {ENGINE_CONFIG_RELATIVE: {}, ANALYSIS_CONFIG_RELATIVE: {}}
+        analysis_common_keys = ("filtered_2d", "filtered_3d")
         for scope, subtree in (self.runtime_config or {}).items():
+            if scope == "common" and isinstance(subtree, dict):
+                # The two filter states belong to the analysis file, next to the stages
+                # that read them; device stays where the engine side expects it.
+                engine_part = {k: v for k, v in subtree.items() if k not in analysis_common_keys}
+                analysis_part = {k: v for k, v in subtree.items() if k in analysis_common_keys}
+                if engine_part:
+                    buckets[ENGINE_CONFIG_RELATIVE]["common"] = engine_part
+                if analysis_part:
+                    buckets[ANALYSIS_CONFIG_RELATIVE]["common"] = analysis_part
+                continue
             buckets[SCOPE_FILES.get(scope, ENGINE_CONFIG_RELATIVE)][scope] = subtree
 
         analysis_on = bool((self.project_config or {}).get("analysis", False))
@@ -256,7 +267,7 @@ class ProjectConfigurationMixin:
             getattr(self, "analysis", False)
         )
         if wants_analysis:
-            for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline"):
+            for scope in ("pose2d", "pose3d", "calibrate", "render", "filter_2d", "filter_3d", "angles", "pipeline"):
                 self.runtime_config[scope] = default_subtree(scope)
         # One seed key, filled with the recipe's own value: the ViTPose configs seed at 21,
         # and a project that wants another number edits the same line everyone else edits.

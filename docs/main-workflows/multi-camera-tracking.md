@@ -17,7 +17,8 @@ animalpose-cli pose2d --render-2d      # also draw the keypoints back onto the s
 
 One table comes out of a prediction run: `analysis/pose2d/unfiltered/hand_0_camA.csv`, with per-frame and
 per-instance keypoints and scores. Smoothing is a separate step that writes a sibling
-`analysis/pose2d/filtered/hand_0_camA.csv`; `pose3d --filtered` reads those instead of the raw tables.
+`analysis/pose2d/filtered/hand_0_camA.csv`; with `common.filtered_2d: true` in
+`configs/analysis.yaml`, `pose3d` reads those instead of the raw tables.
 
 ## Trackers
 

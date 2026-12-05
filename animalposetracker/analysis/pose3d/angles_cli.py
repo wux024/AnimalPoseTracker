@@ -24,15 +24,6 @@ def _clip_of(stem: str) -> str:
     return stem
 
 
-def _tables(project: Path) -> list:
-    """``(state, table)`` for every 3D table, one entry per filtering state."""
-    from animalposetracker.analysis.layout import pose3d_states, table_paths
-
-    return [((f2d, f3d), table)
-            for f2d, f3d in pose3d_states()
-            for table in table_paths(project, "pose3d", f2d, f3d)]
-
-
 def run(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="animalpose-cli angles",
@@ -49,31 +40,35 @@ def run(argv=None) -> int:
         return 1
 
     from animalposetracker.analysis.pose3d.export import _configured_angles, load_poses
+    from animalposetracker.analysis.scope_defaults import analysis_state
 
     project = _project_dir(args.config)
     declared = _configured_angles(project)
     if not declared:
-        print("no `angles` in configs/dataset.yaml; nothing to compute")
+        print("no angles.joints in configs/analysis.yaml; nothing to compute")
         return 0
 
-    tables = _tables(project)
+    # One pair of states, picked by the project, decides which table this reads; scanning
+    # the other combinations would write angle tables nothing asked for.
+    filtered_2d, filtered_3d = analysis_state(argv)
+
+    from animalposetracker.analysis.layout import angles_dir, table_paths
+
+    tables = table_paths(project, "pose3d", filtered_2d, filtered_3d)
     if getattr(args, "clips", None):
         wanted = {str(clip) for clip in args.clips}
-        tables = [(state, table) for state, table in tables
-                  if _clip_of(table.stem) in wanted]
+        tables = [table for table in tables if _clip_of(table.stem) in wanted]
     if not tables:
-        print(f"no 3D tables under {project / 'results' / 'pose3d'}; run pose3d first")
+        print(f"no 3D tables under {project / 'analysis' / 'pose3d'}; run pose3d first")
         return 1
 
-    from animalposetracker.analysis.layout import angles_dir
-
-    for state, table in tables:
+    for table in tables:
         if not table.is_file():
             print(f"skip missing {table}")
             continue
         payload = load_poses(table)
         columns, rows = compute_angles(payload, declared)
-        output = angles_dir(project, *state) / f"{table.stem}.csv"
+        output = angles_dir(project, filtered_2d, filtered_3d) / f"{table.stem}.csv"
         write_angles_csv(output, columns, rows)
         print(f"wrote {output} ({len(rows)} rows, {len(columns)} angle columns)")
     return 0

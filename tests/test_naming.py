@@ -7,7 +7,6 @@ are pinned here rather than rediscovered by rerunning a real project.
 from pathlib import Path
 
 from animalposetracker.analysis.pose3d.angles_cli import _clip_of
-from animalposetracker.analysis.pose3d.angles_cli import _tables as angle_tables
 from animalposetracker.analysis.commands.render import _tables as render_tables
 from animalposetracker.analysis.commands.filter import _default_targets
 from animalposetracker.analysis.commands.pose2d import _split_session_camera
@@ -32,20 +31,26 @@ def test_filter_2d_reads_only_unfiltered(tmp_path):
     assert pairs[0][1].parent.name == "filtered"
 
 
-def test_filter_3d_covers_both_2d_states(tmp_path):
+def test_filter_3d_reads_the_configured_2d_state(tmp_path):
     for state in ("unfiltered", "filtered"):
         _touch(tmp_path / "analysis" / "pose3d" / f"2d-{state}" / "3d-unfiltered" / "hand_0.csv")
-    sources = [source for source, _ in _default_targets("3d", tmp_path)]
-    assert [path.parent.parent.name for path in sources] == ["2d-unfiltered", "2d-filtered"]
-    assert all(dest.parent.name == "3d-filtered" for _, dest in _default_targets("3d", tmp_path))
+    raw = _default_targets("3d", tmp_path, filtered_2d=False)
+    smoothed = _default_targets("3d", tmp_path, filtered_2d=True)
+    assert [path.parent.parent.name for path, _ in raw] == ["2d-unfiltered"]
+    assert [path.parent.parent.name for path, _ in smoothed] == ["2d-filtered"]
+    assert all(dest.parent.name == "3d-filtered" for _, dest in raw)
 
 
-def test_angles_covers_every_state(tmp_path):
+def test_angles_reads_one_state_pair(tmp_path):
     for two_d in ("unfiltered", "filtered"):
         for three_d in ("unfiltered", "filtered"):
             _touch(tmp_path / "analysis" / "pose3d" / f"2d-{two_d}" / f"3d-{three_d}" / "hand_0.csv")
-    states = sorted(state for state, _ in angle_tables(tmp_path))
-    assert states == [(False, False), (False, True), (True, False), (True, True)]
+    from animalposetracker.analysis.layout import table_paths
+
+    chosen = table_paths(tmp_path, "pose3d", False, True)
+    assert len(chosen) == 1
+    assert chosen[0].parent.parent.name == "2d-unfiltered"
+    assert chosen[0].parent.name == "3d-filtered"
 
 
 def test_clip_of_is_the_stem_now():

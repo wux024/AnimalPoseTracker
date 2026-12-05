@@ -25,7 +25,7 @@ def test_exist_ok_is_not_a_config_override(tmp_path, monkeypatch):
     monkeypatch.setattr(export_cli, "resolve_scopes", fake_resolve_scopes)
 
     with pytest.raises(RuntimeError, match="stop after resolver"):
-        export_cli.run(["--config", str(project), "--weights", "weights/best.pt", "--exist-ok"])
+        export_cli.run(["--config", str(project), "--weights", "weights/best.pt", "--no-overwrite"])
 
     assert "export.exist_ok" not in captured["overrides"]
     # The model options still travel through the resolver.
@@ -77,8 +77,9 @@ def test_bits_int8_does_not_collide_with_the_project_half_default(tmp_path, monk
     assert captured["overrides"]["export.bits"] == "int8"
 
 
-def test_parser_treats_exist_ok_as_a_bare_switch():
+def test_parser_treats_no_overwrite_as_a_bare_switch():
     parser = export_cli._make_argument_parser()
 
-    assert parser.parse_args(["--weights", "x.pt", "--exist-ok"]).exist_ok is True
-    assert parser.parse_args(["--weights", "x.pt"]).exist_ok is None
+    assert parser.parse_args(["--weights", "x.pt", "--no-overwrite"]).exist_ok is False
+    # Absent means overwrite, so the attribute stays suppressed for the caller's default.
+    assert getattr(parser.parse_args(["--weights", "x.pt"]), "exist_ok", True) is True

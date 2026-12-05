@@ -131,7 +131,7 @@ def _resolve_project_default_pretrained(project_dir: Path, project_values: Dict[
 
 def _print_train_banner(config, project_values: Dict[str, Any], validate_only: bool) -> None:
     """Ultralytics-style startup banner for interactive terminals."""
-    from animalposetracker.engine.console import environment_line, format_summary_block
+    from animalposetracker.console import environment_line, format_summary_block
 
     model_type = str(project_values.get("model_type") or "model")
     model_scale = str(project_values.get("model_scale") or "")
@@ -505,8 +505,8 @@ def _make_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", help="Emit JSON-lines events on stdout.")
     parser.add_argument("--project", default=argparse.SUPPRESS, help="Run output root (project setting).")
     parser.add_argument("--name", default=argparse.SUPPRESS, help="Run name.")
-    parser.add_argument("--exist-ok", dest="exist_ok", action="store_const", const=True, default=argparse.SUPPRESS)
-    parser.add_argument("--no-exist-ok", dest="exist_ok", action="store_const", const=False, default=argparse.SUPPRESS)
+    parser.add_argument("--no-overwrite", dest="exist_ok", action="store_const", const=False, default=argparse.SUPPRESS,
+                        help="Keep an existing run directory and write this run beside it (default: overwrite).")
 
     for item in dataclass_fields(TrainingConfig):
         name = item.name
@@ -605,7 +605,7 @@ def run(argv=None) -> int:
                 output_path = project_dir / output_path
             if world_size_env <= 1:
                 output_path = unique_output_directory(
-                    output_path, exist_ok=bool(values.get("exist_ok", False))
+                    output_path, exist_ok=bool(values.get("exist_ok", True))
                 )
             values["output_dir"] = str(output_path.resolve())
         elif args.validate_only and world_size_env <= 1:
@@ -614,7 +614,7 @@ def run(argv=None) -> int:
             validation_root = project_dir / "build" / "val"
             values["output_dir"] = str(unique_output_directory(
                 validation_root,
-                exist_ok=bool(values.get("exist_ok", False)),
+                exist_ok=bool(values.get("exist_ok", True)),
             ))
         elif not args.validate_only and not args.resume and world_size_env <= 1:
             from animalposetracker.project.model_context import unique_output_directory
@@ -631,7 +631,7 @@ def run(argv=None) -> int:
                     output_path = project_dir / output_path
             values["output_dir"] = str(unique_output_directory(
                 output_path,
-                exist_ok=bool(values.get("exist_ok", False)),
+                exist_ok=bool(values.get("exist_ok", True)),
             ))
         elif not args.validate_only and not args.resume and world_size_env > 1:
             configured_output = values.get("output_dir", values.get("save_dir"))
@@ -644,9 +644,9 @@ def run(argv=None) -> int:
                 output_path = Path(str(configured_output)).expanduser()
                 if not output_path.is_absolute():
                     output_path = project_dir / output_path
-            if output_path.exists() and not bool(values.get("exist_ok", False)):
+            if output_path.exists() and not bool(values.get("exist_ok", True)):
                 raise FileExistsError(
-                    f"Training output already exists: {output_path}. Choose a new name or set exist_ok=true."
+                    f"Training output already exists: {output_path}. Choose a new name, or drop --no-overwrite."
                 )
             values["output_dir"] = str(output_path.resolve())
         if world_size_env <= 1 and len(_device_ids(values.get("device"))) > 1:

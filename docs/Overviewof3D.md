@@ -118,13 +118,13 @@ into `analysis/pose3d/`:
 | File | Contents |
 |---|---|
 | `<clip>.csv` | Every frame with each instance's 3D keypoints, per-point confidence, validity, reprojection error and the contributing views |
-| `<clip>-filter.csv` | Triangulated from the smoothed 2D tables, when `--filtered` is passed |
+| `<clip>-filter.csv` | Triangulated from the smoothed 2D tables, when `common.filtered_2d` is on |
 | `<clip>-report.json` | Calibration snapshot, thresholds, sync check and association statistics |
 
 ```bash
 animalpose-cli pose3d                                  # every clip under analysis/pose2d
 animalpose-cli pose3d --clips hand_0 hand_1            # a few
-animalpose-cli pose3d --filtered                       # triangulate the smoothed 2D
+animalpose-cli pose3d                                  # smoothed input: common.filtered_2d: true
 animalpose-cli pose3d --render-3d                      # also write the 3D video
 animalpose-cli pose3d --association epipolar
 animalpose-cli pose3d --check-sync --no-refine
@@ -182,8 +182,8 @@ animalpose-cli angles --config configs/analysis.yaml
 | Trajectory PNG for one instance | `render-3d --plot` | given path |
 | Joint angles, one row per frame | `angles` | `analysis/pose3d/hand_0-2d-unfiltered-angles.csv` |
 
-`--filtered` reads `analysis/pose3d/2d-unfiltered/3d-filtered/hand_0.csv` and writes into `videos-filter/` and
-`images-filter/`. `--layout vertical` stacks the cameras instead of placing them side by
+`common.filtered_3d: true` reads `analysis/pose3d/2d-<state>/3d-filtered/hand_0.csv` and writes the videos
+beside that table. `--layout vertical` stacks the cameras instead of placing them side by
 side; `--stride` keeps every n-th frame; `--fps` sets the output rate.
 
 The overlay is the practical check on a calibration: each 3D keypoint is projected through

@@ -34,10 +34,6 @@ def run(argv=None) -> int:
     parser.add_argument("--weights", help="pose weights (default: build/train/weights/best.pt)")
     parser.add_argument("--detector-weights",
                         help="YOLO detector for a two-stage model; omit for a one-stage model")
-    parser.add_argument("--filter-2d", action="store_true",
-                        help="run filter-2d before triangulation (overrides the config)")
-    parser.add_argument("--filter-3d", action="store_true",
-                        help="run filter-3d after triangulation (overrides the config)")
     parser.add_argument("--no-vis", action="store_true", help="skip render-2d and render-3d")
     args = parser.parse_args(list(argv) if argv is not None else None)
     from animalposetracker.project.gate import require_analysis
@@ -72,34 +68,15 @@ def run(argv=None) -> int:
         return 1
     steps.append("pose2d")
 
-    used_2d_filter = False
-    if args.filter_2d or settings.get("filter_2d"):
-        from animalposetracker.analysis.commands.filter import run as filter_run
-
-        print("filter-2d")
-        if filter_run("2d", stage_args()):
-            print("filter-2d failed")
-            return 1
-        steps.append("filter-2d")
-        used_2d_filter = True
-
+    # pose2d and pose3d produce the smoothed tables themselves when common.filtered_2d /
+    # filtered_3d ask for them, so the pipeline never schedules a filter pass of its own.
     from animalposetracker.analysis.commands.pose3d import run as pose3d_run
 
     print("pose3d")
-    pose3d_extra = ["--filtered"] if used_2d_filter else []
-    if pose3d_run(stage_args(pose3d_extra)):
+    if pose3d_run(stage_args()):
         print("pose3d failed")
         return 1
     steps.append("pose3d")
-
-    if args.filter_3d or settings.get("filter_3d"):
-        from animalposetracker.analysis.commands.filter import run as filter_run
-
-        print("filter-3d")
-        if filter_run("3d", stage_args()):
-            print("filter-3d failed")
-            return 1
-        steps.append("filter-3d")
 
     if settings.get("angles", True):
         from animalposetracker.analysis.pose3d.angles_cli import run as angles_run

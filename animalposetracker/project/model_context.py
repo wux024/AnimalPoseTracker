@@ -101,6 +101,9 @@ def _instantiate_and_load(config, context, model_spec, head_name, scale, weights
         map_location=target_device,
         strict=False,
     )
+    dataset_spec = context.get("dataset") or {}
+    # Downstream consumers (runner NMS, predict, export sidecars) read these three keys
+    # straight off the context, so the shared assembly path fills them once here.
     context.update({
         "model_spec": model_spec,
         "head_name": head_name,
@@ -108,6 +111,9 @@ def _instantiate_and_load(config, context, model_spec, head_name, scale, weights
         "device": target_device,
         "weights": weights_path,
         "load_report": load_report,
+        "class_names": dataset_spec.get("names") or context.get("class_names") or {},
+        "kpt_shape": model_spec.get("kpt_shape") or dataset_spec.get("kpt_shape"),
+        "model_nc": int(model_spec.get("nc") or 1),
     })
     return model
 

@@ -18,7 +18,7 @@ home, and the layers only decide "default vs project vs this command":
 3. **This run** -- command-line flags (or the GUI's own controls) beat
    everything and are recorded back into `configs/engine.yaml`; the same key
    name is used at every layer. Run-level keys (`--project`, `--name`,
-   `--exist-ok`, `--device`) describe the run, not the project, and are never
+   `--no-overwrite`, `--device`) describe the run, not the project, and are never
    written back.
 
 The `infer` pipeline is deliberately independent: it reads no project files,
@@ -163,6 +163,8 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
 | `device` | str | `auto` | build | form | Device (auto, or a concrete device name) |
+| `filtered_2d` | bool | False | build | advanced | Analysis reads the smoothed 2D tables |
+| `filtered_3d` | bool | False | build | advanced | Analysis reads the smoothed 3D tables |
 
 ### Scope `pose2d`
 
@@ -224,8 +226,6 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
-| `filter_2d` | bool | False | build | advanced | Run filter-2d between pose2d and pose3d |
-| `filter_3d` | bool | False | build | advanced | Run filter-3d after pose3d |
 | `angles` | bool | True | build | advanced | Run angles after pose3d |
 
 ### Scope `pose3d`
@@ -241,7 +241,6 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `confidence_threshold` | float | 0.05 | build | form | Drop 2D points below this confidence before triangulation |
 | `reprojection_threshold` | float | 8.0 | build | form | Drop triangulated points above this reprojection error |
 | `min_views` | int | 2 | build | form | Minimum camera views for a 3D point |
-| `filtered` | bool | False | build | form | Triangulate the smoothed 2D tables |
 
 ### Scope `calibrate`
 
@@ -278,9 +277,9 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `azimuth` | float | 0.0 | build | form | Fixed azimuth when not revolving |
 | `elevation` | float | 0.0 | build | form | Fixed elevation when not revolving |
 
-### Scope `filter`
+### Scope `filter_2d`
 
-**`filter`**
+**`filter_2d`**
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
@@ -288,5 +287,24 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `window` | int | 5 | build | form | Smoothing window length |
 | `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
 | `workers` | int | 0 | build | form | Worker processes; 0 = serial |
+
+### Scope `filter_3d`
+
+**`filter_3d`**
+
+| key | type | default | apply | visibility | notes |
+|---|---|---|---|---|---|
+| `method` | str | `savgol` | build | form | Smoothing method: median or savgol |
+| `window` | int | 5 | build | form | Smoothing window length |
+| `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
+| `workers` | int | 0 | build | form | Worker processes; 0 = serial |
+
+### Scope `angles`
+
+**`angles`**
+
+| key | type | default | apply | visibility | notes |
+|---|---|---|---|---|---|
+| `joints` | list | `[]` | build | form | Angle triples: [[a, b, c], ...], names or indices |
 
 <!-- END GENERATED REFERENCE -->

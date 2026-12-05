@@ -370,22 +370,33 @@ def _view_records(project: Path, rig, views: Sequence[str]) -> dict:
 
 
 def _configured_angles(project: Path) -> Optional[Dict[str, List[Any]]]:
-    """Angle definitions from dataset.yaml, written with keypoint names like Anipose.
+    """Angle triples from ``analysis.yaml``'s ``angles.joints``, empty when none.
 
-    ``mcp_pip: [mcp, pip, dip]`` reads better than ``mcp_pip: [1, 2, 3]``: the names are
-    already in the file, and counting indices is how the wrong joint gets measured.
-    Indices are still accepted for a keypoint that was never named.
+    The list is two-dimensional and name-or-index per element::
+
+        angles:
+          joints:
+            - [tail_base, tail_mid, tail_tip]
+            - [5, 6, 7]
+
+    Names resolve against the dataset's ``keypoint_names``; a bare number is used as the
+    index it spells. The label is the elements joined, numbers written as ``idx<N>``, so
+    the CSV columns say which three points produced them.
     """
     import yaml
 
-    path = project / "configs" / "dataset.yaml"
-    if not path.is_file():
+    from animalposetracker.config import resolve_scopes
+
+    resolved = resolve_scopes(project, ("angles",))
+    joints = resolved.value("angles.joints") or []
+    if not joints:
         return None
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    angles = data.get("angles")
-    if not angles:
-        return None
-    names = data.get("keypoint_names") or []
+
+    dataset_path = project / "configs" / "dataset.yaml"
+    names = []
+    if dataset_path.is_file():
+        data = yaml.safe_load(dataset_path.read_text(encoding="utf-8")) or {}
+        names = data.get("keypoint_names") or []
     lookup = {str(name): index for index, name in enumerate(names)}
 
     def to_index(value: Any) -> int:
@@ -401,27 +412,32 @@ def _configured_angles(project: Path) -> Optional[Dict[str, List[Any]]]:
             f"keypoint_names has {len(lookup)} entries"
         )
 
-    items = angles.items() if isinstance(angles, Mapping) else enumerate(angles)
-    resolved: Dict[str, List[int]] = {}
-    for name, spec in items:
+    def label_of(value: Any) -> str:
+        text_value = str(value)
+        return f"idx{int(text_value)}" if text_value.lstrip("-").isdigit() else text_value
+
+    resolved_angles: Dict[str, List[int]] = {}
+    for spec in joints:
         values = [to_index(value) for value in spec]
         if len(values) != 3:
-            raise ValueError(f"angle '{name}' must name three keypoints, got {spec!r}")
-        label = str(name) if isinstance(angles, Mapping) else f"angle_{values[0]}_{values[1]}_{values[2]}"
-        resolved[label] = values
-    return resolved
+            raise ValueError(f"angle triple must name three keypoints, got {spec!r}")
+        label = "_".join(label_of(value) for value in spec)
+        resolved_angles[label] = values
+    return resolved_angles
 
 
-def _render_videos(payload, project: Path, args, stem: str = "poses3d") -> list:
+def _render_videos(payload, project: Path, args, stem: str = "poses3d", video_dir=None) -> list:
     """Render what --video asked for; returns ``(path, frame count)`` pairs."""
     from animalposetracker.analysis.pose3d.calibration import load_camera_rig
     from animalposetracker.rendering.video2d import load_skeleton
 
-    from animalposetracker.analysis.pose3d.render import SPACE_AZIMUTH, SPACE_ELEVATION, render_space
+    from animalposetracker.rendering.space import SPACE_AZIMUTH, SPACE_ELEVATION, render_space
 
     suffix = "-filter" if args.filtered else ""
     root = project / "analysis" / "pose3d"
-    video_dir = root / f"videos{suffix}"
+    # Callers that know which table they are drawing pass its state directory, so the
+    # video lands beside that table; the plain CLI keeps the historical flat layout.
+    video_dir = Path(video_dir) if video_dir else root / f"videos{suffix}"
     skeleton = load_skeleton(project)
     rig = None
     written = []
@@ -458,7 +474,7 @@ def _space_view(project: Path, args, rig, load_camera_rig):
     Every argument defaults to ``None`` and only replaces the axis it names, the same rule
     the rest of the CLI follows: an unset flag changes nothing.
     """
-    from animalposetracker.analysis.pose3d.render import SPACE_AZIMUTH, SPACE_ELEVATION
+    from animalposetracker.rendering.space import SPACE_AZIMUTH, SPACE_ELEVATION
 
     view: dict = {}
     calibration_path = Path(args.calibration or project / "configs" / "cameras.yaml")

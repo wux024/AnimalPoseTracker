@@ -62,7 +62,7 @@ from animalposetracker.analysis.commands.render import run as render
 
 pose2d(["--config", "configs/engine.yaml", "--clips", "hand_0", "--render-2d"])
 filters("2d", ["--config", "configs/engine.yaml", "--method", "savgol", "--window", "5"])
-pose3d(["--config", "configs/engine.yaml", "--filtered", "--render-3d"])
+pose3d(["--config", "configs/engine.yaml", "--render-3d"])   # smoothed input follows common.filtered_2d
 angles(["--config", "configs/engine.yaml"])
 render("3d", ["--config", "configs/engine.yaml", "--clips", "hand_0"])
 ```

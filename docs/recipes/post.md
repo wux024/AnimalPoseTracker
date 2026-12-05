@@ -9,7 +9,7 @@ re-triangulation happen without re-decoding the videos.
 ```bash
 animalpose-cli pose2d              # every video under sources/videos
 animalpose-cli filter-2d           # optional smoothing
-animalpose-cli pose3d --filtered   # triangulate the smoothed tables
+animalpose-cli pose3d              # smoothed input: common.filtered_2d in configs/analysis.yaml
 ```
 
 `pose2d` writes one row per frame and instance: `source, frame, instance, bbox_*, score,
