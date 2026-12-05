@@ -5,17 +5,22 @@ and this mirrors that: prediction writes a table, a separate command smooths it.
 and 3D tables have the same shape -- one row per frame and instance, one column per
 quantity -- so one implementation serves both.
 
-Rows are smoothed per ``(source, instance)`` group: that is the trajectory. Placeholder rows
-(``instance = -1``, written for frames without a detection) are left untouched, and gaps
-inside a real track are interpolated only to inform the filter, then restored to NaN.
+The table is read once into a ``(rows, columns)`` float matrix. Smoothing then runs along
+the time axis of one trajectory at a time: ``savgol_filter(..., axis=0)`` filters every
+column in one call, and the median path pads with zeros and takes a sliding median, which
+is what ``scipy.signal.medfilt`` does column by column. Placeholder rows (``instance = -1``,
+written for frames without a detection) are left untouched, and gaps inside a real track
+are interpolated only to inform the filter, then restored to NaN.
+
+Only two things stay per-column: the interpolation of gaps (``np.interp`` takes one series
+at a time) and the parse of a column that refuses to be numbers, which is left as written.
 """
 
 from __future__ import annotations
 
 import csv
-import math
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
 
@@ -24,34 +29,125 @@ _VALUE_PREFIXES = ("kp", "bbox_")
 _VALUE_NAMES = ("score",)
 
 
-def _smooth_series(values: np.ndarray, method: str, window: int, polyorder: int) -> np.ndarray:
-    """Smooth one column; NaN positions stay NaN, short series pass through."""
-    from scipy.signal import medfilt, savgol_filter
+def _is_value_column(name: str) -> bool:
+    return name.startswith(_VALUE_PREFIXES) or name in _VALUE_NAMES
 
-    finite = np.isfinite(values)
-    if finite.sum() < 3:
-        return values
-    filled = values.astype(float).copy()
-    if not finite.all():
-        indices = np.arange(len(values))
-        filled[~finite] = np.interp(indices[~finite], indices[finite], values[finite])
 
+def _window_for(length: int, window: int) -> int:
+    """The odd kernel the series can actually take, or 0 when it is too short to filter."""
     size = max(3, int(window))
     if size % 2 == 0:
         size += 1
-    if size >= len(values):
-        size = len(values) if len(values) % 2 == 1 else len(values) - 1
-    if size < 3:
-        return values
+    if size >= length:
+        size = length if length % 2 == 1 else length - 1
+    return size if size >= 3 else 0
+
+
+def _smooth_block(block: np.ndarray, method: str, window: int, polyorder: int) -> np.ndarray:
+    """Smooth a ``(frames, columns)`` block along time; NaN positions stay NaN.
+
+    Columns with fewer than three finite values pass through untouched, which is what the
+    per-column implementation did: there is nothing to fit.
+    """
+    from scipy.signal import savgol_filter
+
+    finite = np.isfinite(block)
+    usable = finite.sum(axis=0) >= 3
+    if not usable.any():
+        return block
+
+    smoothed = block.copy()
+    working = smoothed[:, usable]
+    size = _window_for(working.shape[0], window)
+    if size == 0:
+        return block
+
+    # Interpolate the gaps so the filter sees a continuous series; the positions are
+    # restored to NaN afterwards. np.interp is one series at a time, hence the loop.
+    column_mask = finite[:, usable]
+    if not column_mask.all():
+        positions = np.arange(working.shape[0])
+        for column in range(working.shape[1]):
+            present = column_mask[:, column]
+            if present.all():
+                continue
+            working[~present, column] = np.interp(
+                positions[~present], positions[present], working[present, column]
+            )
 
     if method == "median":
-        smoothed = medfilt(filled, kernel_size=size)
+        # scipy.signal.medfilt zero-pads and then takes a sliding median; the sliding
+        # window makes that explicit so the whole block goes through one call.
+        pad = size // 2
+        padded = np.pad(working, ((pad, pad), (0, 0)), mode="constant", constant_values=0.0)
+        windows = np.lib.stride_tricks.sliding_window_view(padded, size, axis=0)
+        filtered = np.median(windows, axis=-1)
     else:
         order = max(1, min(int(polyorder), size - 1))
-        smoothed = savgol_filter(filled, window_length=size, polyorder=order)
-    smoothed = np.asarray(smoothed, dtype=float)
-    smoothed[~finite] = np.nan
+        filtered = savgol_filter(working, window_length=size, polyorder=order, axis=0)
+
+    filtered = np.asarray(filtered, dtype=float)
+    filtered[~column_mask] = np.nan
+    smoothed[:, usable] = filtered
     return smoothed
+
+
+def _read_rows(source: Path) -> Tuple[List[str], List[List[str]]]:
+    with source.open("r", encoding="utf-8", newline="") as handle:
+        reader = csv.reader(handle)
+        fields = next(reader, [])
+        return fields, [row for row in reader]
+
+
+def _value_matrix(rows: Sequence[Sequence[str]], positions: Sequence[int]) -> Tuple[np.ndarray, np.ndarray]:
+    """The value columns as floats, plus a mask saying which columns parsed cleanly.
+
+    A column that refuses to parse stays exactly as it was written -- the old code skipped
+    such a column too, and it may be a hand-edited note rather than a measurement.
+    """
+    numbers = np.full((len(rows), len(positions)), np.nan, dtype=float)
+    parsed = np.zeros(len(positions), dtype=bool)
+    for slot, column in enumerate(positions):
+        cells = [row[column] if column < len(row) else "" for row in rows]
+        try:
+            numbers[:, slot] = np.array(
+                [cell if cell else "nan" for cell in cells], dtype=float
+            )
+            parsed[slot] = True
+        except ValueError:
+            continue
+    return numbers, parsed
+
+
+def _track_groups(
+    rows: Sequence[Sequence[str]], index: Dict[str, int]
+) -> Dict[Tuple[str, str], List[int]]:
+    """Row indices per trajectory, sorted by frame; placeholder rows stay out."""
+    source_at = index.get("source")
+    instance_at = index.get("instance")
+    frame_at = index.get("frame")
+    grouped: Dict[Tuple[str, str], List[int]] = {}
+    for position, row in enumerate(rows):
+        source = row[source_at] if source_at is not None and source_at < len(row) else ""
+        instance = row[instance_at] if instance_at is not None and instance_at < len(row) else ""
+        if instance in ("-1", ""):
+            continue
+        grouped.setdefault((source, instance), []).append(position)
+
+    if frame_at is not None:
+        for positions in grouped.values():
+            positions.sort(
+                key=lambda item: float(rows[item][frame_at] or 0)
+                if frame_at < len(rows[item]) else 0
+            )
+    return grouped
+
+
+def _formatted_text(numbers: np.ndarray) -> np.ndarray:
+    """``%.6f`` for every finite cell, an empty string otherwise."""
+    text = np.char.mod("%.6f", numbers)
+    text[~np.isfinite(numbers)] = ""
+    return text
 
 
 def filter_table(
@@ -69,41 +165,40 @@ def filter_table(
     if method not in {"median", "savgol"}:
         raise ValueError(f"method must be median or savgol, got {method!r}")
 
-    with source.open("r", encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        fields = list(reader.fieldnames or [])
-        rows = list(reader)
-
-    value_columns = [
-        name for name in fields
-        if name.startswith(_VALUE_PREFIXES) or name in _VALUE_NAMES
-    ]
-    if not value_columns:
+    fields, rows = _read_rows(source)
+    if not fields:
         raise ValueError(f"{source} has no value columns to smooth")
 
-    grouped: Dict[Tuple[str, str], List[Dict[str, str]]] = {}
-    for row in rows:
-        key = (row.get("source", ""), row.get("instance", ""))
-        grouped.setdefault(key, []).append(row)
+    positions = [position for position, name in enumerate(fields) if _is_value_column(name)]
+    if not positions:
+        raise ValueError(f"{source} has no value columns to smooth")
 
-    for (_, instance), group in grouped.items():
-        if instance in ("-1", ""):
-            continue  # placeholder row for a frame without a detection
-        group.sort(key=lambda item: int(float(item.get("frame") or 0)))
-        for column in value_columns:
-            try:
-                values = np.array([float(item.get(column) or "nan") for item in group], dtype=float)
-            except ValueError:
-                continue
-            smoothed = _smooth_series(values, method, window, polyorder)
-            for item, value in zip(group, smoothed):
-                item[column] = "" if not math.isfinite(float(value)) else f"{float(value):.6f}"
+    numbers, parsed = _value_matrix(rows, positions)
+    index = {name: position for position, name in enumerate(fields)}
+    touched = np.zeros(len(rows), dtype=bool)
+    columns = np.arange(len(positions))
 
+    for positions_of_track in _track_groups(rows, index).values():
+        chosen = np.asarray(positions_of_track, dtype=int)
+        block = numbers[np.ix_(chosen, columns)]
+        numbers[np.ix_(chosen, columns)] = _smooth_block(block, method, window, polyorder)
+        touched[chosen] = True
+
+    text = _formatted_text(numbers)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with destination.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(rows)
+        writer = csv.writer(handle)
+        writer.writerow(fields)
+        for position, row in enumerate(rows):
+            if not touched[position]:
+                writer.writerow(row)
+                continue
+            updated = list(row)
+            updated.extend([""] * (len(fields) - len(updated)))
+            for slot, column in enumerate(positions):
+                if parsed[slot]:
+                    updated[column] = text[position, slot]
+            writer.writerow(updated)
     return len(rows)
 
 

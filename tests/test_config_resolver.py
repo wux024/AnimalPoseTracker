@@ -40,12 +40,16 @@ MODEL_YAML = {
 }
 
 
-def _make_project(temporary: str, runtime: dict | None = None, legacy: bool = False) -> Path:
+def _make_project(temporary: str, runtime: dict | None = None,
+                  analysis: dict | None = None) -> Path:
     root = Path(temporary)
     (root / "configs").mkdir(parents=True, exist_ok=True)
     (root / "project.yaml").write_text(yaml.safe_dump(PROJECT_YAML), encoding="utf-8")
-    name = "other.yaml" if legacy else "runtime.yaml"
-    (root / "configs" / name).write_text(yaml.safe_dump(runtime or {}), encoding="utf-8")
+    (root / "configs" / "build.yaml").write_text(yaml.safe_dump(runtime or {}), encoding="utf-8")
+    if analysis is not None:
+        (root / "configs" / "analysis.yaml").write_text(
+            yaml.safe_dump(analysis), encoding="utf-8"
+        )
     (root / "configs" / "dataset.yaml").write_text(yaml.safe_dump(DATASET_YAML), encoding="utf-8")
     (root / "configs" / "model.yaml").write_text(yaml.safe_dump(MODEL_YAML), encoding="utf-8")
     return root
@@ -88,27 +92,41 @@ class ResolverTests(unittest.TestCase):
 
     def test_partial_project_section_merges_deeply(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"pose2d": {"pose_filter": {"method": "savgol"}}})
-            resolved = resolve_scopes(root, ("pose2d",))
+            root = _make_project(
+                temporary,
+                {"train": {"training": {"batch_size": 8}}},
+            )
+            resolved = resolve_scopes(root, ("train",))
 
-        self.assertEqual(resolved.value("pose2d.pose_filter.method"), "savgol")
+        self.assertEqual(resolved.value("train.training.batch_size"), 8)
         # The sibling keys of the same mapping block keep their defaults.
-        self.assertEqual(resolved.value("pose2d.pose_filter.window_length"), 5)
-        self.assertEqual(resolved.value("pose2d.confidence"), 0.25)
+        self.assertEqual(resolved.value("train.training.image_size"), 640)
+        self.assertEqual(resolved.value("train.training.epochs"), 1000)
 
-    def test_legacy_project_is_refused_by_name(self):
+    def test_the_analysis_file_is_merged_into_the_same_tree(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"application": {"format": "onnx"}}, legacy=True)
-            with self.assertRaises(ConfigFormatError) as raised:
-                resolve_scopes(root, ("export",))
+            root = _make_project(
+                temporary,
+                {"common": {"device": "cpu"}},
+                analysis={"pose2d": {"confidence": 0.4}},
+            )
+            resolved = resolve_scopes(root, ("common", "pose2d"))
 
-        self.assertIn("runtime.yaml", str(raised.exception))
-        self.assertIn("other.yaml", str(raised.exception))
+        self.assertEqual(resolved.value("common.device"), "cpu")
+        self.assertEqual(resolved.value("pose2d.confidence"), 0.4)
+        self.assertEqual(resolved.value("pose2d.iou"), 0.7)
 
-    def test_missing_runtime_file_is_refused(self):
+    def test_a_scope_in_both_files_is_refused(self):
+        with TemporaryDirectory() as temporary:
+            root = _make_project(temporary, {"pose2d": {"confidence": 0.4}},
+                                 analysis={"pose2d": {"iou": 0.5}})
+            with self.assertRaises(ConfigFormatError):
+                resolve_scopes(root, ("pose2d",))
+
+    def test_missing_build_file_is_refused(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
-            (root / "configs" / "runtime.yaml").unlink()
+            (root / "configs" / "build.yaml").unlink()
             with self.assertRaises(ConfigFormatError):
                 resolve_scopes(root, ("export",))
 
@@ -156,46 +174,48 @@ class ResolverTests(unittest.TestCase):
 
     def test_nested_for_rebuilds_mapping_blocks(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {"pose2d": {"pose_filter": {"method": "savgol"}}})
-            resolved = resolve_scopes(root, ("pose2d",))
+            root = _make_project(
+                temporary,
+                {"train": {"training": {"batch_size": 8}}},
+            )
+            resolved = resolve_scopes(root, ("train",))
 
-        predict_tree = resolved.nested_for("pose2d")
-        self.assertEqual(predict_tree["pose_filter"]["method"], "savgol")
-        self.assertEqual(predict_tree["pose_filter"]["window_length"], 5)
-        self.assertIsInstance(predict_tree["tracking"], dict)
-        self.assertFalse(predict_tree["tracking"]["enabled"])
-        self.assertEqual(predict_tree["confidence"], 0.25)
+        tree = resolved.nested_for("train")
+        self.assertEqual(tree["training"]["batch_size"], 8)
+        self.assertEqual(tree["training"]["image_size"], 640)
+        self.assertIsInstance(tree["training"], dict)
+        self.assertIsInstance(tree["training"], dict)
 
     def test_registered_train_keys_point_at_real_defaults(self):
         # A key's group decides where a command-line override lands; if the
         # group disagrees with the defaults tree, the profile default silently
         # re-decides the value. Pin the alignment for every registered key.
         from animalposetracker.config.defaults import default_subtree
-        from animalposetracker.training.profiles import train_key_targets
+        from animalposetracker.build.training.profiles import train_key_targets
 
-        tree = default_subtree("train")
+        # Each project carries one model's flat profile; a key must exist in the model
+        # that owns it, so both recipes are checked.
+        trees = [default_subtree("train", model) for model in ("AnimalRTPose", "AnimalViTPose")]
 
         def exists(parts):
-            node = tree
-            for part in parts:
-                if not isinstance(node, dict) or part not in node:
-                    return False
-                node = node[part]
-            return True
+            for tree in trees:
+                node = tree
+                found = True
+                for part in parts:
+                    if not isinstance(node, dict) or part not in node:
+                        found = False
+                        break
+                    node = node[part]
+                if found:
+                    return True
+            return False
 
         missing = []
         for key, path in train_key_targets("AnimalRTPose").items():
             if key in ("model", "data"):
                 continue  # derived from the project structure, never stored
             parts = path.split(".")[1:]
-            if parts[0] == "models":
-                candidates = [
-                    ["models", model, *parts[2:]]
-                    for model in ("AnimalRTPose", "AnimalViTPose")
-                ]
-            else:
-                candidates = [parts]
-            if not any(exists(candidate) for candidate in candidates):
+            if not exists(parts):
                 missing.append(path)
         self.assertEqual(missing, [])
 
@@ -211,31 +231,24 @@ class ResolverTests(unittest.TestCase):
 
         self.assertEqual(resolved.changed_from_defaults(), {"export.format": "onnx"})
 
-    def test_train_profiles_merge_per_model(self):
+    def test_project_training_values_win_over_the_model_defaults(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(
                 temporary,
-                {"train": {"models": {"AnimalViTPose": {"training": {"epochs": 300}}}}},
+                {"train": {"training": {"epochs": 300}}},
             )
             resolved = resolve_scopes(root, ("train",))
 
-        self.assertEqual(
-            resolved.value("train.models.AnimalRTPose.training.epochs"), 1000
-        )
-        self.assertEqual(
-            resolved.value("train.models.AnimalViTPose.training.epochs"), 300
-        )
-        self.assertEqual(resolved.source("train.models.AnimalViTPose.training.epochs"), "project")
-        # The other model's profile is untouched by the override.
-        self.assertEqual(
-            resolved.source("train.models.AnimalRTPose.training.epochs"), "default"
-        )
+        self.assertEqual(resolved.value("train.training.epochs"), 300)
+        self.assertEqual(resolved.source("train.training.epochs"), "project")
+        # A key the project never touched still comes from the model's flat profile.
+        self.assertEqual(resolved.source("train.training.batch_size"), "default")
 
     def test_project_dir_accepts_directory_or_file(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary)
             self.assertEqual(project_dir_from(root), root.resolve())
-            self.assertEqual(project_dir_from(root / "configs" / "runtime.yaml"), root.resolve())
+            self.assertEqual(project_dir_from(root / "configs" / "build.yaml"), root.resolve())
 
 
 class WriterTests(unittest.TestCase):
@@ -251,15 +264,25 @@ class WriterTests(unittest.TestCase):
         self.assertEqual(resolved.value("export.opset"), 17)  # not written back: default applies
         self.assertEqual(resolved.value("pose2d.iou"), 0.5)  # the other section survived
 
-    def test_writer_refuses_legacy_projects(self):
+    def test_the_writer_puts_each_scope_in_its_own_file(self):
         with TemporaryDirectory() as temporary:
-            root = _make_project(temporary, {}, legacy=True)
-            with self.assertRaises(ConfigFormatError):
-                write_scope(root, "export", {"format": "onnx"})
+            root = _make_project(temporary, {"common": {"device": "cpu"}})
+            write_scope(root, "export", {"format": "onnx"})
+            write_scope(root, "pose2d", {"confidence": 0.4})
+
+            build = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8"))
+            analysis = yaml.safe_load(
+                (root / "configs" / "analysis.yaml").read_text(encoding="utf-8")
+            )
+
+        self.assertEqual(build["export"]["format"], "onnx")
+        self.assertEqual(build["common"]["device"], "cpu")
+        self.assertEqual(analysis["pose2d"]["confidence"], 0.4)
+        self.assertNotIn("pose2d", build)
 
 
 class RuntimeContextTests(unittest.TestCase):
-    def test_context_assembles_from_runtime_yaml(self):
+    def test_context_assembles_from_the_two_files(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary, {"export": {"format": "onnx"}})
             config, context = load_project_runtime_context(root)
@@ -301,10 +324,10 @@ class PersistOverridesTests(unittest.TestCase):
     def test_records_dotted_path_and_keeps_siblings(self):
         with TemporaryDirectory() as temporary:
             root = _make_project(temporary, runtime={"train": {"epochs": 10}})
-            persist_overrides(root, {"train.models.AnimalRTPose.training.image_size": 192})
-            tree = yaml.safe_load((root / "configs" / "runtime.yaml").read_text(encoding="utf-8"))
+            persist_overrides(root, {"train.training.image_size": 192})
+            tree = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8"))
 
-        self.assertEqual(tree["train"]["models"]["AnimalRTPose"]["training"]["image_size"], 192)
+        self.assertEqual(tree["train"]["training"]["image_size"], 192)
         self.assertEqual(tree["train"]["epochs"], 10)
 
     def test_skips_run_scoped_keys(self):
@@ -313,7 +336,7 @@ class PersistOverridesTests(unittest.TestCase):
             result = persist_overrides(
                 root, {"common.project": "results/x"}, skip=("common.project",)
             )
-            tree = yaml.safe_load((root / "configs" / "runtime.yaml").read_text(encoding="utf-8")) or {}
+            tree = yaml.safe_load((root / "configs" / "build.yaml").read_text(encoding="utf-8")) or {}
 
         self.assertIsNone(result)
         self.assertNotIn("project", tree.get("common", {}))

@@ -14,7 +14,7 @@ The template lists every key with its default, commented out. Uncomment what you
 command-line flags win over the file. Two keys matter most:
 
 ```yaml
-poser_weights: results/export/best.onnx   # the exported pose artifact
+poser_weights: build/export/best.onnx   # the exported pose artifact
 source: 0                                  # camera index, video file, or stream URL
 ```
 
@@ -29,30 +29,29 @@ source: 0                                  # camera index, video file, or stream
 Smoke-test any source without committing to a full run:
 
 ```bash
-animalpose-cli infer --poser-weights results/export/best.onnx \
+animalpose-cli infer --poser-weights build/export/best.onnx \
     --source 0 --max-frames 30 --records smoke.json
 ```
 
 ## Tracking and filtering live
 
 ```bash
-animalpose-cli infer --poser-weights results/export/best.onnx --source 0 \
+animalpose-cli infer --poser-weights build/export/best.onnx --source 0 \
     --tracker bytetrack --records live.json
 ```
 
 Tracking attaches a `track_id` per detection while the stream runs. Boxes and trails are
 coloured by identity, so one animal keeps one colour. `--trail-length N` draws the last N
 box centres of each tracked identity as a trail under the box (`0`, the default, draws
-nothing; the flag needs `--tracker`). Filtering is different:
-it runs **after the stream ends**, smoothing each track over the recorded sequence:
+nothing; the flag needs `--tracker`). The run writes raw records and nothing else:
 
 ```bash
-animalpose-cli infer --poser-weights results/export/best.onnx --source 0 \
-    --tracker bytetrack --pose-filter savgol --records live.json
+animalpose-cli infer --poser-weights build/export/best.onnx --source 0 \
+    --tracker bytetrack --records live.json
 ```
 
-`--pose-filter` without `--tracker` is refused — the smoother needs track IDs to know which
-detections belong together.
+Smoothing belongs to the offline tables (`filter-2d`), which read a CSV written by `pose2d`;
+the live engine does not filter its own output.
 
 ## Stage timings
 

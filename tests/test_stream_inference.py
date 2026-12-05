@@ -87,22 +87,6 @@ class StreamTrackingTests(unittest.TestCase):
         restarted = pipeline.track_frame(frame, 0)
         self.assertEqual(restarted[0]["track_id"], 1)
 
-    def test_tracked_records_feed_temporal_filter(self):
-        from animalposetracker.postprocessing.workflows import filter_tracked_video_records
-
-        pipeline = self._make_pipeline("bytetrack")
-        frame = np.zeros((40, 40, 3), dtype=np.uint8)
-        records = [
-            {"frame": index, "predictions": pipeline.track_frame(frame, index)}
-            for index in range(4)
-        ]
-        filtered = filter_tracked_video_records(
-            records, method="median", window_length=3, polyorder=1
-        )
-        self.assertEqual(len(filtered), 4)
-        self.assertEqual(filtered[0]["predictions"][0]["track_id"], 1)
-
-
 class OutputNormalizationTests(unittest.TestCase):
     def test_single_array_is_assigned_configured_name(self):
         result = normalize_output_tensors(np.ones((1, 2)), ("predictions",))
@@ -193,15 +177,24 @@ class RuntimeOutputAdapterTests(unittest.TestCase):
         result = coreml.inference_named_outputs(np.zeros((1, 3, 4, 4), dtype=np.float32))
         self.assertEqual(list(result), ["simcc_x", "simcc_y"])
 
+    @unittest.skipUnless(
+        hasattr(__import__("animalposetracker.inference.utils", fromlist=["do_inference"]), "do_inference"),
+        "TensorRT runtime is not installed in this environment",
+    )
     def test_tensorrt_flat_outputs_are_reshaped_to_engine_tensor_shape(self):
+        import types
+
         engine = self._make_engine("TensorRT", object(), ("dets", "pred_kpts"))
         engine._runtime_output_shapes = {
             "dets": (1, 2, 1),
             "pred_kpts": (1, 2, 1),
         }
-        with patch.object(
-            engine,
-            "inference_tensorrt",
+        engine.inputs = [types.SimpleNamespace(host=None)]
+        engine.context = None
+        engine.bindings = None
+        engine.stream = None
+        with patch(
+            "animalposetracker.inference.utils.do_inference",
             return_value=[np.asarray([1.0, 2.0]), np.asarray([3.0, 4.0])],
         ):
             result = engine.inference_named_outputs(

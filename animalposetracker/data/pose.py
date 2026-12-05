@@ -18,8 +18,8 @@ import torch
 from torch.utils.data import DataLoader, Dataset
 from torch.utils.data.distributed import DistributedSampler
 
-from .augment import PoseAugment
-from .coco import load_coco_pose_index
+from animalposetracker.data.augment import PoseAugment
+from animalposetracker.data.coco import load_coco_pose_index
 from animalposetracker.preprocessing.letterbox import letterbox_image
 from animalposetracker.preprocessing.letterbox_core import (
     PAD_VALUE,

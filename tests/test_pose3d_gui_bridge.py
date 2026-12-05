@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from animalposetracker.pose3d.gui_bridge import (
+from animalposetracker.analysis.pose3d.paths import (
     build_calibrate_command,
     build_export_command,
     build_pose3d_command,
@@ -48,9 +48,9 @@ class CameraListTests(unittest.TestCase):
             root = Path(temporary)
             self._write(root, {"cameras": {"camA": {}, "camB": {}}})
             views = default_views(root)
-            self.assertEqual(views["camA"].name, "*_camA-2d-unfiltered.csv")
+            self.assertEqual(views["camA"].name, "*_camA.csv")
             self.assertEqual(prediction_path(root, "camA", filtered=True).name,
-                             "*_camA-2d-filtered.csv")
+                             "*_camA.csv")
 
 
 class CalibrateCommandTests(unittest.TestCase):

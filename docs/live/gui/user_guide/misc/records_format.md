@@ -1,6 +1,6 @@
 # The records file
 
-Every inference run writes `results/inference/records.json`. It is the run's result: the video
+Every inference run writes `build/inference/records.json`. It is the run's result: the video
 is a rendering of it, not the other way round.
 
 ## Schema
@@ -46,17 +46,19 @@ is a rendering of it, not the other way round.
 ```python
 import json
 
-records = json.load(open("results/inference/records.json"))
+with open("build/inference/records.json") as handle:
+    records = [json.loads(line) for line in handle if line.strip()]
 for entry in records:
     for instance in entry["predictions"]:
         points = instance["keypoints"]
 ```
 
-The shape is the same one `predict` writes for `hand_0_camA-2d-unfiltered.csv`, which is why the tracking and
-filtering stages can read either: they take records, not frames.
+The file is one JSON object per line, in the order the frames arrived: a run that is still going
+leaves a readable file behind, and a reader can follow it live.
 
-## Filtering the records
+The shape is the same one `predict` writes for `analysis/pose2d/unfiltered/hand_0_camA.csv`, which is why the tracking stages can read either: they take records, not frames.
 
-`--pose-filter` writes a sibling file with the smoothed keypoints, leaving `records.json`
-untouched. That is the point of keeping records as data: a filter is a lens over them, not a
-destructive pass.
+## Smoothing the records
+
+The records are plain data, so smoothing is a separate pass: write them out, then run
+`filter-2d` on the table. Nothing in the run overwrites `records.json`.

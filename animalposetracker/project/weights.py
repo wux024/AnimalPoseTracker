@@ -4,7 +4,6 @@ import os
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Union
 import yaml
 
 class _GoogleDriveConfirmationParser(HTMLParser):
@@ -92,9 +91,7 @@ def _download_google_drive_checkpoint(url, destination) -> None:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
 
-from datetime import datetime
 from pathlib import Path
-from typing import Union
 import os
 import tempfile
 
@@ -107,7 +104,7 @@ class ProjectWeightsMixin:
         Detects if a pre-trained model is available for the current project.
         If so, it updates the "pretrain" parameter in the "other" config.
         """
-        pretrained = self.get_runtime_value("train.runtime.pretrained")
+        pretrained = self.get_runtime_value("train.run.pretrained")
         if not pretrained:
             return
 
@@ -144,7 +141,7 @@ class ProjectWeightsMixin:
                         pretrained_urls = (yaml.safe_load(stream) or {}).get("pretrained_urls", {})
             url = pretrained_urls.get(str(model_scale).lower())
             if url is None:
-                self.set_runtime_value("train.runtime.pretrained", False)
+                self.set_runtime_value("train.run.pretrained", False)
                 self.save_configs("runtime")
                 return
             try:
@@ -155,42 +152,71 @@ class ProjectWeightsMixin:
                     f"Failed to download AnimalRTPose-{model_scale} pretrained weights from {url}: {exc}"
                 ) from exc
 
-        self.set_runtime_value("train.runtime.pretrained", str(weights_path))
+        self.set_runtime_value("train.run.pretrained", str(weights_path))
         self.save_configs("runtime")
 
-    def _resolve_project_weights(self, allow_onnx: bool = False) -> Path:
-        """Use an explicitly selected checkpoint or the configured best checkpoint."""
-        selected_model = Path(str(self.get_runtime_value("common.selected_weights") or "")).expanduser()
-        if selected_model.suffix.lower() in {".pt", ".pth"}:
-            return (selected_model if selected_model.is_absolute()
-                    else self._project_path / selected_model).resolve()
-        if allow_onnx and selected_model.suffix.lower() == ".onnx":
-            return (selected_model if selected_model.is_absolute()
-                    else self._project_path / selected_model).resolve()
-        if selected_model.suffix.lower() not in {"", ".yaml", ".yml"}:
-            raise ValueError(
-                "Native project evaluation, prediction and export require a PyTorch .pt/.pth checkpoint"
-            )
+    @property
+    def weights_dir(self) -> Path:
+        """Where checkpoints live: ``build/train/weights`` inside the project."""
+        return self._project_path / "build" / "train" / "weights"
 
-        run_root = Path(self.get_runtime_value("common.project", "results")).expanduser()
-        if not run_root.is_absolute():
-            run_root = self._project_path / run_root
-        run_name = str(self.get_runtime_value("common.name", "train"))
-        return (run_root / run_name / "weights" / "best.pt").resolve()
+    @property
+    def weights_selection_file(self) -> Path:
+        """The GUI's pick, kept next to the checkpoints instead of in the configuration.
 
-    def _resolve_project_prediction_model(self) -> Union[Path, str]:
+        A path in ``build.yaml`` outlives its meaning the moment the project moves to another
+        machine; a one-line file under the weights directory moves with them.
+        """
+        return self._project_path / "build" / "weights" / "selected.txt"
+
+    def select_weights(self, path) -> None:
+        """Record the checkpoint the GUI picked (accepts an absolute path or one under the project)."""
+        target = self.weights_selection_file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(str(path), encoding="utf-8")
+
+    def _resolve_project_weights(self) -> Path:
+        """The checkpoint this project should evaluate, predict or export with."""
+        selection = self.weights_selection_file
+        if selection.is_file():
+            text = selection.read_text(encoding="utf-8").strip()
+            if text:
+                chosen = Path(text).expanduser()
+                if not chosen.is_absolute():
+                    chosen = self._project_path / chosen
+                if chosen.suffix.lower() != ".pt":
+                    raise ValueError(
+                        "Native project evaluation, prediction and export require a .pt checkpoint"
+                    )
+                if chosen.is_file():
+                    return chosen.resolve()
+
+        for name in ("best.pt", "last.pt"):
+            candidate = self.weights_dir / name
+            if candidate.is_file():
+                return candidate.resolve()
+        checkpoints = sorted(self.weights_dir.glob("*.pt")) if self.weights_dir.is_dir() else []
+        if len(checkpoints) == 1:
+            return checkpoints[0].resolve()
+        raise FileNotFoundError(
+            f"No checkpoint to use: {self.weights_selection_file} is empty and {best} does not exist"
+        )
+
+    def _resolve_project_prediction_model(self):
         """Resolve a native checkpoint or an exported model artifact for project prediction."""
-        selected_value = str(self.get_runtime_value("common.selected_weights") or "").strip()
-        if selected_value.startswith(("http://", "grpc://")):
-            return selected_value
-        selected_model = Path(selected_value).expanduser()
-        model_path = (
-            selected_model if selected_model.is_absolute()
-            else self._project_path / selected_model
-        ).resolve()
+        selection = self.weights_selection_file
+        value = selection.read_text(encoding="utf-8").strip() if selection.is_file() else ""
+        if value.startswith(("http://", "grpc://")):
+            return value
+        if not value:
+            return self._resolve_project_weights()
+        model_path = Path(value).expanduser()
+        if not model_path.is_absolute():
+            model_path = self._project_path / model_path
+        model_path = model_path.resolve()
         if model_path.is_dir():
             return model_path
-        if selected_model.suffix.lower() in {"", ".yaml", ".yml"}:
+        if model_path.suffix.lower() in {"", ".yaml", ".yml"}:
             return self._resolve_project_weights()
         if not model_path.exists():
             raise FileNotFoundError(f"Configured prediction model does not exist: {model_path}")

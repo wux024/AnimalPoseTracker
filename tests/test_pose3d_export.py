@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from animalposetracker.pose3d.export import (
+from animalposetracker.analysis.pose3d.export import (
     iter_rows,
     load_poses,
     run,
@@ -122,7 +122,7 @@ class FileTests(unittest.TestCase):
             (project / "results" / "pose3d" / "poses3d.json").write_text(
                 json.dumps(_payload()), encoding="utf-8"
             )
-            self.assertEqual(run(["--config", str(project / "configs" / "runtime.yaml"), "--filtered"]), 1)
+            self.assertEqual(run(["--config", str(project / "configs" / "build.yaml"), "--filtered"]), 1)
 
 
 if __name__ == "__main__":

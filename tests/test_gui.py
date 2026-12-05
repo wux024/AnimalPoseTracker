@@ -24,7 +24,7 @@ from animalposetracker.postprocessing.output_decoders import (
     PoseOutputConfig,
     decode_pose_outputs,
 )
-from animalposetracker.postprocessing.workflows import filter_tracked_video_records
+
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -45,20 +45,20 @@ try:
     from PySide6.QtCore import Qt, QSize
 
     from animalposetracker.gui.annotatorpage import AnnotatorPage
-    from animalposetracker.gui.createnewprojectpage import CreateNewProjectPage
+    from animalposetracker.gui.createanalysisprojectpage import CreateAnalysisProjectPage
     from animalposetracker.gui.inferencerpage import InferencerPage
     from animalposetracker.gui.mainpage import AnimalPoseTrackerPage, SplashScreen
-    from animalposetracker.gui.publicdatasetsprojectpage import PublicDatasetProjectPage
+    from animalposetracker.gui.createmodelonlyprojectpage import CreateModelOnlyProjectPage
     from animalposetracker.gui.utils import AnnotationTarget
     from animalposetracker.gui import WindowFactory
     from animalposetracker.utils import VideoReaderThread, VideoWriterThread
 except ImportError:  # pragma: no cover - depends on the optional gui extra
     QApplication = None
     AnnotatorPage = None
-    CreateNewProjectPage = None
+    CreateAnalysisProjectPage = None
     InferencerPage = None
     AnimalPoseTrackerPage = None
-    PublicDatasetProjectPage = None
+    CreateModelOnlyProjectPage = None
     AnnotationTarget = None
     WindowFactory = None
     SplashScreen = None
@@ -105,7 +105,7 @@ class NewProjectFormTests(unittest.TestCase):
 
     def test_form_inputs_reach_dataset_yaml(self):
         with tempfile.TemporaryDirectory() as temporary:
-            page = CreateNewProjectPage()
+            page = CreateAnalysisProjectPage()
             page.ProjectConfig.setText("formprobe")
             page.WorkerConfig.setText("wux")
             page.LocationPathDisplay.setText(temporary)
@@ -126,17 +126,16 @@ class NewProjectFormTests(unittest.TestCase):
         self.assertEqual(model["kpt_shape"], [6, 3])
         self.assertEqual(model["nc"], 2)
 
-    def test_the_form_offers_an_opt_in_3d_checkbox(self):
-        # 3D is opt-in and only this page offers it; public benchmarks are created from their
-        # own page, which has no such option at all.
-        page = CreateNewProjectPage()
-        self.assertFalse(page.Enable3DReconstruction.isChecked())
-        self.assertIn("3D", page.Enable3DReconstruction.text())
-        self.assertIn("cameras.yaml", page.Enable3DReconstruction.toolTip())
+    def test_the_form_carries_no_separate_analysis_switch(self):
+        # The entry decides: a project created here always has the analysis side, and a
+        # public benchmark (its own page) never does. A second switch only invited them to
+        # disagree, which is exactly what a stale `pose3d` key used to do.
+        page = CreateAnalysisProjectPage()
+        self.assertFalse(hasattr(page, "Enable3DReconstruction"))
 
     def test_closing_the_form_stops_the_pending_debounce(self):
         # A pending debounce used to fire into the closed page.
-        page = CreateNewProjectPage()
+        page = CreateAnalysisProjectPage()
         page.ProjectConfig.setText("probe")
         page.onProjectTextEdited()
         self.assertTrue(page.edit_project_timer.isActive())
@@ -149,7 +148,7 @@ class NewProjectFormTests(unittest.TestCase):
         # Typing into the last row appends a fresh empty one; clearing must take every extra row
         # (and its layout) back out, so the scroll area does not keep reporting rows the manager
         # no longer holds.
-        page = CreateNewProjectPage()
+        page = CreateAnalysisProjectPage()
         manager = page.keypoint_manager
         base = manager.v_layout.count()
 
@@ -528,7 +527,7 @@ class InferencerControlTests(unittest.TestCase):
 class ConfigureTreeTests(unittest.TestCase):
     """The parameter trees must only offer keys the backend actually reads.
 
-    A row whose key is not in the project's runtime.yaml raises the moment it is edited, and a
+    A row whose key is not in the project's build.yaml raises the moment it is edited, and a
     row whose key nothing consumes is a knob that silently does nothing. The trees are generated
     from the key registry's `views` annotations, so only registered keys reach the screen.
     """
@@ -544,23 +543,17 @@ class ConfigureTreeTests(unittest.TestCase):
             "warmup_momentum", "warmup_bias_lr", "nominal_batch_size", "cosine_schedule",
             "amp", "close_mosaic", "seed", "box_loss_weight", "class_loss_weight",
             "distribution_loss_weight", "keypoint_loss_weight", "visibility_loss_weight",
-            "device", "project", "name",
+            "device",
         },
         "EvaluateConfigure": {
             "data", "num_workers", "profile", "plots", "verbose", "single_cls",
             "batch_size", "image_size", "confidence", "iou", "max_det", "agnostic_nms",
-            "device", "project", "name",
+            "device",
         },
         "InferenceConfigure": {
-            "save", "verbose", "batch_size", "image_size", "device", "project", "name",
+            "save", "verbose", "batch_size", "image_size", "device",
             "source", "confidence", "iou", "max_det", "agnostic_nms", "show_conf",
             "show_boxes", "show_skeletons", "line_width", "point_radius",
-            # Grouped rows keep their group-qualified names (the tracking / temporal-filter
-            # blocks in runtime.yaml).
-            "tracking.enabled", "tracking.algorithm", "tracking.with_reid", "tracking.model",
-            "tracking.proximity_thresh", "tracking.appearance_thresh",
-            "pose_filter.method", "pose_filter.window_length", "pose_filter.polyorder",
-            "pose_filter.max_gap",
         },
         # Smaller than the others: only the keys flagged for the export view.
         "ExportConfigure": {
@@ -617,69 +610,24 @@ class ConfigureTreeTests(unittest.TestCase):
                 return item
         raise AssertionError(f"{key} is not in the tree")
 
-    def test_editing_a_nested_row_updates_the_nested_mapping(self):
-        # runtime.yaml holds tracking and pose_filter as mapping blocks, so the rows
-        # address one field of each; writing the row has to land inside the mapping
-        # the pipeline reads.
-        page = AnimalPoseTrackerPage()
-        page.project.runtime_config["pose2d"] = {
-            "tracking": {"enabled": False, "algorithm": "bytetrack"},
-            "pose_filter": {"method": "none", "window_length": 5},
-        }
-        page.initialize_other_config()
-
-        tree = page.InferenceConfigure
-        self.assertEqual(self._row(tree, "tracking.enabled").text(1), "False")
-        self._row(tree, "tracking.enabled").setText(1, "True")
-        self._row(tree, "pose_filter.window_length").setText(1, "9")
-
-        self.assertIs(page.project.runtime_config["pose2d"]["tracking"]["enabled"], True)
-        self.assertEqual(
-            page.project.runtime_config["pose2d"]["pose_filter"]["window_length"], 9
-        )
-
-    def test_the_nested_rows_are_editable_from_the_runtime_snapshot(self):
-        # tracking / pose_filter ship in the runtime snapshot, so their rows are
-        # editable on a fresh project and an edit lands inside the mapping.
-        page = AnimalPoseTrackerPage()
-        page.project.runtime_config["pose2d"] = {
-            "tracking": {"enabled": False, "algorithm": "bytetrack"},
-            "pose_filter": {"method": "none"},
-        }
-        page.initialize_other_config()
-
-        self.assertEqual(page.project.runtime_config["pose2d"]["tracking"]["enabled"], False)
-
-        self._row(page.InferenceConfigure, "tracking.enabled").setText(1, "True")
-        self.assertIs(page.project.runtime_config["pose2d"]["tracking"]["enabled"], True)
-        # A row whose mapping the tree lacks stays locked instead of pretending.
-        page.project.runtime_config["pose2d"].pop("tracking")
-        page.initialize_other_config()
-        self.assertFalse(
-            bool(
-                self._row(page.InferenceConfigure, "tracking.enabled").flags()
-                & Qt.ItemIsEditable
-            )
-        )
-
     def test_a_row_the_project_lacks_is_cleared_and_locked(self):
         # Switching projects: a row the newly opened project does not carry used to keep the
         # previous project's value and stay editable, while an edit to it was discarded on save.
         page = AnimalPoseTrackerPage()
-        training = {"models": {"AnimalRTPose": {"training": {"image_size": 640}}}}
+        training = {"training": {"image_size": 640}}
         page.project.runtime_config["train"] = training
         page.initialize_other_config()
         row = self._row(page.InferenceConfigure, "image_size")
         self.assertEqual(row.text(1), "640")
         self.assertTrue(bool(row.flags() & Qt.ItemIsEditable))
 
-        training["models"]["AnimalRTPose"]["training"].pop("image_size")
+        training["training"].pop("image_size")
         page.initialize_other_config()
         row = self._row(page.InferenceConfigure, "image_size")
         self.assertEqual(row.text(1), "")
         self.assertFalse(bool(row.flags() & Qt.ItemIsEditable))
 
-        training["models"]["AnimalRTPose"]["training"]["image_size"] = 512
+        training["training"]["image_size"] = 512
         page.initialize_other_config()
         row = self._row(page.InferenceConfigure, "image_size")
         self.assertEqual(row.text(1), "512")
@@ -690,9 +638,7 @@ class ConfigureTreeTests(unittest.TestCase):
         page = AnimalPoseTrackerPage()
         # `image_size` is carried by the train profile -> editable; `save` lives in a
         # section this tree does not carry -> stays locked.
-        page.project.runtime_config["train"] = {
-            "models": {"AnimalRTPose": {"training": {"image_size": 640}}}
-        }
+        page.project.runtime_config["train"] = {"training": {"image_size": 640}}
         page.initialize_other_config()
         page.EditInferenceParameters.click()  # "Edit ..." -> edit mode
         self.assertTrue(
@@ -714,11 +660,6 @@ class ConfigureTreeTests(unittest.TestCase):
 
     def test_fixed_set_rows_offer_their_values(self):
         page = AnimalPoseTrackerPage()
-        self.assertEqual(
-            page.configure_choices("tracking.algorithm"),
-            ("bytetrack", "botsort", "ocsort", "deepocsort", "fasttrack", "tracktrack"),
-        )
-        self.assertEqual(page.configure_choices("pose_filter.method"), ("none", "median", "savgol"))
         # `cache` accepts two words besides a bool, so it is listed rather than derived.
         self.assertEqual(page.configure_choices("cache"), ("True", "False", "ram", "disk"))
         # Numbers and paths stay free text.
@@ -727,12 +668,12 @@ class ConfigureTreeTests(unittest.TestCase):
 
     def test_boolean_rows_are_recognised_from_the_config_value(self):
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["pose2d"] = {"tracking": {"enabled": False}}
+        page.project.runtime_config["pose2d"] = {"show_boxes": False}
         page.project.runtime_config["train"] = {
             "models": {"AnimalRTPose": {"training": {"epochs": 10}}}
         }
 
-        self.assertEqual(page.configure_choices("tracking.enabled"), ("True", "False"))
+        self.assertEqual(page.configure_choices("show_boxes"), ("True", "False"))
         self.assertEqual(page.configure_choices("epochs"), ())
 
     def test_rows_that_also_take_text_keep_the_text_editor(self):
@@ -743,13 +684,11 @@ class ConfigureTreeTests(unittest.TestCase):
 
     def test_the_value_column_edits_with_a_dropdown_when_there_are_choices(self):
         page = AnimalPoseTrackerPage()
-        page.project.runtime_config["pose2d"] = {
-            "tracking": {"enabled": True, "algorithm": "bytetrack"}
-        }
+        page.project.runtime_config["pose2d"] = {"show_boxes": True}
         page.initialize_other_config()
         tree = page.InferenceConfigure
 
-        selected = self._editor(page, tree, "tracking.enabled")
+        selected = self._editor(page, tree, "show_boxes")
         self.assertIsInstance(selected, QComboBox)
         self.assertEqual(
             [selected.itemText(index) for index in range(selected.count())], ["True", "False"]
@@ -1026,8 +965,11 @@ class InferencerDecodeTests(unittest.TestCase):
         ):
             page._finalize_cleanup()
 
-            target = Path(temporary) / "results" / "inference" / "records.json"
-            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), page.records)
+            target = Path(temporary) / "build" / "inference" / "records.json"
+            self.assertEqual(
+                [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()],
+                page.records,
+            )
 
     def test_a_run_that_produced_no_records_writes_no_file(self):
         page = self._page()
@@ -1036,10 +978,10 @@ class InferencerDecodeTests(unittest.TestCase):
         ):
             page._finalize_cleanup()
 
-            self.assertFalse((Path(temporary) / "results" / "inference" / "records.json").exists())
+            self.assertFalse((Path(temporary) / "build" / "inference" / "records.json").exists())
 
     def test_tracking_controls_offer_the_cli_algorithms(self):
-        from animalposetracker.tracking.config import ALGORITHMS
+        from animalposetracker.inference.tracking.config import ALGORITHMS
 
         page = self._page()
         self.assertEqual(
@@ -1112,88 +1054,6 @@ class InferencerDecodeTests(unittest.TestCase):
         self.assertIn("mouse: 0.90", labels[0])
         self.assertEqual(" ".join(labels[0].split()[:2]), " ".join(labels[1].split()[:2]))
 
-    def _tracked_page(self, **config):
-        page = self._page(**config)
-        page.tools_enabled()
-        page.EnableTracking.setChecked(True)
-        page._build_tracker()
-        return page
-
-    def _feed(self, page, frames=6):
-        """Feed jittered frames of one target, which is what tracking has to follow."""
-        for index in range(frames):
-            tensor = self._tensor()
-            tensor["predictions"][0, 0, 0] += 0.01 * (index % 2)
-            page._present(np.zeros((480, 640, 3), np.uint8), page._decode(tensor, None))
-
-    def test_the_filter_controls_match_the_command_line_defaults(self):
-        page = self._page()
-
-        # The switch is the on/off, so the method list has no `none` of its own.
-        self.assertFalse(page.EnableFilter.isChecked())
-        self.assertEqual(
-            [page.FilterMethod.itemText(index) for index in range(page.FilterMethod.count())],
-            ["median", "savgol"],
-        )
-        self.assertEqual(page.FilterWindow.value(), 5)
-        self.assertEqual(page.FilterPolyorder.value(), 2)
-        self.assertEqual(page.FilterConfidence.value(), 0.25)
-        self.assertEqual(page.FilterMaxGap.value(), 0)
-
-    def test_the_filter_controls_follow_tracking_and_their_own_switch(self):
-        page = self._page()
-        page.tools_disabled()
-        self.assertFalse(page.EnableFilter.isEnabled())
-
-        page.tools_enabled()
-        # Filtering needs track ids, which only exist while tracking is on.
-        self.assertFalse(page.EnableFilter.isEnabled())
-        page.EnableTracking.setChecked(True)
-        self.assertTrue(page.EnableFilter.isEnabled())
-        # Its own switch decides whether its values matter.
-        self.assertFalse(page.FilterMethod.isEnabled())
-        page.EnableFilter.setChecked(True)
-        self.assertTrue(page.FilterMethod.isEnabled())
-        self.assertTrue(page.FilterWindow.isEnabled())
-        # The polynomial order belongs to Savitzky-Golay.
-        self.assertFalse(page.FilterPolyorder.isEnabled())
-        page.FilterMethod.setCurrentText("savgol")
-        self.assertTrue(page.FilterPolyorder.isEnabled())
-
-    def test_the_filter_produces_what_the_workflow_produces(self):
-        page = self._tracked_page()
-        page.EnableFilter.setChecked(True)
-        page.FilterMethod.setCurrentText("savgol")
-        page.FilterWindow.setValue(3)
-        page.FilterConfidence.setValue(0.5)
-        self._feed(page)
-
-        expected = filter_tracked_video_records(
-            page.records,
-            method="savgol",
-            window_length=3,
-            polyorder=2,
-            confidence_threshold=0.5,
-            max_gap=0,
-        )
-        self.assertEqual(page._final_records(), expected)
-
-    def test_without_the_switch_the_records_are_written_untouched(self):
-        page = self._tracked_page()
-        self._feed(page)
-
-        self.assertIs(page._final_records(), page.records)  # not even copied
-
-    def test_turning_the_filter_on_alone_is_not_enough_without_tracking(self):
-        page = self._page()
-        page.tools_enabled()
-        page.FilterMethod.setCurrentText("median")
-        self._feed(page)
-
-        # The switch is checked, but there are no track ids for the filter to work on.
-        self.assertFalse(page._filter_is_on())
-        self.assertIs(page._final_records(), page.records)
-
     def test_the_layout_follows_the_third_plan(self):
         page = self._page()
         left = page.BaseToolsLayout
@@ -1206,27 +1066,27 @@ class InferencerDecodeTests(unittest.TestCase):
             [page.SelectConfigure, page.ModeToggle, page.CameraORVideos],
         )
         self.assertIs(left.itemAt(1).layout(), page.BaseModelsLayout)
-        # Rows 3 and 4 hold the two optional stages and the filter's values. The tracker's row is
-        # the empty TrackerLayout the ui module leaves in the engine/device block, moved up and
-        # filled -- not a second layout wearing the same name.
+        # Row 3 holds the tracker pair. The row is the empty TrackerLayout the ui module leaves
+        # in the engine/device block, moved up and filled -- not a second layout wearing the
+        # same name.
         self.assertIs(left.itemAt(2).layout(), page.TrackerLayout)
-        self.assertIs(left.itemAt(3).layout(), page.FilterValuesLayout)
         self.assertEqual(
-            [left.itemAt(2).layout().itemAt(index).widget() for index in range(4)],
-            [page.EnableTracking, page.TrackerAlgorithm, page.EnableFilter, page.FilterMethod],
+            [left.itemAt(2).layout().itemAt(index).widget() for index in range(2)],
+            [page.EnableTracking, page.TrackerAlgorithm],
         )
         # ReID gets its own row right under the tracker pair: it is a second matching pass
         # that only exists once tracking does.
+        # The source row sits between them in the drawn order: camera videos first, then ReID.
+        self.assertIs(left.itemAt(3).layout(), page.CameraVideosLayout)
         self.assertIs(left.itemAt(4).layout(), page.ReIDLayout)
         self.assertEqual(
             [left.itemAt(4).layout().itemAt(index).widget() for index in range(4)],
             [page.EnableReID, page.ReIDModel, page.ReIDProximity, page.ReIDAppearance],
         )
-        # Below them the group keeps its own order: source, camera parameters, engine and device.
-        self.assertIs(left.itemAt(5).layout(), page.CameraVideosLayout)
-        self.assertIs(left.itemAt(6).layout(), page.CameraParametersLayout)
-        self.assertIs(left.itemAt(7).layout(), page.EngineDeviceLayout)
-        self.assertIs(left.itemAt(8).layout(), page.StartEndLayout)
+        # Below them the group keeps its own order: camera parameters, engine and device.
+        self.assertIs(left.itemAt(5).layout(), page.CameraParametersLayout)
+        self.assertIs(left.itemAt(6).layout(), page.EngineDeviceLayout)
+        self.assertIs(left.itemAt(7).layout(), page.StartEndLayout)
         # Tracking moved out of that row, leaving the three pairs the ui module drew.
         self.assertEqual(
             [page.EngineDeviceLayout.itemAt(index).layout() for index in range(3)],
@@ -1265,8 +1125,7 @@ class InferencerDecodeTests(unittest.TestCase):
             "WidthSetup", "HeightSetup", "FPSSetup",
             "ModelBits", "EngineSelection", "DeviceSelection", "Start", "End",
             "IoU", "Conf", "DetectorConf",
-            "CameraVideosSelection", "TrackerAlgorithm", "FilterMethod", "FilterWindow",
-            "FilterConfidence",
+            "CameraVideosSelection", "TrackerAlgorithm",
         ):
             with self.subTest(widget=attribute):
                 # QWIDGETSIZE_MAX: no upper bound of the page's own.
@@ -1277,7 +1136,7 @@ class InferencerDecodeTests(unittest.TestCase):
         for layout in (
             page.BaseConfigureLayout, page.BaseModelsLayout, page.DecodeParamsLayout,
             page.TrackerLayout,
-            page.FilterValuesLayout, page.CameraVideosLayout, page.CameraParametersLayout,
+            page.CameraVideosLayout, page.CameraParametersLayout,
             page.EngineDeviceLayout, page.StartEndLayout, page.MainShowLayout,
             page.ShowInfoLayput, page.FontScaleLayout,
             page.ShowKeypointsLayout, page.ShowSkeletonsLayout, page.ShowBBoxLayout,
@@ -1285,12 +1144,11 @@ class InferencerDecodeTests(unittest.TestCase):
             with self.subTest(layout=layout.objectName()):
                 self.assertIsNone(layout.itemAt(layout.count() - 1).spacerItem())
 
-        # Which shows up as cells of equal width: the setup row splits three ways, the model
-        # pair two ways, and the four filter values four ways.
+        # Which shows up as cells of equal width: the setup row splits three ways and the model
+        # pair two ways.
         for layout, count in (
             (page.BaseConfigureLayout, 3),
             (page.BaseModelsLayout, 2),
-            (page.FilterValuesLayout, 4),
         ):
             widths = [layout.itemAt(index).widget().width() for index in range(count)]
             with self.subTest(layout=layout.objectName()):
@@ -1966,9 +1824,12 @@ class InferencerStartContractTests(unittest.TestCase):
                 page.deleteLater()
                 self.application.processEvents()
 
-                target = Path(temporary) / "results" / "inference" / "records.json"
+                target = Path(temporary) / "build" / "inference" / "records.json"
                 self.assertTrue(target.exists(), "the run's records were lost")
-                self.assertEqual(json.loads(target.read_text(encoding="utf-8")), page.records)
+                self.assertEqual(
+                [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()],
+                page.records,
+            )
 
     def test_start_stays_dark_without_a_config_and_weights(self):
         page = InferencerPage()
@@ -2001,7 +1862,7 @@ class NewProjectSafetyTests(unittest.TestCase):
         cls.application = QApplication.instance() or QApplication([])
 
     def _page(self, temporary, name="probe", worker="wux", keypoints=6, classes=2):
-        page = CreateNewProjectPage()
+        page = CreateAnalysisProjectPage()
         page.ProjectConfig.setText(name)
         page.WorkerConfig.setText(worker)
         page.LocationPathDisplay.setText(temporary)
@@ -2014,7 +1875,7 @@ class NewProjectSafetyTests(unittest.TestCase):
     def test_the_default_form_explains_instead_of_raising(self):
         with tempfile.TemporaryDirectory() as temporary:
             page = self._page(temporary, keypoints=0, classes=0)
-            with patch("animalposetracker.gui.createnewprojectpage.QMessageBox") as box:
+            with patch("animalposetracker.gui.createanalysisprojectpage.QMessageBox") as box:
                 # `[1.0 / value] * value` raised ZeroDivisionError on the form's default state,
                 # so Create did nothing at all and said nothing.
                 page.onCreateProjectClicked()
@@ -2043,7 +1904,7 @@ class NewProjectSafetyTests(unittest.TestCase):
             config.write_text("# SENTINEL\n" + config.read_text(encoding="utf-8"), encoding="utf-8")
 
             second = self._page(temporary, name="dup")
-            with patch("animalposetracker.gui.createnewprojectpage.QMessageBox"):
+            with patch("animalposetracker.gui.createanalysisprojectpage.QMessageBox"):
                 second.onCreateProjectClicked()
 
             self.assertIn("SENTINEL", config.read_text(encoding="utf-8"))
@@ -2056,7 +1917,7 @@ class NewProjectSafetyTests(unittest.TestCase):
             page.project.update_config("project", {"sources": [str(Path(temporary) / "gone")]})
             page.CopySourceData.setChecked(True)
 
-            with patch("animalposetracker.gui.createnewprojectpage.QMessageBox"):
+            with patch("animalposetracker.gui.createanalysisprojectpage.QMessageBox"):
                 page.onCreateProjectClicked()
 
             self.assertEqual(list(destination.iterdir()), [])
@@ -2092,7 +1953,7 @@ class PublicDatasetConfigTests(unittest.TestCase):
                 self.assertIsInstance(parsed, dict)
 
     def test_the_default_dataset_selection_parses(self):
-        page = PublicDatasetProjectPage()
+        page = CreateModelOnlyProjectPage()
 
         from animalposetracker.cfg import DATA_YAML_PATHS
 
@@ -2305,8 +2166,8 @@ class LayoutGuardrailTests(unittest.TestCase):
             ("mainpage", AnimalPoseTrackerPage),
             ("inferencer", InferencerPage),
             ("annotator", AnnotatorPage),
-            ("createnewproject", CreateNewProjectPage),
-            ("publicdatasets", PublicDatasetProjectPage),
+            ("createnewproject", CreateAnalysisProjectPage),
+            ("publicdatasets", CreateModelOnlyProjectPage),
         ):
             with self.subTest(page=name):
                 self.assertEqual(self._left_out(page_class()), [])
@@ -2361,8 +2222,8 @@ class ThemeTests(unittest.TestCase):
             AnimalPoseTrackerPage,
             InferencerPage,
             AnnotatorPage,
-            CreateNewProjectPage,
-            PublicDatasetProjectPage,
+            CreateAnalysisProjectPage,
+            CreateModelOnlyProjectPage,
         ):
             with self.subTest(page=page_class.__name__):
                 self.assertFalse(page_class().windowIcon().isNull())
@@ -2452,7 +2313,7 @@ class ThreeDPageTests(unittest.TestCase):
         page.refreshCameraTable()
         self.assertEqual(page.CameraTable.rowCount(), 3)
         self.assertEqual(page._cameraCell(2, 0), "camC")
-        self.assertEqual(Path(page._cameraCell(1, 2)).name, "*_camB-2d-unfiltered.csv")
+        self.assertEqual(Path(page._cameraCell(1, 2)).name, "*_camB.csv")
 
     def test_a_project_without_the_3d_option_disables_the_page(self):
         page = self._page()
@@ -2484,7 +2345,7 @@ class ThreeDPageTests(unittest.TestCase):
         identity = yaml.safe_load((project_dir / "project.yaml").read_text(encoding="utf-8"))
         self.assertTrue(identity["analysis"])
         self.assertTrue((project_dir / "configs" / "cameras.yaml").is_file())
-        self.assertTrue((project_dir / "results" / "pose3d").is_dir())
+        self.assertTrue((project_dir / "analysis" / "pose3d").is_dir())
         self.assertTrue(page.ConfigureTabPage.isTabVisible(index))
         self.assertFalse(page.actionEnableAnalysis.isEnabled())
 

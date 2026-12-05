@@ -26,18 +26,18 @@ survives), `--track-match-thresh` (association cost), `--track-new-track-thresh`
 ### 1. Predict with tracking
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --output-dir results/pose2d/camA-tracked
+animalpose-cli pose2d --config configs/build.yaml \
+    --weights build/train/weights/best.pt --source videos/camA.mp4 \
+    --tracker bytetrack --output-dir analysis/pose2d/camA-tracked
 ```
 
 Three files can come out of one run:
 
 | File | Contents |
 |---|---|
-| `hand_0_camA-2d-unfiltered.csv` | per-frame, per-instance keypoints and scores |
-| `tracked_hand_0_camA-2d-unfiltered.csv` | the same records with a `track_id` added |
-| ``<clip>_<cam>-2d-filtered.csv`` | the smoothed sequence (only with `filter-2d`) |
+| `analysis/pose2d/unfiltered/hand_0_camA.csv` | per-frame, per-instance keypoints and scores |
+| `tracked_analysis/pose2d/unfiltered/hand_0_camA.csv` | the same records with a `track_id` added |
+| ``analysis/pose2d/filtered/<clip>_<cam>.csv`` | the smoothed sequence (only with `filter-2d`) |
 
 Each video gets a fresh tracker instance, so track IDs are local to that video — ID 3 in one
 file is not ID 3 in another.
@@ -45,17 +45,16 @@ file is not ID 3 in another.
 ### 2. Filter each track
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack filter-2d median --filter-window 7 \
-    --output-dir results/pose2d/camA-filtered
+animalpose-cli pose2d --config configs/build.yaml \
+    --weights build/train/weights/best.pt
+animalpose-cli filter-2d --config configs/build.yaml --method median --window 7
 ```
 
-`filter-2d` is `median` (robust to single-frame outliers) or `savgol` (Savitzky-Golay,
-smoother but can overshoot sharp turns). The filter runs per track, after tracking; a filter
-without a tracker is refused, because smoothing across identities would be meaningless.
-Filtering only smooths detections that exist — it does not invent poses for missed frames
-(`--filter-max-gap` only lets the smoother bridge a short hole).
+`median` is robust to single-frame outliers; `savgol` is smoother but can overshoot sharp
+turns. The filter works on one trajectory at a time — the `(source, instance)` pair — and only
+smooths detections that exist: it does not invent poses for missed frames.
+Tracking, when you need identities, runs in the live engine (`infer --tracker`); the offline
+chain keeps one table per camera and lets `pose3d` do the association.
 
 ### 3. Read the record files
 
@@ -71,10 +70,10 @@ re-running the network:
 
 ```python
 import json
-from animalposetracker.tracking import create_tracker
-from animalposetracker.postprocessing.workflows import track_frame_predictions
+from animalposetracker.inference.tracking import create_tracker
+from animalposetracker.inference.workflows import track_frame_predictions
 
-records = json.loads(open("results/pose2d/hand_0_camA-2d-unfiltered.csv").read())
+records = json.loads(open("analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv").read())
 tracker = create_tracker("ocsort")
 tracked = [
     {"frame": entry["frame"],

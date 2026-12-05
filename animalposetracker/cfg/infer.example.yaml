@@ -51,13 +51,8 @@
 # line_width: 2                    # line width
 # point_radius: 4                  # keypoint radius
 
-# ---- Tracking and temporal filtering (video) -----------------------
+# ---- Tracking (video) ---------------------------------------------
 # tracker: bytetrack               # bytetrack / botsort / ocsort / deepocsort / fasttrack / tracktrack
-# pose_filter: none                # none / median / savgol
-# filter_window: 5                 # smoothing window in frames
-# filter_polyorder: 2              # Savitzky-Golay polynomial order
-# filter_confidence: 0.25          # filter confidence threshold
-# filter_max_gap: 0                # maximum missing-frame gap to interpolate
 
 # ---- Output --------------------------------------------------------
 # output: rendered.mp4             # rendered video output path

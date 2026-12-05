@@ -28,11 +28,11 @@ identities come from `bbox_id_ori`. Progress is printed per clip with running MO
 
 ```bash
 python tools/chimpact_tracking_eval.py \
-    --weights results/onnx/l/best.onnx \
+    --weights build/export/onnx/l/best.onnx \
     --config projects/<project>/configs/dataset.yaml \
     --labels /path/to/ChimpACT_release_v1/labels \
     --videos /path/to/ChimpACT_release_v1/videos_full \
-    --tracker bytetrack --output results/tracking_eval/bytetrack
+    --tracker bytetrack --output build/tracking_eval/bytetrack
 ```
 
 Output: `tracking_metrics.json` and `tracking_summary.csv`. The protocol is
@@ -48,8 +48,8 @@ Writes the data half of a DeepLabCut multi-animal benchmark submission (Lauer et
 The loader class itself belongs in the benchmark repository, not here.
 
 ```bash
-python tools/dlc_benchmark.py --predictions results/pose2d/hand_0_camA-2d-unfiltered.csv \
-    --dataset-yaml configs/dataset.yaml --output trimouse-hand_0_camA-2d-unfiltered.csv
+python tools/dlc_benchmark.py --predictions analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv \
+    --dataset-yaml configs/dataset.yaml --output trimouse-analysis/pose2d/unfiltered/hand_0_camA.csv
 ```
 
 Image names default to `<folder>_<file>`, matching the benchmark's flat

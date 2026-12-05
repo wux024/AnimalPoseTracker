@@ -21,10 +21,15 @@ from unittest.mock import patch
 
 import numpy as np
 
-from animalposetracker.inference.inferencer import (
-    InferenceEngine,
-    _partial_shape_to_static,
-    _static_shape,
+from animalposetracker.inference.inferencer import InferenceEngine
+from animalposetracker.inference.backends.base import partial_shape_to_static, static_shape
+from animalposetracker.inference.backends import (
+    cann as cann_backend,
+    coreml as coreml_backend,
+    onnx as onnx_backend,
+    opencv as opencv_backend,
+    openvino as openvino_backend,
+    tensorrt as tensorrt_backend,
 )
 from animalposetracker.postprocessing.output_decoders import YOLO_POSE_RAW
 
@@ -52,31 +57,31 @@ def bare_engine(**attributes):
 
 class StaticShapeTests(unittest.TestCase):
     def test_plain_ints_pass_through(self):
-        self.assertEqual(_static_shape((1, PROCESSED, 8400)), (1, PROCESSED, 8400))
+        self.assertEqual(static_shape((1, PROCESSED, 8400)), (1, PROCESSED, 8400))
 
     def test_negative_sentinels_become_minus_one(self):
-        self.assertEqual(_static_shape((1, -1, 8400)), (1, -1, 8400))
-        self.assertEqual(_static_shape((-7,)), (-1,))
+        self.assertEqual(static_shape((1, -1, 8400)), (1, -1, 8400))
+        self.assertEqual(static_shape((-7,)), (-1,))
 
     def test_symbolic_dimensions_become_minus_one(self):
         # ONNX Runtime hands back a str for a symbolically named dimension.
-        self.assertEqual(_static_shape(("batch", PROCESSED, "anchors")), (-1, PROCESSED, -1))
-        self.assertEqual(_static_shape((None, PROCESSED)), (-1, PROCESSED))
+        self.assertEqual(static_shape(("batch", PROCESSED, "anchors")), (-1, PROCESSED, -1))
+        self.assertEqual(static_shape((None, PROCESSED)), (-1, PROCESSED))
 
     def test_integer_like_scalars_are_static(self):
-        self.assertEqual(_static_shape((np.int64(1), np.int32(PROCESSED))), (1, PROCESSED))
+        self.assertEqual(static_shape((np.int64(1), np.int32(PROCESSED))), (1, PROCESSED))
 
     def test_booleans_are_not_dimensions(self):
-        self.assertEqual(_static_shape((True, False)), (-1, -1))
+        self.assertEqual(static_shape((True, False)), (-1, -1))
 
     def test_floats_are_not_dimensions(self):
-        self.assertEqual(_static_shape((1.0,)), (-1,))
+        self.assertEqual(static_shape((1.0,)), (-1,))
 
     def test_empty_shape(self):
-        self.assertEqual(_static_shape(()), ())
+        self.assertEqual(static_shape(()), ())
 
     def test_numpy_shape_property(self):
-        self.assertEqual(_static_shape(np.zeros((1, PROCESSED, 8400)).shape), (1, PROCESSED, 8400))
+        self.assertEqual(static_shape(np.zeros((1, PROCESSED, 8400)).shape), (1, PROCESSED, 8400))
 
 
 class _FakeDimension:
@@ -100,24 +105,24 @@ class _FakePartialShape:
 
 
 class PartialShapeTests(unittest.TestCase):
-    def test_static_shape(self):
+    def teststatic_shape(self):
         partial = _FakePartialShape([_FakeDimension(1), _FakeDimension(PROCESSED)])
-        self.assertEqual(_partial_shape_to_static(partial), (1, PROCESSED))
+        self.assertEqual(partial_shape_to_static(partial), (1, PROCESSED))
 
     def test_dynamic_dimension_becomes_minus_one(self):
         partial = _FakePartialShape([_FakeDimension(1), _FakeDimension(static=False)])
-        self.assertEqual(_partial_shape_to_static(partial), (1, -1))
+        self.assertEqual(partial_shape_to_static(partial), (1, -1))
 
     def test_dynamic_rank_is_empty(self):
         partial = _FakePartialShape([_FakeDimension(1)], rank_static=False)
-        self.assertEqual(_partial_shape_to_static(partial), ())
+        self.assertEqual(partial_shape_to_static(partial), ())
 
     def test_unexpected_object_is_empty(self):
-        self.assertEqual(_partial_shape_to_static(object()), ())
+        self.assertEqual(partial_shape_to_static(object()), ())
 
     def test_get_length_failure_is_empty(self):
         partial = _FakePartialShape([_FakeDimension(None)])
-        self.assertEqual(_partial_shape_to_static(partial), ())
+        self.assertEqual(partial_shape_to_static(partial), ())
 
 
 class _FakeCvDnnModel:
@@ -150,28 +155,28 @@ class OpenCVProbeTests(unittest.TestCase):
     def test_shapes_are_probed(self):
         layer_shapes = [None] * 5 + [[(1, PROCESSED, 8400)]]
         engine = self._engine(_FakeCvDnnModel({"predictions": 5}, layer_shapes))
-        self.assertEqual(engine._probe_opencv_output_shapes(), {"predictions": (1, PROCESSED, 8400)})
+        self.assertEqual(opencv_backend.probe_output_shapes(engine), {"predictions": (1, PROCESSED, 8400)})
 
     def test_multiple_outputs_are_probed_independently(self):
         layer_shapes = [None, [(1, PROCESSED, 8400)], None, [(1, 8400, PROCESSED)]]
         model = _FakeCvDnnModel({"a": 1, "b": 3}, layer_shapes)
         engine = self._engine(model, names=("a", "b"))
         self.assertEqual(
-            engine._probe_opencv_output_shapes(),
+            opencv_backend.probe_output_shapes(engine),
             {"a": (1, PROCESSED, 8400), "b": (1, 8400, PROCESSED)},
         )
 
     def test_unknown_layer_is_skipped(self):
         engine = self._engine(_FakeCvDnnModel({}, [[(1, PROCESSED, 8400)]]))
-        self.assertEqual(engine._probe_opencv_output_shapes(), {})
+        self.assertEqual(opencv_backend.probe_output_shapes(engine), {})
 
     def test_layer_without_shapes_is_skipped(self):
         engine = self._engine(_FakeCvDnnModel({"predictions": 0}, [[]]))
-        self.assertEqual(engine._probe_opencv_output_shapes(), {})
+        self.assertEqual(opencv_backend.probe_output_shapes(engine), {})
 
     def test_probe_failure_yields_empty_mapping(self):
         engine = self._engine(_FakeCvDnnModel({}, [], fail_probe=True))
-        self.assertEqual(engine._probe_opencv_output_shapes(), {})
+        self.assertEqual(opencv_backend.probe_output_shapes(engine), {})
 
 
 class _FakeCvForwardModel:
@@ -244,7 +249,7 @@ class CannProbeTests(unittest.TestCase):
             _FakeAisBenchOutput("predictions", (1, PROCESSED, 8400)),
         ])
         engine = bare_engine(model=model)
-        engine._probe_cann_output_shapes()
+        cann_backend.probe_output_shapes(engine)
         self.assertEqual(engine._runtime_output_shapes, {"predictions": (1, PROCESSED, 8400)})
         self.assertEqual(engine._runtime_output_names, ("predictions",))
 
@@ -252,20 +257,20 @@ class CannProbeTests(unittest.TestCase):
         model = _FakeAisBenchSession([_FakeAisBenchOutput("backend_tensor_0", (1, PROCESSED, 8400))])
         engine = bare_engine(model=model)
         engine._configured_output_names = ("predictions",)
-        engine._probe_cann_output_shapes()
+        cann_backend.probe_output_shapes(engine)
         self.assertEqual(engine._runtime_output_names, ())
         self.assertEqual(engine._runtime_output_shapes, {"backend_tensor_0": (1, PROCESSED, 8400)})
 
     def test_unnamed_output_gets_a_positional_fallback(self):
         model = _FakeAisBenchSession([types.SimpleNamespace(shape=(1, PROCESSED, 8400))])
         engine = bare_engine(model=model)
-        engine._probe_cann_output_shapes()
+        cann_backend.probe_output_shapes(engine)
         self.assertEqual(engine._runtime_output_names, ("output_0",))
         self.assertEqual(engine._runtime_output_shapes, {"output_0": (1, PROCESSED, 8400)})
 
     def test_probe_failure_leaves_state_untouched(self):
         engine = bare_engine(model=_FakeAisBenchSession([], fail=True))
-        engine._probe_cann_output_shapes()
+        cann_backend.probe_output_shapes(engine)
         self.assertEqual(engine._runtime_output_shapes, {})
         self.assertEqual(engine._runtime_output_names, ())
 
@@ -312,7 +317,7 @@ class OnnxShapeCollectionTests(unittest.TestCase):
         engine = bare_engine(_device="Intel CPU", _model_bits="FP32", _weights_path="model.onnx")
         with patch.dict(sys.modules, {"onnxruntime": self._fake_onnxruntime(session)}):
             with divert_stdout():
-                engine._init_onnx()
+                onnx_backend.load(engine)
         self.assertEqual(
             engine._runtime_output_shapes,
             {"output0": (1, PROCESSED, 8400), "output1": (-1, PROCESSED, -1)},
@@ -331,7 +336,7 @@ class OnnxShapeCollectionTests(unittest.TestCase):
         )
         with patch.dict(sys.modules, {"onnxruntime": self._fake_onnxruntime(session)}):
             with divert_stdout():
-                engine._init_onnx()
+                onnx_backend.load(engine)
         self.assertEqual((engine._input_width, engine._input_height), (640, 640))
 
 
@@ -375,7 +380,7 @@ class OpenVinoShapeCollectionTests(unittest.TestCase):
         ])
         engine = bare_engine(_engine="OpenVINO", _device="Intel CPU", _weights_path="model.onnx")
         with patch.dict(sys.modules, {"openvino": self._fake_openvino(compiled)}):
-            engine._init_openvino()
+            openvino_backend.load(engine)
         self.assertEqual(engine._runtime_output_shapes, {"predictions": (1, PROCESSED, 8400)})
         self.assertEqual(engine._runtime_output_names, ("predictions",))
         self.assertEqual((engine._input_width, engine._input_height), (640, 640))
@@ -386,7 +391,7 @@ class OpenVinoShapeCollectionTests(unittest.TestCase):
         ])
         engine = bare_engine(_engine="OpenVINO", _device="Intel CPU", _weights_path="model.onnx")
         with patch.dict(sys.modules, {"openvino": self._fake_openvino(compiled)}):
-            engine._init_openvino()
+            openvino_backend.load(engine)
         self.assertEqual(engine._runtime_output_shapes, {"predictions": (1, -1, 8400)})
 
 
@@ -431,7 +436,7 @@ class CoreMlShapeCollectionTests(unittest.TestCase):
         model = _FakeMlModel([_FakeMlOutput("predictions", [1, PROCESSED, 8400])])
         engine = bare_engine(_engine="CoreML", _weights_path="model.mlpackage")
         with patch.dict(sys.modules, {"coremltools": self._fake_coremltools(model)}):
-            engine._init_coreml()
+            coreml_backend.load(engine)
         self.assertEqual(engine._runtime_output_shapes, {"predictions": (1, PROCESSED, 8400)})
         self.assertEqual(engine._runtime_output_names, ("predictions",))
 
@@ -439,54 +444,59 @@ class CoreMlShapeCollectionTests(unittest.TestCase):
         output = types.SimpleNamespace(name="predictions", type=types.SimpleNamespace())
         engine = bare_engine(_engine="CoreML", _weights_path="model.mlpackage")
         with patch.dict(sys.modules, {"coremltools": self._fake_coremltools(_FakeMlModel([output]))}):
-            engine._init_coreml()
+            coreml_backend.load(engine)
         self.assertEqual(engine._runtime_output_shapes, {})
         self.assertEqual(engine._runtime_output_names, ("predictions",))
 
 
 class EngineCoverageTests(unittest.TestCase):
-    """Every wired engine must populate the mapping the schema resolver reads."""
+    """Every wired runtime must populate the mapping the schema resolver reads."""
 
-    #: Engines whose init can report shapes, and the probe they delegate to when
-    #: the backend's own session API is not enough.
-    _ENGINE_METHODS = (
-        "_init_opencv",
-        "_init_onnx",
-        "_init_openvino",
-        "_init_cann",
-        "_init_coreml",
-        "_init_tensorrt",
+    _BACKENDS = (
+        opencv_backend,
+        onnx_backend,
+        openvino_backend,
+        cann_backend,
+        coreml_backend,
+        tensorrt_backend,
     )
 
-    def _reachable_source(self, name):
-        source = inspect.getsource(getattr(InferenceEngine, name))
-        for probe in ("_probe_opencv_output_shapes", "_probe_cann_output_shapes"):
-            if probe in source:
-                source += inspect.getsource(getattr(InferenceEngine, probe))
-        return source
-
     def test_each_engine_records_runtime_output_shapes(self):
-        for name in self._ENGINE_METHODS:
-            with self.subTest(method=name):
-                self.assertIn("_runtime_output_shapes", self._reachable_source(name))
+        for module in self._BACKENDS:
+            with self.subTest(backend=module.__name__):
+                self.assertIn("_runtime_output_shapes", inspect.getsource(module))
+
+    def test_every_runtime_is_one_module_with_the_same_two_calls(self):
+        from animalposetracker.inference.backends import BACKENDS
+
+        self.assertEqual(
+            sorted(BACKENDS),
+            ["CANN", "CoreML", "ONNX", "OpenCV", "OpenVINO", "TensorRT"],
+        )
+        for name, module in BACKENDS.items():
+            with self.subTest(backend=name):
+                self.assertTrue(callable(module.load))
+                self.assertTrue(callable(module.infer))
 
     def test_probe_helpers_warn_nothing_on_failure(self):
         # Both probes swallow backend errors by design: an empty mapping only
         # costs the automatic schema detection, which the resolver reports once.
-        for probe in ("_probe_opencv_output_shapes", "_probe_cann_output_shapes"):
-            with self.subTest(probe=probe):
-                source = inspect.getsource(getattr(InferenceEngine, probe))
-                self.assertIn("except Exception", source)
+        for probe in (
+            opencv_backend.probe_output_shapes,
+            cann_backend.probe_output_shapes,
+        ):
+            with self.subTest(probe=probe.__module__):
+                self.assertIn("except Exception", inspect.getsource(probe))
 
 
 class SharedHelperTests(unittest.TestCase):
     """The two helpers the probes rely on have to stay backend-agnostic."""
 
     def test_static_shape_never_raises_on_hostile_input(self):
-        self.assertEqual(_static_shape([object(), "x", None, -1, 0]), (-1, -1, -1, -1, 0))
+        self.assertEqual(static_shape([object(), "x", None, -1, 0]), (-1, -1, -1, -1, 0))
 
     def test_partial_shape_never_raises_on_hostile_input(self):
-        self.assertEqual(_partial_shape_to_static(None), ())
+        self.assertEqual(partial_shape_to_static(None), ())
 
 
 def _optional_import(name):
@@ -555,7 +565,7 @@ class OnnxEndToEndTests(unittest.TestCase):
             engine = bare_engine(_device="Intel CPU", _model_bits="FP32", _weights_path=str(path))
             with divert_stdout():
                 try:
-                    engine._init_onnx()
+                    onnx_backend.load(engine)
                 except RuntimeError as exc:
                     # A build of onnxruntime that refuses even the pinned IR version is an
                     # environment mismatch, not a regression in the resolver.

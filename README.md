@@ -55,23 +55,23 @@ From an empty folder to an exportable model in two steps. The install above is a
 ```bash
 animalpose-cli create --dataset trimouse --workspace projects --name smoke --worker user \
     --model AnimalRTPose --scale N --date demo
-animalpose-cli train --config projects/smoke-user-AnimalRTPose-N-demo/configs/runtime.yaml \
+animalpose-cli train --config projects/smoke-user-AnimalRTPose-N-demo/configs/build.yaml \
     --epochs 100 --batch-size 8 --image-size 640
 ```
 
 - [2] Evaluate it, then export the checkpoint:
 
 ```bash
-animalpose-cli val --config <project>/configs/runtime.yaml \
-    --weights <project>/results/train/weights/best.pt
-animalpose-cli export --config <project>/configs/runtime.yaml \
-    --weights <project>/results/train/weights/best.pt --format onnx --dynamic --opset 17
+animalpose-cli val --config <project>/configs/build.yaml \
+    --weights <project>/build/train/weights/best.pt
+animalpose-cli export --config <project>/configs/build.yaml \
+    --weights <project>/build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 `create` writes the project and its four configs, filled from the model profile's defaults;
 `train` takes the values you want to change for this run.
 `load` validates a project and prints a summary without opening the GUI or writing files.
-Command-line values override `configs/runtime.yaml` and are recorded there, so the next run
+Command-line values override `configs/build.yaml` and are recorded there, so the next run
 starts from what this one used. Run-level keys (`--project`, `--name`, `--exist-ok`,
 `--device`) describe the run, not the project, and are never written back.
 
@@ -93,7 +93,7 @@ runs an exported engine (`.onnx`, `.engine`, `.mlpackage`, ...) without a projec
 | 6. Export | `animalpose-cli export` | `<model>.<format>` + `.json` sidecar |
 | 7. Infer | `animalpose-cli infer` | Live overlay from camera or stream |
 | 8. 3D | `animalpose-cli calibrate` | Rig intrinsics and extrinsics (ChArUco) |
-|  | `animalpose-cli pose3d` | `results/pose3d/...csv` — 3D keypoints |
+|  | `animalpose-cli pose3d` | `analysis/pose3d/...csv` — 3D keypoints |
 |  | `animalpose-cli pose3d-render` | 3D video, trajectory plot, summary |
 
 Every command takes `--help`; the flags used most often are in

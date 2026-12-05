@@ -28,18 +28,14 @@ conversion, and the window will not pretend it is.
 | confidence | detections below it are dropped |
 | NMS IoU | overlap threshold for suppression |
 | **Track** | adds a track id to every detection |
-| **Filter** | smooths each track (`median` / `savgol`) |
 | visualization toggles | boxes, keypoints, skeleton, scores |
-
-Filtering needs track ids, so its controls stay disabled until **Track** is ticked — the same
-dependency the CLI enforces between `--pose-filter` and `--tracker`.
 
 ## Outputs
 
 | Path | Contents |
 |---|---|
-| `results/inference/records.json` | `[{frame, predictions}, ...]`, with `track_id` when tracking was on |
-| `results/inference/output.avi` | the rendered video, when **Save Video** is used |
+| `build/inference/records.json` | `[{frame, predictions}, ...]`, with `track_id` when tracking was on |
+| `build/inference/output.avi` | the rendered video, when **Save Video** is used |
 
 There is no switch for the records: they are the run's result. The same file can be replayed with
 another tracker or filter later, because tracking and filtering read the records rather than the

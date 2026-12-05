@@ -8,7 +8,7 @@ records. This page covers what it does and which parts you can change without to
 Through the CLI:
 
 ```bash
-animalpose-cli train --config configs/runtime.yaml \
+animalpose-cli train --config configs/build.yaml \
     --epochs 200 --batch-size 8 --image-size 640 --device 0 --num-workers 8
 ```
 
@@ -19,11 +19,11 @@ from animalposetracker.project.api import AnimalPoseTrackerProject
 
 project = AnimalPoseTrackerProject()
 project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
-project.train()          # reads configs/runtime.yaml; no per-call arguments
+project.train()          # reads configs/build.yaml; no per-call arguments
 ```
 
 Both paths build the same `TrainingConfig`, call the same engine, and write the same files.
-The Python call takes no overrides — edit `configs/runtime.yaml` or use the CLI, which records
+The Python call takes no overrides — edit `configs/build.yaml` or use the CLI, which records
 each flag it was given. A run started one way can be resumed the other.
 
 ## Major concepts
@@ -32,14 +32,14 @@ each flag it was given. A run started one way can be resumed the other.
 
 `animalposetracker/cfg/training.yaml` holds two layers: `training.shared` with the values both
 families use, and `training.models.<Family>` with only what differs. A project's
-`configs/runtime.yaml` starts as a snapshot of the selected profile, so every key is visible
+`configs/build.yaml` starts as a snapshot of the selected profile, so every key is visible
 and editable.
 
 ### Optimizer
 
 `--optimizer auto` picks per family: MuSGD for the one-stage models, AdamW for the top-down
 ones. Naming an optimizer explicitly overrides the choice; the learning-rate schedule is
-derived from `--learning-rate` unless a key in `runtime.yaml` says otherwise.
+derived from `--learning-rate` unless a key in `build.yaml` says otherwise.
 
 ### EMA and AMP
 
@@ -97,11 +97,11 @@ written once, by rank 0.
 
 | Path | Contents |
 |---|---|
-| `results/train/weights/best.pt` | best validation checkpoint |
-| `results/train/weights/last.pt` | final epoch, for `--resume` |
-| `results/train/training.jsonl` | one record per epoch: losses, learning rate, metrics |
-| `results/train/results.png` | the curves, re-written at the end |
-| `results/val/metrics.json` | AP, AR, PCK, AUC, EPE and the per-keypoint breakdown |
+| `build/train/weights/best.pt` | best validation checkpoint |
+| `build/train/weights/last.pt` | final epoch, for `--resume` |
+| `build/train/training.jsonl` | one record per epoch: losses, learning rate, metrics |
+| `build/train/results.png` | the curves, re-written at the end |
+| `build/val/metrics.json` | AP, AR, PCK, AUC, EPE and the per-keypoint breakdown |
 
 `training.jsonl` is append-only within a run, so an interrupted run leaves the epochs it
 finished; `--resume` appends to the same file.
@@ -110,20 +110,20 @@ finished; `--resume` appends to the same file.
 
 | Object | Purpose |
 |---|---|
-| `animalposetracker.training.cli` | the `train` command and its flags |
-| `animalposetracker.training.config.TrainingConfig` | the resolved settings for one run |
-| `animalposetracker.training.engine` | the epoch loop, EMA, AMP, checkpointing |
-| `animalposetracker.training.profiles` | per-family defaults and scale mapping |
-| `animalposetracker.training.checkpoint` | save, load, resume |
+| `animalposetracker.build.training.cli` | the `train` command and its flags |
+| `animalposetracker.build.training.config.TrainingConfig` | the resolved settings for one run |
+| `animalposetracker.build.training.engine` | the epoch loop, EMA, AMP, checkpointing |
+| `animalposetracker.build.training.profiles` | per-family defaults and scale mapping |
+| `animalposetracker.build.training.checkpoint` | save, load, resume |
 
 ## Changing the training recipe
 
 Three levels, in increasing order of commitment:
 
 1. **A flag** — `--epochs`, `--batch-size`, `--learning-rate`: wins the run, then is recorded
-   into `configs/runtime.yaml` so the next run starts from it. Run-level keys (`--project`,
+   into `configs/build.yaml` so the next run starts from it. Run-level keys (`--project`,
    `--name`, `--exist-ok`, `--device`) describe the run and are never written back.
-2. **`configs/runtime.yaml`** — durable for the project: the profile snapshot plus every
+2. **`configs/build.yaml`** — durable for the project: the profile snapshot plus every
    override a run has recorded.
 3. **`cfg/training.yaml`** — changes the default for every new project; a package edit, and it
    needs the tests to stay green.

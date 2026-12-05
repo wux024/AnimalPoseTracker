@@ -6,7 +6,7 @@ like, and your labels only have to teach it the landmarks.
 ## Start from pretrained
 
 ```bash
-animalpose-cli train --config configs/runtime.yaml \
+animalpose-cli train --config configs/build.yaml \
     --pretrained pretrained/best.pt --epochs 60 --freeze 10
 ```
 
@@ -47,9 +47,9 @@ fine-tuning is that you do not need thousands.
 ## Compare before and after
 
 ```bash
-animalpose-cli val --config configs/runtime.yaml --weights before.pt --output-dir results/val-before
-animalpose-cli val --config configs/runtime.yaml --weights results/train/weights/best.pt \
-    --output-dir results/val-after
+animalpose-cli val --config configs/build.yaml --weights before.pt --output-dir build/val-before
+animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt \
+    --output-dir build/val-after
 ```
 
 Same split, same sigmas, same decoder — so the difference is the fine-tuning, not the setup. If
@@ -59,8 +59,8 @@ breakdown before adding more epochs.
 ## Export
 
 ```bash
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format onnx --dynamic --opset 17
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 A fine-tuned checkpoint exports exactly like a from-scratch one; the sidecar records the

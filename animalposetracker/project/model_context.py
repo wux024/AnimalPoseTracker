@@ -6,9 +6,9 @@ from typing import Any, Dict, Tuple
 
 import yaml
 
-from animalposetracker.training.checkpoint import load_model_weights
-from animalposetracker.training.config import TrainingConfig
-from animalposetracker.training.profiles import configure_animalvitpose_model
+from animalposetracker.build.training.checkpoint import load_model_weights
+from animalposetracker.build.training.config import TrainingConfig
+from animalposetracker.build.training.profiles import configure_animalvitpose_model
 
 
 def read_yaml_mapping(path: Path) -> Dict[str, Any]:
@@ -51,7 +51,7 @@ def unique_output_directory(path: Path, exist_ok: bool = False) -> Path:
 
 def configure_project_model_spec(config: TrainingConfig, context: Dict[str, Any]):
     """Materialize model architecture values from the project, model and dataset configs."""
-    from animalposetracker.nn.model_config import head_config, set_simcc_keypoint_count
+    from animalposetracker.build.nn.model_config import head_config, set_simcc_keypoint_count
 
     model_spec = deepcopy(context["model_spec"])
     dataset_spec = context["dataset"]
@@ -86,7 +86,7 @@ def _instantiate_and_load(config, context, model_spec, head_name, scale, weights
     """
     import torch
 
-    from animalposetracker.nn import build_model
+    from animalposetracker.build.nn import build_model
 
     model = build_model(model_spec, scale=scale)
     target_device = resolve_device(torch, device or config.device)
@@ -137,11 +137,11 @@ def load_project_runtime_context(
     model_path = project_dir / "configs" / "model.yaml"
     data_path = project_dir / "configs" / "dataset.yaml"
 
-    image_size = resolved.value(f"train.models.{model_type}.training.image_size")
+    image_size = resolved.value("train.training.image_size")
     if image_size is None:
         raise ConfigFormatError(
             f"No image_size is defined for model type {model_type!r} "
-            f"in the resolved train profiles"
+            f"in the resolved train profile"
         )
     values = {
         "model": str(model_path),

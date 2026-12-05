@@ -1,7 +1,0 @@
-# Scoring conventions shared by evaluate and predict.
-
-oks_area_mode: bbox
-pck_threshold: 0.05
-auc_norm_factor: 30.0
-auc_thresholds: 20
-coco_max_detections: 20

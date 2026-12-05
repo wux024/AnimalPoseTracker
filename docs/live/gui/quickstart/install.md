@@ -20,8 +20,8 @@ TensorRT, CoreML and CANN come from their vendor toolchains rather than from a P
 The inferencer reads exported artifacts only:
 
 ```bash
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format onnx --dynamic --opset 17
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 Export writes the artifact and its `.json` sidecar. Keep them together: the sidecar carries the

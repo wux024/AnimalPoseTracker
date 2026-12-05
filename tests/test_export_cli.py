@@ -8,13 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from animalposetracker.export import cli as export_cli
+from animalposetracker.build.commands import export as export_cli
 
 
 def test_exist_ok_is_not_a_config_override(tmp_path, monkeypatch):
     project = tmp_path / "proj"
     (project / "configs").mkdir(parents=True)
-    (project / "configs" / "runtime.yaml").write_text("project:\n  name: demo\n", encoding="utf-8")
+    (project / "configs" / "build.yaml").write_text("project:\n  name: demo\n", encoding="utf-8")
 
     captured = {}
 
@@ -35,7 +35,7 @@ def test_exist_ok_is_not_a_config_override(tmp_path, monkeypatch):
 def test_model_options_still_become_overrides(tmp_path, monkeypatch):
     project = tmp_path / "proj"
     (project / "configs").mkdir(parents=True)
-    (project / "configs" / "runtime.yaml").write_text("project:\n  name: demo\n", encoding="utf-8")
+    (project / "configs" / "build.yaml").write_text("project:\n  name: demo\n", encoding="utf-8")
 
     captured = {}
 
@@ -59,7 +59,7 @@ def test_bits_int8_does_not_collide_with_the_project_half_default(tmp_path, monk
 
     project = tmp_path / "proj"
     (project / "configs").mkdir(parents=True)
-    (project / "configs" / "runtime.yaml").write_text("project://n  name: demo\n", encoding="utf-8")
+    (project / "configs" / "build.yaml").write_text("project://n  name: demo\n", encoding="utf-8")
 
     captured = {}
 

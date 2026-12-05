@@ -70,18 +70,18 @@ class Ui_AnimalPoseTracker(object):
         self.actionHelp.setObjectName(u"actionHelp")
         icon5 = QIcon(QIcon.fromTheme(u"help-browser"))
         self.actionHelp.setIcon(icon5)
-        self.actionPublicDatasetsProject = QAction(AnimalPoseTracker)
-        self.actionPublicDatasetsProject.setObjectName(u"actionPublicDatasetsProject")
+        self.actionCreateModelOnlyProject = QAction(AnimalPoseTracker)
+        self.actionCreateModelOnlyProject.setObjectName(u"actionCreateModelOnlyProject")
         icon6 = QIcon(QIcon.fromTheme(u"edit-copy"))
-        self.actionPublicDatasetsProject.setIcon(icon6)
+        self.actionCreateModelOnlyProject.setIcon(icon6)
         self.actionDark = QAction(AnimalPoseTracker)
         self.actionDark.setObjectName(u"actionDark")
         self.actionLight = QAction(AnimalPoseTracker)
         self.actionLight.setObjectName(u"actionLight")
-        self.actionCreateNewProject = QAction(AnimalPoseTracker)
-        self.actionCreateNewProject.setObjectName(u"actionCreateNewProject")
+        self.actionCreateAnalysisProject = QAction(AnimalPoseTracker)
+        self.actionCreateAnalysisProject.setObjectName(u"actionCreateAnalysisProject")
         icon7 = QIcon(QIcon.fromTheme(u"document-new"))
-        self.actionCreateNewProject.setIcon(icon7)
+        self.actionCreateAnalysisProject.setIcon(icon7)
         self.AnimalPoseTrackerLayout = QWidget(AnimalPoseTracker)
         self.AnimalPoseTrackerLayout.setObjectName(u"AnimalPoseTrackerLayout")
         sizePolicy1 = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
@@ -170,13 +170,13 @@ class Ui_AnimalPoseTracker(object):
 
         self.ToolsButtonLayout.addItem(self.horizontalSpacer4)
 
-        self.CreateNewProjectButton = QPushButton(self.MainPage)
-        self.CreateNewProjectButton.setObjectName(u"CreateNewProjectButton")
-        sizePolicy.setHeightForWidth(self.CreateNewProjectButton.sizePolicy().hasHeightForWidth())
-        self.CreateNewProjectButton.setSizePolicy(sizePolicy)
-        self.CreateNewProjectButton.setMinimumSize(QSize(160, 25))
+        self.CreateAnalysisProjectButton = QPushButton(self.MainPage)
+        self.CreateAnalysisProjectButton.setObjectName(u"CreateAnalysisProjectButton")
+        sizePolicy.setHeightForWidth(self.CreateAnalysisProjectButton.sizePolicy().hasHeightForWidth())
+        self.CreateAnalysisProjectButton.setSizePolicy(sizePolicy)
+        self.CreateAnalysisProjectButton.setMinimumSize(QSize(160, 25))
 
-        self.ToolsButtonLayout.addWidget(self.CreateNewProjectButton)
+        self.ToolsButtonLayout.addWidget(self.CreateAnalysisProjectButton)
 
         self.horizontalSpacer6 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -194,13 +194,13 @@ class Ui_AnimalPoseTracker(object):
 
         self.ToolsButtonLayout.addItem(self.horizontalSpacer3)
 
-        self.PublicDatasetsProjectButton = QPushButton(self.MainPage)
-        self.PublicDatasetsProjectButton.setObjectName(u"PublicDatasetsProjectButton")
-        sizePolicy2.setHeightForWidth(self.PublicDatasetsProjectButton.sizePolicy().hasHeightForWidth())
-        self.PublicDatasetsProjectButton.setSizePolicy(sizePolicy2)
-        self.PublicDatasetsProjectButton.setMinimumSize(QSize(160, 25))
+        self.CreateModelOnlyProjectButton = QPushButton(self.MainPage)
+        self.CreateModelOnlyProjectButton.setObjectName(u"CreateModelOnlyProjectButton")
+        sizePolicy2.setHeightForWidth(self.CreateModelOnlyProjectButton.sizePolicy().hasHeightForWidth())
+        self.CreateModelOnlyProjectButton.setSizePolicy(sizePolicy2)
+        self.CreateModelOnlyProjectButton.setMinimumSize(QSize(160, 25))
 
-        self.ToolsButtonLayout.addWidget(self.PublicDatasetsProjectButton)
+        self.ToolsButtonLayout.addWidget(self.CreateModelOnlyProjectButton)
 
         self.horizontalSpacer5 = QSpacerItem(40, 20, QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
 
@@ -1177,7 +1177,7 @@ class Ui_AnimalPoseTracker(object):
         self.menubar.addAction(self.menuTools.menuAction())
         self.menubar.addAction(self.menuView.menuAction())
         self.menubar.addAction(self.menuHelp.menuAction())
-        self.menuAnimalPoseTracker.addAction(self.actionCreateNewProject)
+        self.menuAnimalPoseTracker.addAction(self.actionCreateAnalysisProject)
         self.menuAnimalPoseTracker.addAction(self.actionLoadProject)
         self.menuAnimalPoseTracker.addAction(self.actionOpenRecent)
         self.menuAnimalPoseTracker.addAction(self.actionSave)
@@ -1191,9 +1191,9 @@ class Ui_AnimalPoseTracker(object):
         self.menuView.addAction(self.menuTheme.menuAction())
         self.menuTheme.addAction(self.actionDark)
         self.menuTheme.addAction(self.actionLight)
-        self.toolBar.addAction(self.actionCreateNewProject)
+        self.toolBar.addAction(self.actionCreateAnalysisProject)
         self.toolBar.addAction(self.actionLoadProject)
-        self.toolBar.addAction(self.actionPublicDatasetsProject)
+        self.toolBar.addAction(self.actionCreateModelOnlyProject)
         self.toolBar.addAction(self.actionHelp)
 
         self.retranslateUi(AnimalPoseTracker)
@@ -1207,7 +1207,7 @@ class Ui_AnimalPoseTracker(object):
 
     def retranslateUi(self, AnimalPoseTracker):
         AnimalPoseTracker.setWindowTitle(QCoreApplication.translate("AnimalPoseTracker", u"AnimalPoseTracker", None))
-        self.actionLoadProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"Open Old Project Ctrl+O", None))
+        self.actionLoadProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"Load Project Ctrl+O", None))
         self.actionOpenRecent.setText(QCoreApplication.translate("AnimalPoseTracker", u"Open Recent", None))
         self.actionSave.setText(QCoreApplication.translate("AnimalPoseTracker", u"Save", None))
         self.actionEnableAnalysis.setText(QCoreApplication.translate(
@@ -1218,17 +1218,17 @@ class Ui_AnimalPoseTracker(object):
         self.actionDoc.setText(QCoreApplication.translate("AnimalPoseTracker", u"Doc", None))
         self.actionCheckUpdated.setText(QCoreApplication.translate("AnimalPoseTracker", u"Check for Updating", None))
         self.actionHelp.setText(QCoreApplication.translate("AnimalPoseTracker", u"Help", None))
-        self.actionPublicDatasetsProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"Public Datasets Project", None))
+        self.actionCreateModelOnlyProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"Create Model-Only Project", None))
         self.actionDark.setText(QCoreApplication.translate("AnimalPoseTracker", u"Dark", None))
         self.actionLight.setText(QCoreApplication.translate("AnimalPoseTracker", u"Light", None))
-        self.actionCreateNewProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"New Project Ctrl+N", None))
+        self.actionCreateAnalysisProject.setText(QCoreApplication.translate("AnimalPoseTracker", u"Create Analysis Project Ctrl+N", None))
         self.WelcomeLabel.setText(QCoreApplication.translate("AnimalPoseTracker", u"Welcome to the AnimalPoseTracker!", None))
         self.Logo.setText("")
         self.Introdution.setText(QCoreApplication.translate("AnimalPoseTracker", u"AnimalPoseTracker is an open source tool for animal pose estimation with deep learning. Wu X. | https://wux024.github.io", None))
-        self.Note.setText(QCoreApplication.translate("AnimalPoseTracker", u"To get started, you can create a new project, load an existing project, or use opensource public datasets.", None))
-        self.CreateNewProjectButton.setText(QCoreApplication.translate("AnimalPoseTracker", u"Create New Project", None))
+        self.Note.setText(QCoreApplication.translate("AnimalPoseTracker", u"To get started, create an analysis project, load an existing project, or create a model-only project.", None))
+        self.CreateAnalysisProjectButton.setText(QCoreApplication.translate("AnimalPoseTracker", u"Create Analysis Project", None))
         self.LoadProjectButton.setText(QCoreApplication.translate("AnimalPoseTracker", u"Load Project", None))
-        self.PublicDatasetsProjectButton.setText(QCoreApplication.translate("AnimalPoseTracker", u"Public Datasets Project", None))
+        self.CreateModelOnlyProjectButton.setText(QCoreApplication.translate("AnimalPoseTracker", u"Create Model-Only Project", None))
         self.ConfigurePageTitle.setText(QCoreApplication.translate("AnimalPoseTracker", u"AnimalPoseTracker-Manage Configure", None))
         self.ConfigureFilePathLabel.setText(QCoreApplication.translate("AnimalPoseTracker", u"Configure File Path:", None))
         self.ConfigureFilePathBrowser.setText("")
@@ -1726,6 +1726,17 @@ class Ui_AnimalPoseTracker(object):
         self.menuTheme.setTitle(QCoreApplication.translate("AnimalPoseTracker", u"Theme", None))
         self.toolBar.setWindowTitle(QCoreApplication.translate("AnimalPoseTracker", u"toolBar", None))
     # retranslateUi
+
+    def setDatasetPrepVisible(self, visible):
+        """Offer frame extraction and labelling only inside an analysis project.
+
+        The page turns captured videos into a labelled dataset, which is the analysis-side
+        workflow. A model-only project starts from a dataset someone else prepared, so the
+        page would only offer work it cannot do.
+        """
+        index = self.ConfigureTabPage.indexOf(self.ExtractLabelFrames)
+        if index >= 0:
+            self.ConfigureTabPage.setTabVisible(index, bool(visible))
 
     def setAnalysisVisible(self, visible):
         """Offer the analysis page only to projects that carry the 3D option.

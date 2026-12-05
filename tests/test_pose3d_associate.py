@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from animalposetracker.pose3d.table import read_poses3d_csv
-from animalposetracker.pose3d import (
+from animalposetracker.analysis.pose3d.table import read_poses3d_csv
+from animalposetracker.analysis.pose3d import (
     CameraCalibration,
     CameraRig,
     associate_instances,
@@ -202,7 +202,7 @@ class ReconstructionAssociationTests(unittest.TestCase):
                         row[f"kp{key}_y"] = y
                         row[f"kp{key}_conf"] = confidence
                     rows.append(row)
-            target = project / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+            target = project / "analysis" / "pose2d" / "unfiltered" / f"hand_0_{name}.csv"
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("w", newline="", encoding="utf-8") as handle:
                 writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
@@ -211,7 +211,7 @@ class ReconstructionAssociationTests(unittest.TestCase):
         return project
 
     def _frames(self, project: Path):
-        poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
+        poses = read_poses3d_csv(project / "analysis" / "pose3d" / "2d-unfiltered" / "3d-unfiltered" / "hand_0.csv")
         return [np.asarray(instance["keypoints_3d"], dtype=np.float64)
                 for instance in poses["frames"][0]["instances"]]
 

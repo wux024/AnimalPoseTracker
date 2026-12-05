@@ -4,10 +4,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Union
 
-from .configuration import ProjectConfigurationMixin
-from .files import ProjectFilesMixin
-from .weights import ProjectWeightsMixin, _download_google_drive_checkpoint
-from .jobs import ProjectJobsMixin
+from animalposetracker.project.configuration import ProjectConfigurationMixin
+from animalposetracker.project.files import ProjectFilesMixin
+from animalposetracker.project.weights import ProjectWeightsMixin, _download_google_drive_checkpoint
+from animalposetracker.project.jobs import ProjectJobsMixin
 
 class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, ProjectWeightsMixin, ProjectJobsMixin):
     CONFIG_TYPES = {"project", "dataset", "model", "runtime"}
@@ -26,13 +26,19 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
         "datasets/labels/test",
         "datasets/annotations",
         "pretrained",
-        "results",
+        "build",
+    ]
+
+    #: Only an analysis project carries video material, frame extraction and 3D results.
+    ANALYSIS_DIRS = [
         "sources",
         "sources/images",
         "sources/videos",
         "sources/extracted",
         "sources/extracted/yolo_format",
         "sources/extracted/coco_format",
+        "analysis/pose2d",
+        "analysis/pose3d",
     ]
 
     def __init__(self, local_path: Union[str, Path] = None,
@@ -145,7 +151,7 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
             'head': None,
         }
 
-        # The project's runtime configuration (configs/runtime.yaml): filled
+        # The project's split configuration (configs/build.yaml + analysis.yaml): filled
         # by create_runtime_config at creation, or by load_config_file.
         self.runtime_config = {}
 

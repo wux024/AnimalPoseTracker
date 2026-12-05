@@ -44,19 +44,19 @@ AP stays computable but is no longer comparable with published numbers.
 ### 3. Train at the benchmark's input size
 
 ```bash
-animalpose-cli train --config configs/runtime.yaml \
+animalpose-cli train --config configs/build.yaml \
     --epochs 300 --batch-size 96 --image-size 640 --device 0
 ```
 
 Match the input size of the row you want to compare with — the published AnimalRTPose
 accuracy table is 640×640, the AnimalViTPose table is 256×256. Watch
-`results/train/training.jsonl`; `results/train/results.png` is written at the end.
+`build/train/training.jsonl`; `build/train/results.png` is written at the end.
 
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --output-dir results/val-bench
+animalpose-cli val --config configs/build.yaml \
+    --weights build/train/weights/best.pt --output-dir build/val-bench
 ```
 
 `metrics.json` carries `coco/AP`, `coco/AR`, PCK, AUC and EPE with the per-keypoint

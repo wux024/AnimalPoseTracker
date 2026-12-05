@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from animalposetracker.pose3d import CalibrationError, load_camera_rig, reconstruct_project
+from animalposetracker.analysis.pose3d import CalibrationError, load_camera_rig, reconstruct_project
 
 
 def _look_at(eye, target=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0)):
@@ -115,7 +115,7 @@ class ReconstructionTests(unittest.TestCase):
                     row[f"kp{index}_y"] = float(v)
                     row[f"kp{index}_conf"] = 1.0
                 rows.append(row)
-            target = directory / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+            target = directory / "analysis" / "pose2d" / "unfiltered" / f"hand_0_{name}.csv"
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("w", newline="", encoding="utf-8") as handle:
                 writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
@@ -137,15 +137,15 @@ class ReconstructionTests(unittest.TestCase):
 
             report = reconstruct_project(project)
 
-            from animalposetracker.pose3d.table import read_poses3d_csv
-            poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
+            from animalposetracker.analysis.pose3d.table import read_poses3d_csv
+            poses = read_poses3d_csv(project / "analysis" / "pose3d" / "2d-unfiltered" / "3d-unfiltered" / "hand_0.csv")
             recovered = np.asarray(poses["frames"][0]["instances"][0]["keypoints_3d"], dtype=np.float64)
             self.assertEqual(report["summary"]["frames"], 4)
             self.assertEqual(report["summary"]["instances"], 4)
             # the file rounds to 1e-4 of a world unit, so that is the precision of the check
             self.assertLess(float(np.abs(recovered - skeleton).max()), 1e-3)
-            self.assertTrue((project / "results" / "pose3d" / "hand_0-2d-unfiltered-report.json").is_file())
-            self.assertFalse((project / "results" / "pose3d" / "hand_0-2d-filtered.csv").exists())
+            self.assertTrue((project / "analysis" / "pose3d" / "2d-unfiltered" / "3d-unfiltered" / "hand_0-report.json").is_file())
+            self.assertFalse((project / "analysis" / "pose3d" / "2d-unfiltered" / "3d-filtered" / "hand_0.csv").exists())
             self.assertEqual(report["calibration"]["snapshot"]["cameras"]["camA"]["image_size"], [640, 480])
 
     def test_the_batched_backend_recovers_the_same_skeleton(self):
@@ -163,8 +163,8 @@ class ReconstructionTests(unittest.TestCase):
 
             report = reconstruct_project(project, backend="numpy")
 
-            from animalposetracker.pose3d.table import read_poses3d_csv
-            poses = read_poses3d_csv(project / "results" / "pose3d" / "hand_0-2d-unfiltered.csv")
+            from animalposetracker.analysis.pose3d.table import read_poses3d_csv
+            poses = read_poses3d_csv(project / "analysis" / "pose3d" / "2d-unfiltered" / "3d-unfiltered" / "hand_0.csv")
             recovered = np.asarray(poses["frames"][0]["instances"][0]["keypoints_3d"], dtype=np.float64)
             self.assertLess(float(np.abs(recovered - skeleton).max()), 1e-3)
             self.assertEqual(report["triangulation"],
@@ -187,27 +187,13 @@ class ReconstructionTests(unittest.TestCase):
             reconstruct_project(project, output_dir=project / "raw", refine=False)
 
             def load(name):
-                from animalposetracker.pose3d.table import read_poses3d_csv
-                return read_poses3d_csv(project / name / "hand_0-2d-unfiltered.csv")["frames"]
+                from animalposetracker.analysis.pose3d.table import read_poses3d_csv
+                return read_poses3d_csv(project / name / "hand_0.csv")["frames"]
 
             for polished, raw in zip(load("polished"), load("raw")):
                 for a, b in zip(polished["instances"], raw["instances"]):
                     np.testing.assert_allclose(a["keypoints_3d"], b["keypoints_3d"], atol=1e-3)
                     self.assertEqual(a["valid"], b["valid"])
-
-    def test_filtering_writes_a_sibling_file(self):
-        skeleton = np.zeros((3, 3))
-        cameras = {"camA": (1.0, 0.0, 0.0), "camB": (-1.0, 0.0, 0.0)}
-        with tempfile.TemporaryDirectory() as temporary:
-            project = _write_project(Path(temporary), pose3d=True)
-            payload = {
-                "world_unit": "mm",
-                "cameras": {name: _camera_block(eye, INTRINSIC) for name, eye in cameras.items()},
-            }
-            (project / "configs" / "cameras.yaml").write_text(yaml.safe_dump(payload), encoding="utf-8")
-            self._fake_predictions(skeleton, cameras, project, frames=6)
-            report = reconstruct_project(project, pose_filter={"method": "median", "window_length": 5})
-        self.assertIsNotNone(report["outputs"]["poses3d_filtered"])
 
     def test_a_public_benchmark_project_is_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -250,7 +236,7 @@ class ReconstructionTests(unittest.TestCase):
             self._fake_predictions(skeleton, cameras, project, frames=2)
             # Deliberately out of order: the reader sorts by frame, not by row position.
             for name in cameras:
-                table = project / "results" / "pose2d" / f"hand_0_{name}-2d-unfiltered.csv"
+                table = project / "analysis" / "pose2d" / "unfiltered" / f"hand_0_{name}.csv"
                 lines = table.read_text(encoding="utf-8").splitlines()
                 table.write_text("\n".join([lines[0], lines[2], lines[1]]) + "\n", encoding="utf-8")
             report = reconstruct_project(project)
@@ -267,7 +253,7 @@ class ReconstructionTests(unittest.TestCase):
 
 class SyncTests(unittest.TestCase):
     def _rig(self):
-        from animalposetracker.pose3d import CameraCalibration, CameraRig
+        from animalposetracker.analysis.pose3d import CameraCalibration, CameraRig
         cameras = {name: CameraCalibration(name, INTRINSIC, *_look_at(eye))
                    for name, eye in (("camA", (1.2, 0.0, 0.3)), ("camB", (-1.0, 0.6, 0.3)))}
         return CameraRig(cameras=cameras, distortion={n: ("none", np.zeros(4)) for n in cameras})
@@ -289,7 +275,7 @@ class SyncTests(unittest.TestCase):
         return series
 
     def test_a_frame_offset_is_recovered_from_the_epipolar_constraint(self):
-        from animalposetracker.pose3d.sync import estimate_frame_offsets
+        from animalposetracker.analysis.pose3d.sync import estimate_frame_offsets
 
         rig = self._rig()
         series = self._series(rig)

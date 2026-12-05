@@ -5,7 +5,11 @@ CFG_DIR = FILE_DIR.parent
 DATA_DIR = CFG_DIR / 'datasets'
 MODEL_DIR = CFG_DIR /'models'
 DEFAULTS_DIR = CFG_DIR / 'defaults'
-TRAINING_CFG_PATH = DEFAULTS_DIR / 'train.yaml'
+#: The two default files mirror the two project configuration files: one for the model side,
+#: one for the analysis side.
+BUILD_CFG_PATH = DEFAULTS_DIR / 'build.yaml'
+ANALYSIS_CFG_PATH = DEFAULTS_DIR / 'analysis.yaml'
+TRAINING_CFG_PATH = BUILD_CFG_PATH
 
 MODEL_YAML_PATHS = {
     'AnimalRTPose': MODEL_DIR / 'animalrtpose.yaml',
@@ -40,3 +44,11 @@ DATA_YAML_PATHS = {
     'TopViewMouse': DATA_DIR / 'topviewmouse.yaml',
     'Zebra': DATA_DIR / 'zebra.yaml',
 }
+
+
+def training_defaults_tree():
+    """The ``train`` section of ``cfg/defaults/build.yaml``."""
+    import yaml
+
+    with BUILD_CFG_PATH.open("r", encoding="utf-8") as stream:
+        return (yaml.safe_load(stream) or {}).get("train", {})

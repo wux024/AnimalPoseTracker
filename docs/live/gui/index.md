@@ -56,21 +56,17 @@ Set the thresholds, then start:
 | confidence | detections below it are dropped |
 | NMS IoU | overlap threshold for suppression |
 | **Track** | adds a track id to every detection |
-| **Filter** | smooths each track (`median` or `savgol`) |
 | visualization toggles | boxes, keypoints, skeleton, scores |
-
-Filtering needs track ids, so the filter controls stay disabled until **Track** is ticked —
-the same rule `--pose-filter` follows on the command line.
 
 https://github.com/user-attachments/assets/0b57bba6-9ed6-47b1-9f4f-1d449762c784
 
 ## Records and output
 
-Every run writes `results/inference/records.json`, in the same
+Every run writes `build/inference/records.json`, in the same
 `[{frame, predictions}, ...]` shape `infer --records` writes, with a `track_id` on every
 detection when tracking was on. There is no switch for it: the records are the run's result.
 
-`Save Video` writes the rendered frames to `results/inference/output.avi`.
+`Save Video` writes the rendered frames to `build/inference/output.avi`.
 
 ## Two-stage artifacts
 

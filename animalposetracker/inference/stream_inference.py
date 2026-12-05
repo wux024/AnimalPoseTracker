@@ -331,8 +331,8 @@ class StreamInferencePipeline:
         """Accept an algorithm name, config mapping, TrackerConfig, or tracker instance."""
         if tracker is None:
             return None
-        from animalposetracker.tracking import create_tracker
-        from animalposetracker.tracking.base import BaseTracker
+        from animalposetracker.inference.tracking import create_tracker
+        from animalposetracker.inference.tracking.base import BaseTracker
 
         if isinstance(tracker, BaseTracker):
             return tracker
@@ -364,14 +364,12 @@ class StreamInferencePipeline:
         """Decode poses for one stream frame and attach sequence-local track IDs.
 
         Returns the same record dictionaries produced by
-        ``postprocessing.workflows.track_frame_predictions``, so results can be
-        fed straight into ``filter_tracked_video_records`` for temporal
-        smoothing, mirroring the offline ``predict --tracker --pose-filter``
-        chain.
+        ``inference.workflows.track_frame_predictions``; smoothing is a separate
+        offline step, not part of the stream.
         """
         if self.tracker is None:
             raise RuntimeError("track_frame requires tracker=... at construction")
-        from animalposetracker.postprocessing.workflows import track_frame_predictions
+        from animalposetracker.inference.workflows import track_frame_predictions
 
         instances = self.process_frame(frame)
         if self.reid_encoder is None:
@@ -393,7 +391,7 @@ class StreamInferencePipeline:
         keypoints second -- the same fallback the tracker uses, so a detection that the
         tracker can follow is never one the encoder refuses to describe.
         """
-        from animalposetracker.tracking.geometry import keypoints_to_bbox
+        from animalposetracker.inference.tracking.geometry import keypoints_to_bbox
 
         boxes = []
         for instance in instances:

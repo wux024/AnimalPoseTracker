@@ -13,7 +13,7 @@ The deployment-side counterpart of `predict`:
 | needs PyTorch | yes | no |
 | needs a project | yes | no |
 | sources | images, folders, splits | camera, video, stream |
-| output | `hand_0_camA-2d-unfiltered.csv` + renders | `records.json` + renders |
+| output | `analysis/pose2d/unfiltered/hand_0_camA.csv` + renders | `records.json` + renders |
 
 `infer` refuses `.pt` checkpoints — export first. That keeps the deployment path free of the
 training stack, which is what makes an artifact portable.
@@ -74,15 +74,11 @@ The detector is any artifact that emits boxes; `DetectorBoxProvider` adapts it t
 
 ## Records, tracking and filtering
 
-Every run writes `results/inference/records.json`, in the `[{frame, predictions}, ...]` shape,
+Every run writes `build/inference/records.json`, in the `[{frame, predictions}, ...]` shape,
 with a `track_id` on every detection when tracking was on.
 
 - **tracking** — `--tracker` with the same six algorithms `predict` accepts; boxes and trails
-  are coloured by identity, and `--trail-length N` draws the last N box centres per track;
-- **filtering** — `--pose-filter median|savgol` with window, order and gap settings.
-
-Filtering needs track ids, so it is rejected without a tracker — the same rule the GUI enforces
-by disabling the controls.
+  are coloured by identity, and `--trail-length N` draws the last N box centres per track.
 
 ### Appearance re-identification
 

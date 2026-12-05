@@ -38,40 +38,40 @@ annotation format. A mismatch fails here, not during training.
 ### 3. Train
 
 ```bash
-animalpose-cli train --config configs/runtime.yaml --epochs 50 --device 0
+animalpose-cli train --config configs/build.yaml --epochs 50 --device 0
 ```
 
-Watch `results/train/training.jsonl` while it runs. Early stopping may end the run before
+Watch `build/train/training.jsonl` while it runs. Early stopping may end the run before
 `--epochs`; that is a normal completion. The best checkpoint lands in
-`results/train/weights/best.pt`.
+`build/train/weights/best.pt`.
 
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/runtime.yaml --weights results/train/weights/best.pt
+animalpose-cli val --config configs/build.yaml --weights build/train/weights/best.pt
 ```
 
-`results/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
+`build/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
 dataset descriptor, so numbers are comparable across runs on the same data.
 
 ### 5. Predict on new material
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --source videos/ --conf 0.25
+animalpose-cli pose2d --config configs/build.yaml \
+    --weights build/train/weights/best.pt --source videos/ --conf 0.25
 ```
 
-`results/pose2d/hand_0_camA-2d-unfiltered.csv` records the keypoints per frame; the rendered video is
+`analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv` records the keypoints per frame; the rendered video is
 written beside it. Without `--source`, the worker predicts the configured `test` split.
 
 ### 6. Export
 
 ```bash
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format onnx
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format onnx
 ```
 
-The artifact and its sidecar (preprocessing metadata) land under `results/export/`. The
+The artifact and its sidecar (preprocessing metadata) land under `build/export/`. The
 [export matrix walkthrough](../extra/01_export_matrix.md) goes through the other formats and
 what each one needs.
 

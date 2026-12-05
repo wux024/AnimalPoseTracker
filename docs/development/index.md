@@ -42,7 +42,7 @@ config (schema + resolver)
 
 Two invariants keep it honest:
 
-- **one record schema** — `hand_0_camA-2d-unfiltered.csv` is the same file the 3D stage reads, the tracker
+- **one record schema** — `analysis/pose2d/unfiltered/hand_0_camA.csv` is the same file the 3D stage reads, the tracker
   reads, and the inferencer writes;
 - **one decoder** — training, validation, prediction and deployment all call
   `postprocessing.output_decoders`, so a metric describes what ships.

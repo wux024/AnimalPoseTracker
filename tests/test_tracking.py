@@ -5,7 +5,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from animalposetracker.tracking import (
+from animalposetracker.inference.tracking import (
     ALGORITHMS,
     BoTSORT,
     ByteTrack,
@@ -17,7 +17,7 @@ from animalposetracker.tracking import (
     TrackerConfig,
     create_tracker,
 )
-from animalposetracker.tracking.geometry import linear_assignment, pose_distance, pose_similarity
+from animalposetracker.inference.tracking.geometry import linear_assignment, pose_distance, pose_similarity
 
 
 FRAME = np.zeros((64, 64, 3), dtype=np.uint8)
@@ -69,7 +69,7 @@ class IndependentTrackingTests(unittest.TestCase):
             with self.subTest(algorithm=name):
                 self.assertIsInstance(create_tracker(name), tracker_type)
         check = (
-            "import sys; import animalposetracker.tracking; "
+            "import sys; import animalposetracker.inference.tracking; "
             "assert 'ultralytics' not in sys.modules; "
             "assert 'animalposetracker.gui' not in sys.modules; "
             "assert 'animalposetracker.project' not in sys.modules"
@@ -82,7 +82,7 @@ class IndependentTrackingTests(unittest.TestCase):
             "builtins.__import__=lambda name,*args,**kwargs: "
             "(_ for _ in ()).throw(AssertionError('cv2 imported')) if name == 'cv2' "
             "else original(name,*args,**kwargs); "
-            "from animalposetracker.tracking import ALGORITHMS, create_tracker; "
+            "from animalposetracker.inference.tracking import ALGORITHMS, create_tracker; "
             "[create_tracker(name).update([{'bbox_xyxy':[1,1,21,21],'score':0.9}], 0) "
             "for name in ALGORITHMS]"
         )

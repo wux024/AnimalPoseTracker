@@ -4,10 +4,9 @@ from pathlib import Path
 
 import yaml
 
-from animalposetracker.cfg import MODEL_YAML_PATHS, TRAINING_CFG_PATH
+from animalposetracker.cfg import MODEL_YAML_PATHS, training_defaults_tree
 
-with Path(TRAINING_CFG_PATH).open("r", encoding="utf-8") as stream:
-    _training_tree = yaml.safe_load(stream) or {}
+_training_tree = training_defaults_tree()
 with Path(MODEL_YAML_PATHS["AnimalViTPose"]).open("r", encoding="utf-8") as stream:
     _model_defaults = yaml.safe_load(stream) or {}
 

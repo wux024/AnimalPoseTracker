@@ -2,20 +2,20 @@
 
 One checkpoint, several deployment formats, and the sidecar file that makes each artifact
 self-describing. Start from the trained model in the
-[quickstart](../main_demos/01_quickstart_cli.md) (`results/train/weights/best.pt`).
+[quickstart](../main_demos/01_quickstart_cli.md) (`build/train/weights/best.pt`).
 
 ## Steps
 
 ### 1. ONNX first
 
 ```bash
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format onnx --opset 17
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format onnx --opset 17
 ```
 
 ONNX is the hub format: OpenVINO, TensorFlow, PaddlePaddle, MNN and NCNN exports all start
 from this graph, so exporting it first doubles as a sanity check. The artifact lands in
-`results/export/` next to a sidecar JSON.
+`build/export/` next to a sidecar JSON.
 
 ### 2. The sidecar contract
 
@@ -44,10 +44,10 @@ instead of running it.
 ### 3. The derivatives
 
 ```bash
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format openvino
-animalpose-cli export --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --format engine --device 0
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format openvino
+animalpose-cli export --config configs/build.yaml \
+    --weights build/train/weights/best.pt --format engine --device 0
 ```
 
 Each format needs its own SDK, loaded lazily — you only install what you export
@@ -60,12 +60,12 @@ pieces are missing — that is a dependency statement, not a crash.
 ### 4. Verify by predicting with the artifact
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/export/best.onnx --split val
+animalpose-cli pose2d --config configs/build.yaml \
+    --weights build/export/best.onnx --split val
 ```
 
 `--weights` accepts an exported artifact directly; the sidecar tells the worker how to
-preprocess and decode. Comparing this run's `hand_0_camA-2d-unfiltered.csv` against the `.pt` run is the
+preprocess and decode. Comparing this run's `analysis/pose2d/unfiltered/hand_0_camA.csv` against the `.pt` run is the
 real export test — a format conversion that changes keypoints shows up here, not in the
 exporter's exit code.
 

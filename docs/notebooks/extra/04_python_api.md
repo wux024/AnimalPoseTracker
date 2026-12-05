@@ -21,23 +21,23 @@ then carries the dataset description, the model family and the runtime settings.
 ```python
 project = AnimalPoseTrackerProject()
 project.local_path = "projects/demo"
-project.create_new_project()
-project.enable_pose3d()
+project.create_analysis_project()
+project.enable_analysis()
 ```
 
-`create_new_project` writes `configs/dataset.yaml` and `configs/runtime.yaml`;
-`enable_pose3d` adds the multi-camera configuration and an empty `configs/cameras.yaml`.
+`create_analysis_project` writes `configs/dataset.yaml` and `configs/build.yaml`;
+`enable_analysis` adds the multi-camera configuration and an empty `configs/cameras.yaml`.
 
 ## Training and validating
 
 ```python
-project.train()       # blocks; writes results/train/
-project.evaluate()    # writes results/val/metrics.json
-project.resume("results/train/weights/last.pt")
+project.train()       # blocks; writes build/train/
+project.evaluate()    # writes build/val/metrics.json
+project.resume("build/train/weights/last.pt")
 ```
 
 These shell out to the same engine the CLI drives, so the console output and the files
-under `results/` are identical.
+under `build/` and `analysis/` are identical.
 
 ## Predicting
 
@@ -45,7 +45,7 @@ under `results/` are identical.
 output = project.predict(inference_source="sources/videos")
 ```
 
-Returns `results/pose2d`, holding one table per clip and camera (`hand_0_camA-2d-unfiltered.csv`).
+Returns `analysis/pose2d`, holding one table per clip and camera (`analysis/pose2d/unfiltered/hand_0_camA.csv`).
 Tracking and smoothing are no longer part of prediction; call the stages below when you
 need them.
 
@@ -54,17 +54,17 @@ need them.
 Each subcommand is a function that takes its flags as a list:
 
 ```python
-from animalposetracker.pose2d.cli import run as pose2d
-from animalposetracker.postprocessing.filter_cli import run as filters
-from animalposetracker.pose3d.cli import run as pose3d
-from animalposetracker.pose3d.angles_cli import run as angles
-from animalposetracker.pose3d.render_cli import run as render
+from animalposetracker.analysis.commands.pose2d import run as pose2d
+from animalposetracker.analysis.commands.filter import run as filters
+from animalposetracker.analysis.commands.pose3d import run as pose3d
+from animalposetracker.analysis.pose3d.angles_cli import run as angles
+from animalposetracker.analysis.commands.render import run as render
 
-pose2d(["--config", "configs/runtime.yaml", "--clips", "hand_0", "--render-2d"])
-filters("2d", ["--config", "configs/runtime.yaml", "--method", "savgol", "--window", "5"])
-pose3d(["--config", "configs/runtime.yaml", "--filtered", "--render-3d"])
-angles(["--config", "configs/runtime.yaml"])
-render("3d", ["--config", "configs/runtime.yaml", "--clips", "hand_0"])
+pose2d(["--config", "configs/build.yaml", "--clips", "hand_0", "--render-2d"])
+filters("2d", ["--config", "configs/build.yaml", "--method", "savgol", "--window", "5"])
+pose3d(["--config", "configs/build.yaml", "--filtered", "--render-3d"])
+angles(["--config", "configs/build.yaml"])
+render("3d", ["--config", "configs/build.yaml", "--clips", "hand_0"])
 ```
 
 ## Triangulating in memory
@@ -72,7 +72,7 @@ render("3d", ["--config", "configs/runtime.yaml", "--clips", "hand_0"])
 For a one-off check that does not need the project layout:
 
 ```python
-from animalposetracker.postprocessing.workflows import triangulate_multiview_predictions
+from animalposetracker.inference.workflows import triangulate_multiview_predictions
 
 result = triangulate_multiview_predictions(
     predictions_by_camera={"left": left_records, "right": right_records},

@@ -1,0 +1,60 @@
+pose2d:
+  source: null
+  split: auto
+  confidence: 0.25
+  iou: 0.7
+  max_det: 300
+  agnostic_nms: false
+  keypoint_confidence: 0.25
+  show_labels: true
+  show_conf: true
+  show_boxes: true
+  show_keypoints: true
+  show_skeletons: false
+  line_width: 2
+  point_radius: 4
+  video_batch: 8
+  oks_nms_threshold: 0.9
+  keypoint_score_threshold: 0.2
+  flip_tta: false
+pose3d:
+  association: index
+  max_sampson: 25.0
+  backend: numpy
+  refine: true
+  confidence_threshold: 0.05
+  reprojection_threshold: 8.0
+  min_views: 2
+  filtered: false
+calibrate:
+  board_squares: 10x7
+  square_size: 22.0
+  marker_size: 16.5
+  dictionary: DICT_4X4_50
+  frame_step: 0
+  max_frames: 300
+  min_corners: 12
+  intrinsic_frames: 60
+  holdout: 0.2
+  skip_joint: false
+  world_unit: mm
+  sync: hardware
+render:
+  fps: 30.0
+  stride: 1
+  width: 960
+  height: 720
+  max_width: 640
+  zoom: 0.85
+  revolve: false
+  azimuth: 0.0
+  elevation: 0.0
+filter:
+  method: savgol
+  window: 5
+  polyorder: 2
+  workers: 0
+pipeline:
+  filter_2d: false
+  filter_3d: false
+  angles: true

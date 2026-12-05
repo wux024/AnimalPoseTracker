@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 from animalposetracker.cfg import DATA_YAML_PATHS
-from .api import AnimalPoseTrackerProject
+from animalposetracker.project.api import AnimalPoseTrackerProject
 
 
 def _make_create_parser() -> argparse.ArgumentParser:
@@ -17,7 +17,7 @@ def _make_create_parser() -> argparse.ArgumentParser:
         description="Create a project from a dataset YAML without copying the dataset.",
         epilog=(
             "Training values are not create's business: this writes the project and its "
-            "configs, and `animalpose-cli train` (or configs/runtime.yaml) sets the rest."
+            "configs, and `animalpose-cli train` (or configs/build.yaml) sets the rest."
         ),
     )
     parser.add_argument(
@@ -266,7 +266,10 @@ def _create_project(args: argparse.Namespace) -> AnimalPoseTrackerProject:
         public_dataset=public_name,
         date=args.date,
     )
-    project.create_new_project()
+    if bool(getattr(args, "analysis", False)):
+        project.create_analysis_project()
+    else:
+        project.create_model_only_project()
     # dataset.yaml now derives every shape key from the arguments the project was built with, so
     # only carry over what the dataset file adds on top of them (annotation_format, splits, root).
     project.dataset_config.update({
@@ -286,11 +289,8 @@ def _create_project(args: argparse.Namespace) -> AnimalPoseTrackerProject:
         project.dataset_config["flip_idx"] = [int(index) for index in template_flip]
     project.dataset_config["path"] = str(dataset_root)
     # Defaults the create flow pins for this project's training runs.
-    project.set_runtime_value("train.runtime.validation_enabled", True)
-    project.set_runtime_value("train.runtime.plots", True)
-    project.set_runtime_value("common.project", "results")
-    project.set_runtime_value("common.name", "train")
-    project.set_runtime_value("common.exist_ok", False)
+    project.set_runtime_value("train.run.validation_enabled", True)
+    project.set_runtime_value("train.run.plots", True)
     project.save_configs("all")
     _print_create_banner(args, project, dataset_root)
     return project
@@ -307,9 +307,8 @@ def _print_create_banner(args, project: AnimalPoseTrackerProject, dataset_root: 
     kpt_shape = project.dataset_config.get("kpt_shape") or [None]
     keypoints = kpt_shape[0]
     train_tree = project.runtime_config.get("train") or {}
-    runtime_shared = train_tree.get("runtime") or {}
-    model_type = str(project.project_config.get("model_type") or "AnimalRTPose")
-    profile = ((train_tree.get("models") or {}).get(model_type) or {}).get("training") or {}
+    runtime_shared = train_tree.get("run") or {}
+    profile = train_tree.get("training") or {}
     common = project.runtime_config.get("common") or {}
     pretrained = runtime_shared.get("pretrained", False)
     if runtime_shared.get("pretrained_weights") and pretrained is not False:
@@ -335,7 +334,7 @@ def _print_create_banner(args, project: AnimalPoseTrackerProject, dataset_root: 
         ("Pretrained", describe_pretrained(pretrained)),
     ]))
     print()
-    print(f"Next: animalpose-cli train --config {project.project_path / 'configs' / 'runtime.yaml'}")
+    print(f"Next: animalpose-cli train --config {project.project_path}")
 
 
 def _make_load_parser() -> argparse.ArgumentParser:
@@ -345,7 +344,7 @@ def _make_load_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "project_path",
-        help="Project directory, project.yaml, or configs/runtime.yaml",
+        help="Project directory or its project.yaml",
     )
     return parser
 
@@ -358,20 +357,11 @@ def run_load(argv=None) -> int:
         project_dir = selected_path
     elif selected_path.is_file() and selected_path.name.casefold() == "project.yaml":
         project_dir = selected_path.parent
-    elif (
-        selected_path.is_file()
-        and selected_path.name.casefold() == "runtime.yaml"
-        and selected_path.parent.name.casefold() == "configs"
-    ):
-        project_dir = selected_path.parent.parent
     else:
-        parser.error(
-            "project path must be a project directory, its project.yaml, "
-            "or configs/runtime.yaml"
-        )
+        parser.error("project path must be a project directory or its project.yaml")
 
     project_config_path = project_dir / "project.yaml"
-    runtime_config_path = project_dir / "configs" / "runtime.yaml"
+    runtime_config_path = project_dir / "configs" / "build.yaml"
     try:
         if not project_config_path.is_file():
             raise FileNotFoundError(f"Project config does not exist: {project_config_path}")

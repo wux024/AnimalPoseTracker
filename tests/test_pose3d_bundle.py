@@ -5,7 +5,7 @@ import unittest
 import cv2
 import numpy as np
 
-from animalposetracker.pose3d.bundle import (
+from animalposetracker.analysis.pose3d.bundle import (
     BundleObservation,
     _build_sparsity,
     _project,
@@ -13,7 +13,7 @@ from animalposetracker.pose3d.bundle import (
     _rotation_vector,
     bundle_adjust,
 )
-from animalposetracker.pose3d.core import CameraCalibration
+from animalposetracker.analysis.pose3d.core import CameraCalibration
 
 INTRINSIC = np.array([[800.0, 0.0, 320.0], [0.0, 800.0, 240.0], [0.0, 0.0, 1.0]])
 

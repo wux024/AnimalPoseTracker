@@ -10,7 +10,7 @@ EXPORT_FORMATS = (
     "pb", "tflite", "edgetpu", "tfjs", "paddle", "mnn", "ncnn", "imx", "rknn",
 )
 
-PREDICT_FORMATS = (
+ARTIFACT_FORMATS = (
     "pt", "torchscript", "onnx", "openvino", "engine", "coreml", "saved_model",
     "pb", "tflite", "edgetpu", "paddle", "mnn", "ncnn", "imx", "rknn", "triton",
 )
@@ -59,7 +59,7 @@ def detect_artifact_format(model_path, metadata: Optional[Dict[str, Any]] = None
         return declared
 
     suffix = model_path.suffix.lower()
-    if suffix in {".pt", ".pth"}:
+    if suffix == ".pt":
         return "pt"
     if suffix in {".torchscript", ".jit"}:
         return "torchscript"
@@ -93,10 +93,10 @@ def detect_artifact_format(model_path, metadata: Optional[Dict[str, Any]] = None
             return "rknn"
     raise ValueError(
         f"Cannot determine a supported pose-model format from {model_path}. "
-        f"Supported project prediction formats: {', '.join(PREDICT_FORMATS)}"
+        f"Supported artifact formats: {', '.join(ARTIFACT_FORMATS)}"
     )
 
 
 __all__ = [
-    "EXPORT_FORMATS", "PREDICT_FORMATS", "read_artifact_metadata", "detect_artifact_format"
+    "EXPORT_FORMATS", "ARTIFACT_FORMATS", "read_artifact_metadata", "detect_artifact_format"
 ]

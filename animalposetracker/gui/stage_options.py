@@ -29,6 +29,7 @@ STAGE_OPTIONS = {
         ("conf", "float", None, "score threshold"),
         ("iou", "float", None, "NMS IoU threshold"),
         ("image-size", "int", None, "square input size"),
+        ("video-batch", "int", None, "frames per forward pass (blank: project default 8)"),
         ("device", "text", "", "inference device"),
         ("render-2d", "bool", False, "also draw the 2D video"),
         ("filter-2d", "bool", False, "smooth the 2D tables afterwards"),

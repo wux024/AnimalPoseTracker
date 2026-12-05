@@ -11,7 +11,7 @@ Torch is imported lazily inside :func:`environment_line` and only used to enrich
 the line when it happens to be installed, so this module stays importable in a
 deployment environment that has no training stack. Training-specific rendering
 (progress tables, the ``tqdm`` bridge) remains in
-:mod:`animalposetracker.training.console`.
+:mod:`animalposetracker.build.training.console`.
 """
 
 from typing import Sequence, Tuple

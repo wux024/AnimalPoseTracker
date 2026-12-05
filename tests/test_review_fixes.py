@@ -11,24 +11,23 @@ import yaml
 from PIL import Image
 
 from animalposetracker.cfg import DATA_YAML_PATHS, MODEL_YAML_PATHS
-from animalposetracker.nn import MODEL_YAML_PATHS as NN_MODEL_YAML_PATHS
-from animalposetracker.pose2d.cli import _output_stem
-from animalposetracker.postprocessing.workflows import (
-    filter_tracked_video_records,
+from animalposetracker.build.nn import MODEL_YAML_PATHS as NN_MODEL_YAML_PATHS
+from animalposetracker.analysis.commands.pose2d import _output_stem
+from animalposetracker.inference.workflows import (
     track_frame_predictions,
-    triangulate_multiview_predictions,
 )
-from animalposetracker.pose3d import CameraCalibration
+from animalposetracker.analysis.pose3d.bridge import triangulate_multiview_predictions
+from animalposetracker.analysis.pose3d import CameraCalibration
 from animalposetracker.project.api import AnimalPoseTrackerProject
-from animalposetracker.training.config import TrainingConfig
-from animalposetracker.training.checkpoint import load_model_weights, save_checkpoint
+from animalposetracker.build.training.config import TrainingConfig
+from animalposetracker.build.training.checkpoint import load_model_weights, save_checkpoint
 from animalposetracker.data.pose import PoseTextDataset
-from animalposetracker.training.engine import Trainer
-from animalposetracker.training.losses import PoseDetectionLoss
+from animalposetracker.build.training.engine import Trainer
+from animalposetracker.build.training.losses import PoseDetectionLoss
 from animalposetracker.data.simcc import SimCCLabel
-from animalposetracker.evaluation.topdown import SimCCPoseValidator
-from animalposetracker.nn.head import YOLOPoseHead
-from animalposetracker.tracking import create_tracker
+from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
+from animalposetracker.build.nn.head import YOLOPoseHead
+from animalposetracker.inference.tracking import create_tracker
 from animalposetracker.project.model_context import unique_output_directory
 
 
@@ -333,34 +332,9 @@ class ReviewFixTests(unittest.TestCase):
 
         self.assertEqual(validator._oks_nms([first, second], threshold=0.5), [first])
 
-    def test_prediction_records_can_be_tracked_and_filtered_by_track(self):
-        tracker = create_tracker("bytetrack")
-        raw = [{
-            "bbox_xyxy": [0.0, 0.0, 20.0, 20.0],
-            "score": 0.9,
-            "class_id": 0,
-            "class_name": "mouse",
-            "keypoints": [[5.0, 5.0, 0.9], [10.0, 10.0, 0.9], [15.0, 15.0, 0.9]],
-        }]
-        first = track_frame_predictions(raw, tracker, 0, class_names=["mouse"])
-        second = track_frame_predictions(raw, tracker, 1, class_names=["mouse"])
-        self.assertEqual(first[0]["track_id"], second[0]["track_id"])
 
-        records = [{
-            "frame": frame,
-            "predictions": [{
-                "track_id": 1,
-                "keypoints": [[x, 0.0, 0.9]],
-            }],
-        } for frame, x in enumerate([0.0, 0.0, 100.0, 0.0, 0.0])]
-        filtered = filter_tracked_video_records(
-            records, method="median", window_length=3, confidence_threshold=0.25
-        )
-        self.assertLess(filtered[2]["predictions"][0]["keypoints"][0][0], 10.0)
-        self.assertEqual(records[2]["predictions"][0]["keypoints"][0][0], 100.0)
-
-    def test_video_writer_keeps_raw_and_tracked_frame_records(self):
-        from animalposetracker.pose2d.cli import _write_video
+    def test_video_writer_keeps_raw_frame_records(self):
+        from animalposetracker.analysis.commands.pose2d import _write_video
 
         frame = np.zeros((32, 32, 3), dtype=np.uint8)
         detection = {
@@ -399,24 +373,67 @@ class ReviewFixTests(unittest.TestCase):
         raw_records = []
         with tempfile.TemporaryDirectory() as temporary:
             output_path = Path(temporary) / "tracked.mp4"
-            with patch("animalposetracker.pose2d.cli.cv2.VideoCapture", return_value=FakeCapture()), \
-                 patch("animalposetracker.pose2d.cli.cv2.VideoWriter", return_value=FakeWriter()), \
-                 patch("animalposetracker.pose2d.cli.cv2.VideoWriter_fourcc", return_value=0):
-                frame_count, tracked_records = _write_video(
+            with patch("animalposetracker.analysis.commands.pose2d.cv2.VideoCapture", return_value=FakeCapture()), \
+                 patch("animalposetracker.analysis.commands.pose2d.cv2.VideoWriter", return_value=FakeWriter()), \
+                 patch("animalposetracker.analysis.commands.pose2d.cv2.VideoWriter_fourcc", return_value=0):
+                frame_count = _write_video(
                     Path(temporary) / "input.mp4",
                     output_path,
-                    lambda image: (image.copy(), [dict(detection)]),
+                    lambda frames: [(frame.copy(), [dict(detection)]) for frame in frames],
                     raw_records,
-                    tracker=create_tracker("bytetrack"),
-                    class_names=["mouse"],
                 )
 
         self.assertEqual(frame_count, 2)
+        self.assertEqual(len(raw_records), 2)
         self.assertNotIn("track_id", raw_records[0]["predictions"][0])
-        self.assertEqual(
-            [record["predictions"][0]["track_id"] for record in tracked_records],
-            [1, 1],
+
+    def test_pose2d_reads_native_checkpoints_only(self):
+        from animalposetracker.analysis.commands.pose2d import _require_native_checkpoint
+
+        with tempfile.TemporaryDirectory() as temporary:
+            checkpoint = Path(temporary) / "best.pt"
+            checkpoint.write_bytes(b"")
+            self.assertEqual(
+                _require_native_checkpoint(str(checkpoint)), str(checkpoint.resolve())
+            )
+        for value in ("weights.onnx", "best.pth", "best.engine", "http://host:8001/model"):
+            with self.assertRaises(ValueError):
+                _require_native_checkpoint(value)
+
+    def test_batched_video_decode_keeps_one_geometry_per_frame(self):
+        from animalposetracker.build.runner import detect_images
+
+        class PositionAwareRTPose(torch.nn.Module):
+            """One instance per frame, its box slid by the frame's index in the batch."""
+
+            def forward(self, images):
+                batch = images.shape[0]
+                decoded = torch.zeros((batch, 11, 1), dtype=images.dtype)
+                for index in range(batch):
+                    centre = 8.0 + 16.0 * index
+                    decoded[index, 0:4, 0] = torch.tensor([centre, 8.0, 8.0, 8.0])
+                    decoded[index, 4, 0] = 0.9
+                    decoded[index, 5:8, 0] = torch.tensor([centre, 8.0, 0.9])
+                    decoded[index, 8:11, 0] = torch.tensor([centre, 8.0, 0.9])
+                return decoded, decoded
+
+        context = {"device": torch.device("cpu"), "model_nc": 1, "kpt_shape": (2, 3)}
+        settings = {
+            "confidence": 0.1,
+            "iou": 0.7,
+            "max_detections": 10,
+            "agnostic_nms": False,
+        }
+        config = SimpleNamespace(image_size=32)
+        frame = np.zeros((64, 64, 3), dtype=np.uint8)
+
+        decoded = detect_images(
+            [frame, frame], PositionAwareRTPose(), config, context, settings
         )
+
+        self.assertEqual(len(decoded), 2)
+        # Letterboxing halves the 64 px frame, so canvas x1 4/20 lands on source x1 8/40.
+        self.assertEqual([float(item[0][0][0]) for item in decoded], [8.0, 40.0])
 
     def test_prediction_records_triangulate_a_single_animal_across_cameras(self):
         intrinsic = np.asarray([
@@ -475,7 +492,7 @@ class ReviewFixTests(unittest.TestCase):
         trainer.rank = 0
         trainer.config = SimpleNamespace(save=False)
 
-        with patch("animalposetracker.training.engine.save_checkpoint") as save_checkpoint:
+        with patch("animalposetracker.build.training.engine.save_checkpoint") as save_checkpoint:
             trainer._save_checkpoint(None, None, None, None, 0, 0, None, 0, None)
 
         save_checkpoint.assert_not_called()

@@ -11,27 +11,27 @@ import yaml
 
 from animalposetracker.cli import main
 from animalposetracker.project.api import AnimalPoseTrackerProject
-from animalposetracker.training.cli import _resolve_project_default_pretrained
-from animalposetracker.training.console import (
+from animalposetracker.build.commands.train import _resolve_project_default_pretrained
+from animalposetracker.build.training.console import (
     SIMCC_COLUMNS,
     YOLO_POSE_COLUMNS,
     PrettyTrainingRenderer,
     loss_columns,
 )
-from animalposetracker.training.events import TrainingEvent
+from animalposetracker.build.training.events import TrainingEvent
 
 
 class CommandDispatcherTests(unittest.TestCase):
     def test_train_forwards_arguments(self):
-        with patch("animalposetracker.training.cli.run", return_value=0) as run:
-            self.assertEqual(main(["train", "--config", "project/configs/runtime.yaml"]), 0)
-        run.assert_called_once_with(["--config", "project/configs/runtime.yaml"])
+        with patch("animalposetracker.build.commands.train.run", return_value=0) as run:
+            self.assertEqual(main(["train", "--config", "project/configs/build.yaml"]), 0)
+        run.assert_called_once_with(["--config", "project/configs/build.yaml"])
 
     def test_val_selects_validation_only_mode(self):
-        with patch("animalposetracker.training.cli.run", return_value=0) as run:
-            self.assertEqual(main(["val", "--config", "project/configs/runtime.yaml", "--weights", "best.pt"]), 0)
+        with patch("animalposetracker.build.commands.train.run", return_value=0) as run:
+            self.assertEqual(main(["val", "--config", "project/configs/build.yaml", "--weights", "best.pt"]), 0)
         run.assert_called_once_with([
-            "--validate-only", "--config", "project/configs/runtime.yaml", "--weights", "best.pt",
+            "--validate-only", "--config", "project/configs/build.yaml", "--weights", "best.pt",
             "--split", "val",
         ])
 
@@ -42,13 +42,13 @@ class CommandDispatcherTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 0)
 
     def test_predict_and_export_dispatch(self):
-        prediction_cli = ModuleType("animalposetracker.predict.cli")
-        export_cli = ModuleType("animalposetracker.export.cli")
+        prediction_cli = ModuleType("animalposetracker.build.commands.predict")
+        export_cli = ModuleType("animalposetracker.build.commands.export")
         prediction_cli.run = Mock(return_value=7)
         export_cli.run = Mock(return_value=0)
         with patch.dict("sys.modules", {
-            "animalposetracker.predict.cli": prediction_cli,
-            "animalposetracker.export.cli": export_cli,
+            "animalposetracker.build.commands.predict": prediction_cli,
+            "animalposetracker.build.commands.export": export_cli,
         }):
             self.assertEqual(main(["predict", "--weights", "best.pt"]), 7)
             prediction_cli.run.assert_called_once_with(["--weights", "best.pt"])
@@ -96,14 +96,14 @@ class CommandDispatcherTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertTrue((project / "project.yaml").is_file())
             self.assertTrue((project / "configs" / "model.yaml").is_file())
-            self.assertTrue((project / "configs" / "runtime.yaml").is_file())
+            self.assertTrue((project / "configs" / "build.yaml").is_file())
             saved_data = yaml.safe_load((project / "configs" / "dataset.yaml").read_text(encoding="utf-8"))
             self.assertEqual(saved_data["path"], str(dataset_root.resolve()))
             self.assertEqual(saved_data["annotation_format"], "yolo")
-            saved_runtime = yaml.safe_load((project / "configs" / "runtime.yaml").read_text(encoding="utf-8"))
+            saved_runtime = yaml.safe_load((project / "configs" / "build.yaml").read_text(encoding="utf-8"))
             # `create` no longer takes training flags, so the runtime file carries the profile
             # default rather than an override the caller passed.
-            self.assertTrue(saved_runtime["train"]["runtime"]["pretrained"])
+            self.assertTrue(saved_runtime["train"]["run"]["pretrained"])
 
     def test_project_create_keeps_the_templates_flip_table(self):
         # The create flow carries the template's shape keys into the project; flip_idx has to
@@ -256,7 +256,7 @@ class ProjectDatasetShapeTests(unittest.TestCase):
         }
         arguments.update(overrides)
         project = AnimalPoseTrackerProject(**arguments)
-        project.create_new_project()
+        project.create_analysis_project()
         datasets = project.project_path / "configs" / "dataset.yaml"
         model = project.project_path / "configs" / "model.yaml"
         return (
@@ -338,7 +338,7 @@ def _run_create(root: Path, *extra_args):
     with patch("sys.stdout"):
         result = main(argv)
     project = workspace / "trimouse-test-AnimalRTPose-N-20261009-120000"
-    saved_runtime = yaml.safe_load((project / "configs" / "runtime.yaml").read_text(encoding="utf-8"))
+    saved_runtime = yaml.safe_load((project / "configs" / "build.yaml").read_text(encoding="utf-8"))
     return result, saved_runtime
 
 
@@ -356,7 +356,7 @@ class PublicDatasetProjectTests(unittest.TestCase):
                 project_name="bench",
                 date="20261020-200000",
             )
-            project.create_public_dataset_project("AP10K")
+            project.create_from_public_dataset("AP10K")
             saved = yaml.safe_load(
                 (project.project_path / "project.yaml").read_text(encoding="utf-8")
             )
@@ -379,7 +379,7 @@ class ProjectCreatePretrainedTests(unittest.TestCase):
             ):
                 result, saved_runtime = _run_create(root)
             self.assertEqual(result, 0)
-            self.assertTrue(saved_runtime["train"]["runtime"]["pretrained"])
+            self.assertTrue(saved_runtime["train"]["run"]["pretrained"])
 
 
 class DefaultPretrainedResolutionTests(unittest.TestCase):
@@ -599,7 +599,6 @@ class InferCliTests(unittest.TestCase):
         args = _make_argument_parser().parse_args(["--poser-weights", "m.onnx", "--source", "0"])
         self.assertEqual(args.conf, 0.25)
         self.assertEqual(args.iou, 0.45)
-        self.assertEqual(args.pose_filter, "none")
         self.assertEqual(args.schema, "auto")
         self.assertFalse(args.show)
         self.assertIsNone(args.tracker)

@@ -80,7 +80,6 @@ parts:
               - file: docs/live/gui/user_guide/backends/coreml
           - file: docs/live/gui/user_guide/device_config
           - file: docs/live/gui/user_guide/misc/records_format
-          - file: docs/live/gui/user_guide/misc/filter_settings
       - file: docs/benchmark
       - file: docs/recipes/TechHardware
 

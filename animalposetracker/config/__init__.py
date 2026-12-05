@@ -2,7 +2,7 @@
 
 What exists today: the *definition layer* (the key registry in ``schema`` and
 the defaults access in ``defaults``), the *resolver* (three-layer merge with
-source tracking) and the *writer* (the one write path for ``runtime.yaml``).
+source tracking) and the *writer* (the one write path for ``build.yaml`` / ``analysis.yaml``).
 Flows migrate onto this package one by one; ``export`` is the first.
 
 Boundary (from the refactor plan): this package serves the project-side flows
@@ -20,7 +20,8 @@ from animalposetracker.config.defaults import (
     training_defaults,
 )
 from animalposetracker.config.resolver import (
-    RUNTIME_CONFIG_RELATIVE,
+    ANALYSIS_CONFIG_RELATIVE,
+    BUILD_CONFIG_RELATIVE,
     ConfigFormatError,
     ResolvedScopes,
     ResolvedValue,
@@ -63,7 +64,8 @@ __all__ = [
     "missing_field_defaults",
     "orphan_default_paths",
     # resolver
-    "RUNTIME_CONFIG_RELATIVE",
+    "BUILD_CONFIG_RELATIVE",
+    "ANALYSIS_CONFIG_RELATIVE",
     "ConfigFormatError",
     "ResolvedScopes",
     "ResolvedValue",

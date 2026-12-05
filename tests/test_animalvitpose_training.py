@@ -12,22 +12,22 @@ import yaml
 from PIL import Image
 from torch.utils.data import DataLoader
 
-from animalposetracker.nn.transformer import ViTEncoderLayer, VisionTransformer, resize_pos_embed
-from animalposetracker.nn.spec import parse as parse_model_spec
-from animalposetracker.training.checkpoint import load_model_weights
-from animalposetracker.training.cli import _resolve_project_pretrained_path
-from animalposetracker.training.config import TrainingConfig
-from animalposetracker.training.engine import Trainer, build_optimizer
-from animalposetracker.training.events import EventEmitter
-from animalposetracker.evaluation.metrics import (
+from animalposetracker.build.nn.transformer import ViTEncoderLayer, VisionTransformer, resize_pos_embed
+from animalposetracker.build.nn.spec import parse as parse_model_spec
+from animalposetracker.build.training.checkpoint import load_model_weights
+from animalposetracker.build.commands.train import _resolve_project_pretrained_path
+from animalposetracker.build.training.config import TrainingConfig
+from animalposetracker.build.training.engine import Trainer, build_optimizer
+from animalposetracker.build.training.events import EventEmitter
+from animalposetracker.build.evaluation.metrics import (
     build_coco_ground_truth,
     evaluate_coco_keypoints,
     _coco_keypoint_api,
 )
-from animalposetracker.evaluation.animalrtpose import PoseDetectionValidator
+from animalposetracker.build.evaluation.animalrtpose import PoseDetectionValidator
 from animalposetracker.data.pose import pose_collate
 from animalposetracker.config import resolve_scopes
-from animalposetracker.training.profiles import (
+from animalposetracker.build.training.profiles import (
     TRAINING_PROFILES,
     apply_animalvitpose_recipe,
     configure_animalvitpose_model,
@@ -37,10 +37,10 @@ from animalposetracker.project.api import (
     AnimalPoseTrackerProject,
     _download_google_drive_checkpoint,
 )
-from animalposetracker.export.cli import _resolve_export_format
+from animalposetracker.build.commands.export import _resolve_export_format
 from animalposetracker.data.simcc import SimCCLabel
-from animalposetracker.training.simcc import SimCCKLLoss
-from animalposetracker.evaluation.topdown import SimCCPoseValidator
+from animalposetracker.build.training.simcc import SimCCKLLoss
+from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
 from animalposetracker.data.topdown import (
     TopDownPoseDataset,
     build_topdown_dataloaders,
@@ -80,10 +80,10 @@ class SimCCTrainingTests(unittest.TestCase):
                 keypoints=3,
                 classes=1,
             )
-            project.create_new_project()
+            project.create_analysis_project()
             # Simulate a project created before URLs were colocated with its model yaml.
             project.model_config.pop("pretrained_urls", None)
-            project.set_runtime_value("train.runtime.pretrained", True)
+            project.set_runtime_value("train.run.pretrained", True)
             downloaded = project.project_path / "pretrained" / "animalrtpose-n.pt"
 
             def write_checkpoint(_url, destination):
@@ -98,7 +98,7 @@ class SimCCTrainingTests(unittest.TestCase):
             download.assert_called_once_with(expected_urls["n"], downloaded)
             self.assertEqual(downloaded.read_bytes(), b"PK\x03\x04checkpoint-bytes")
             self.assertEqual(
-                project.get_runtime_value("train.runtime.pretrained"), str(downloaded)
+                project.get_runtime_value("train.run.pretrained"), str(downloaded)
             )
 
     def test_google_drive_checkpoint_download_follows_confirmation_form(self):
@@ -350,13 +350,13 @@ class SimCCTrainingTests(unittest.TestCase):
         url = "https://example.invalid/mae_pretrain_vit_small.pth"
         with tempfile.TemporaryDirectory() as temporary_directory:
             with patch(
-                "animalposetracker.training.checkpoint.urlopen",
+                "animalposetracker.build.training.checkpoint.urlopen",
                 return_value=io.BytesIO(b"checkpoint-data"),
             ) as open_url:
                 resolved = _resolve_project_pretrained_path(url, Path(temporary_directory))
             self.assertEqual(resolved.read_bytes(), b"checkpoint-data")
             self.assertEqual(resolved.parent, Path(temporary_directory) / "pretrained")
-            with patch("animalposetracker.training.checkpoint.urlopen", side_effect=AssertionError):
+            with patch("animalposetracker.build.training.checkpoint.urlopen", side_effect=AssertionError):
                 cached = _resolve_project_pretrained_path(url, Path(temporary_directory))
             self.assertEqual(cached, resolved)
             self.assertEqual(open_url.call_count, 1)
@@ -370,9 +370,9 @@ class SimCCTrainingTests(unittest.TestCase):
             (shared_cache / "mae_pretrain_vit_small.pth").write_bytes(b"cached-weights")
             project_dir = Path(temporary_directory) / "project"
 
-            with patch("animalposetracker.training.cli.Path.home", return_value=home):
+            with patch("animalposetracker.build.commands.train.Path.home", return_value=home):
                 with patch(
-                    "animalposetracker.training.checkpoint.urlopen",
+                    "animalposetracker.build.training.checkpoint.urlopen",
                     side_effect=AssertionError("existing cache should avoid a network request"),
                 ):
                     resolved = _resolve_project_pretrained_path(url, project_dir)
@@ -769,7 +769,7 @@ class SimCCTrainingTests(unittest.TestCase):
                 keypoint_names=[f"point_{index}" for index in range(12)],
                 skeleton=[[0, 1]],
             )
-            project.create_new_project()
+            project.create_analysis_project()
             project_root = project.project_path
             config_dir = project_root / "configs"
             dataset_config = yaml.safe_load(
@@ -779,16 +779,16 @@ class SimCCTrainingTests(unittest.TestCase):
                 (config_dir / "model.yaml").read_text(encoding="utf-8")
             )
             runtime_config = yaml.safe_load(
-                (config_dir / "runtime.yaml").read_text(encoding="utf-8")
+                (config_dir / "build.yaml").read_text(encoding="utf-8")
             )
 
             self.assertTrue((project_root / "project.yaml").is_file())
             self.assertTrue((config_dir / "dataset.yaml").is_file())
             self.assertTrue((config_dir / "model.yaml").is_file())
-            self.assertTrue((config_dir / "runtime.yaml").is_file())
+            self.assertTrue((config_dir / "build.yaml").is_file())
             self.assertEqual(
                 {path.name for path in config_dir.glob("*.yaml")},
-                {"dataset.yaml", "model.yaml", "runtime.yaml"},
+                {"dataset.yaml", "model.yaml", "build.yaml", "analysis.yaml", "cameras.yaml"},
             )
             project_metadata = yaml.safe_load(
                 (project_root / "project.yaml").read_text(encoding="utf-8")
@@ -797,25 +797,23 @@ class SimCCTrainingTests(unittest.TestCase):
             # The shape fields left the project file; dataset.yaml is their home.
             self.assertNotIn("keypoints", project_metadata)
             self.assertNotIn("classes_name", project_metadata)
-            # The runtime file is a sectioned snapshot of the package defaults.
-            self.assertEqual(
-                set(runtime_config.keys()), {"common", "train", "pose2d", "export", "pipeline"}
-            )
+            # A model-only project's build file is the package defaults for the model side.
+            self.assertEqual(set(runtime_config.keys()), {"common", "train", "export"})
             profile = runtime_config["train"]
             self.assertNotIn("active_model", profile)
             self.assertNotIn("model_scale", profile)
             self.assertNotIn("copy_paste", profile)
             self.assertEqual(profile["schedule"]["lr_gamma"], 0.1)
             # One seed key, filled with the ViTPose recipe's own value.
-            self.assertEqual(profile["runtime"]["seed"], 21)
-            self.assertNotIn("lr_gamma", profile["models"]["AnimalViTPose"]["training"])
-            self.assertEqual(profile["models"]["AnimalViTPose"]["training"]["batch_size"], 64)
-            self.assertNotIn("model_scales", profile["models"]["AnimalViTPose"])
-            self.assertNotIn("preprocessing", profile["models"]["AnimalViTPose"])
-            self.assertNotIn("simcc", profile["models"]["AnimalViTPose"])
-            self.assertEqual(profile["models"]["AnimalViTPose"]["loss"]["label_sigma"], 6.0)
+            self.assertEqual(profile["run"]["seed"], 21)
+            # The project carries the chosen model flat: no `models` menu to edit by mistake.
+            self.assertNotIn("models", profile)
+            self.assertNotIn("lr_gamma", profile["training"])
+            self.assertEqual(profile["training"]["batch_size"], 64)
+            self.assertNotIn("simcc", profile)
+            self.assertEqual(profile["loss"]["label_sigma"], 6.0)
             self.assertEqual(
-                profile["models"]["AnimalViTPose"]["training"]["layer_decay_rate_by_scale"]["small"],
+                profile["training"]["layer_decay_rate_by_scale"]["small"],
                 0.8,
             )
             self.assertEqual(model_config["model_variants"]["small"]["num_layers"], 12)
@@ -839,7 +837,7 @@ class SimCCTrainingTests(unittest.TestCase):
             self.assertEqual(materialized["optimizer"], "AdamW")
             self.assertEqual(materialized["label_sigma"], 6.0)
             self.assertNotIn(
-                "box_loss_weight", profile["models"]["AnimalViTPose"].get("loss") or {}
+                "box_loss_weight", profile.get("loss") or {}
             )
             self.assertFalse(materialized["ema"])
             self.assertIn("kpt_oks_sigmas", dataset_config)
@@ -847,20 +845,20 @@ class SimCCTrainingTests(unittest.TestCase):
 
             # A value written by path lands in the deciding section and survives both a
             # re-read and the flatten.
-            project.set_runtime_value("train.models.AnimalViTPose.training.batch_size", 7)
+            project.set_runtime_value("train.training.batch_size", 7)
             project.set_runtime_value("train.schedule.lr_gamma", 0.2)
-            project.set_runtime_value("train.runtime.seed", 24)
+            project.set_runtime_value("train.run.seed", 24)
             project.save_configs("runtime")
             saved_runtime = yaml.safe_load(
-                (config_dir / "runtime.yaml").read_text(encoding="utf-8")
+                (config_dir / "build.yaml").read_text(encoding="utf-8")
             )
             self.assertEqual(saved_runtime["train"]["schedule"]["lr_gamma"], 0.2)
-            self.assertEqual(saved_runtime["train"]["runtime"]["seed"], 24)
+            self.assertEqual(saved_runtime["train"]["run"]["seed"], 24)
             self.assertEqual(
-                saved_runtime["train"]["models"]["AnimalViTPose"]["training"]["batch_size"], 7
+                saved_runtime["train"]["training"]["batch_size"], 7
             )
             self.assertNotIn(
-                "lr_gamma", saved_runtime["train"]["models"]["AnimalViTPose"]["training"]
+                "lr_gamma", saved_runtime["train"]["training"]
             )
             re_flat, _ = flatten_train_values(
                 resolve_scopes(project_root, ("common", "train")), "AnimalViTPose"
@@ -880,8 +878,8 @@ class SimCCTrainingTests(unittest.TestCase):
                 keypoints=3,
                 classes=1,
             )
-            project.create_new_project()
-            checkpoint = project.project_path / "results" / "train" / "weights" / "best.pt"
+            project.create_analysis_project()
+            checkpoint = project.project_path / "build" / "train" / "weights" / "best.pt"
             checkpoint.parent.mkdir(parents=True)
             checkpoint.touch()
 
@@ -890,7 +888,7 @@ class SimCCTrainingTests(unittest.TestCase):
 
             command = execute.call_args.args[0]
             self.assertEqual(command[0], sys.executable)
-            self.assertIn("animalposetracker.training.cli", command)
+            self.assertIn("animalposetracker.build.commands.train", command)
             self.assertIn("--validate-only", command)
             self.assertIn(str(checkpoint.resolve()), command)
             self.assertNotIn("yolo", command)
@@ -898,15 +896,15 @@ class SimCCTrainingTests(unittest.TestCase):
             # the file it will write before it starts -- otherwise the metrics go unread.
             self.assertEqual(
                 project.training_event_path,
-                project.project_path / "results" / "val" / "training.jsonl",
+                project.project_path / "build" / "val" / "training.jsonl",
             )
-            self.assertIn(str((project.project_path / "results" / "val").resolve()), command)
+            self.assertIn(str((project.project_path / "build" / "val").resolve()), command)
 
-            project.set_runtime_value("common.selected_weights", str(checkpoint))
+            project.select_weights(str(checkpoint))
             with patch.object(project, "_execute_command") as execute:
                 project.predict(source="input.png")
             predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.predict.cli", predict_command)
+            self.assertIn("animalposetracker.build.commands.predict", predict_command)
             self.assertIn("--source", predict_command)
             self.assertIn("input.png", predict_command)
             self.assertNotIn("yolo", predict_command)
@@ -914,20 +912,20 @@ class SimCCTrainingTests(unittest.TestCase):
             with patch.object(project, "_execute_command") as execute:
                 project.predict()
             dataset_predict_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.predict.cli", dataset_predict_command)
+            self.assertIn("animalposetracker.build.commands.predict", dataset_predict_command)
             self.assertNotIn("--source", dataset_predict_command)
 
             with patch.object(project, "_execute_command") as execute:
                 project.export(format="onnx")
             export_command = execute.call_args.args[0]
-            self.assertIn("animalposetracker.export.cli", export_command)
+            self.assertIn("animalposetracker.build.commands.export", export_command)
             self.assertIn("--weights", export_command)
             self.assertIn("--format", export_command)
             self.assertIn("onnx", export_command)
             self.assertNotIn("yolo", export_command)
 
             saved_runtime = yaml.safe_load(
-                (project.project_path / "configs" / "runtime.yaml").read_text(encoding="utf-8")
+                (project.project_path / "configs" / "build.yaml").read_text(encoding="utf-8")
             )
             self.assertIsNone(saved_runtime["export"]["format"])
 
@@ -942,32 +940,34 @@ class SimCCTrainingTests(unittest.TestCase):
                 keypoints=3,
                 classes=1,
             )
-            project.create_new_project()
-            artifact = project.project_path / "results" / "export" / "pose_openvino_model"
+            project.create_analysis_project()
+            artifact = project.project_path / "build" / "export" / "pose_openvino_model"
             artifact.mkdir(parents=True)
-            project.set_runtime_value("common.selected_weights", str(artifact))
+            project.select_weights(str(artifact))
             self.assertEqual(project._resolve_project_prediction_model(), artifact.resolve())
 
     def test_project_predict_keeps_dataset_mode_separate_from_live_inference_engine(self):
-        source = (Path(__file__).parent.parent / "animalposetracker" / "pose2d" / "cli.py").read_text(
+        source = (Path(__file__).parent.parent / "animalposetracker" / "analysis" / "commands" / "pose2d.py").read_text(
             encoding="utf-8"
         )
         self.assertNotIn("animalposetracker.inference.inferencer", source)
-        from animalposetracker.artifacts import EXPORT_FORMATS, PREDICT_FORMATS, detect_artifact_format
+        from animalposetracker.artifacts import EXPORT_FORMATS, ARTIFACT_FORMATS, detect_artifact_format
 
         self.assertEqual(len(EXPORT_FORMATS), 15)
-        self.assertEqual(len(PREDICT_FORMATS), 16)
+        self.assertEqual(len(ARTIFACT_FORMATS), 16)
         self.assertIn("onnx", EXPORT_FORMATS)
         self.assertIn("rknn", EXPORT_FORMATS)
-        self.assertIn("saved_model", PREDICT_FORMATS)
-        self.assertIn("triton", PREDICT_FORMATS)
+        self.assertIn("saved_model", ARTIFACT_FORMATS)
+        self.assertIn("triton", ARTIFACT_FORMATS)
         self.assertEqual(detect_artifact_format("grpc://localhost:8001/animal_pose"), "triton")
 
     def test_topdown_prediction_uses_dataset_or_detector_box_provider(self):
-        from animalposetracker.pose2d.cli import (
-            DetectorBoxProvider,
-            _predict_topdown_image,
+        from animalposetracker.build.runner import (
+            detect_topdown,
+            detections_to_records,
+            draw_detections,
         )
+        from animalposetracker.analysis.commands.pose2d import DetectorBoxProvider
 
         class FixedSimCC(torch.nn.Module):
             def forward(self, images):
@@ -1004,64 +1004,31 @@ class SimCCTrainingTests(unittest.TestCase):
             "point_radius": 2,
             "line_width": 1,
         }
-        rendered, records = _predict_topdown_image(
+        detections = detect_topdown(
             image,
-            Path("mouse.png"),
             provider.boxes_for_image(image, Path("mouse.png")),
             FixedSimCC(),
             context,
-            settings,
         )
+        rendered = draw_detections(
+            image,
+            detections,
+            context["class_names"],
+            context["skeleton"],
+            show_boxes=True,
+            show_labels=True,
+            show_confidence=True,
+            show_keypoints=True,
+            show_skeletons=True,
+            confidence_threshold=settings["keypoint_confidence"],
+            point_radius=settings["point_radius"],
+            line_width=settings["line_width"],
+        )
+        records = detections_to_records(detections, context["class_names"])
         self.assertEqual(rendered.shape, image.shape)
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["class_name"], "mouse")
         self.assertEqual(len(records[0]["keypoints"]), 2)
-
-    def test_exported_animalrtpose_output_uses_native_pose_postprocessing(self):
-        from animalposetracker.pose2d.cli import _predict_frame
-        from animalposetracker.training.config import TrainingConfig
-
-        prediction = torch.tensor(
-            [[16.0], [16.0], [16.0], [16.0], [0.99], [8.0], [8.0], [0.9], [24.0], [24.0], [0.9]],
-            dtype=torch.float32,
-        ).reshape(1, 11, 1)
-
-        class FakeExportedBackend:
-            def __call__(self, _batch):
-                return [prediction.numpy()]
-
-        context = {
-            "device": torch.device("cpu"),
-            "model_nc": 1,
-            "kpt_shape": (2, 3),
-            "class_names": ["mouse"],
-            "skeleton": [[0, 1]],
-        }
-        settings = {
-            "confidence": 0.1,
-            "keypoint_confidence": 0.1,
-            "iou": 0.7,
-            "max_detections": 10,
-            "agnostic_nms": False,
-            "show_boxes": True,
-            "show_labels": True,
-            "show_keypoints": True,
-            "show_skeletons": True,
-            "point_radius": 2,
-            "line_width": 1,
-        }
-        image = np.zeros((64, 64, 3), dtype=np.uint8)
-        rendered, records = _predict_frame(
-            image,
-            FakeExportedBackend(),
-            TrainingConfig.from_mapping({"image_size": 32}),
-            context,
-            settings,
-            external_backend=True,
-        )
-        self.assertEqual(rendered.shape, image.shape)
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records[0]["class_name"], "mouse")
 
 
 if __name__ == "__main__":

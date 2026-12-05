@@ -12,8 +12,8 @@ a 3D project, calibrating the rig, triangulating the 2D records, and rendering t
   extra configuration file, the results directory and the GUI tab.
 - **A ChArUco board you can print.** The square and marker sizes set the world scale, so
   measure the print rather than trusting the nominal size.
-- **One prediction table per camera.** The triangulator scans `results/pose2d/` and groups
-  the tables by clip: `hand_0_camA-2d-unfiltered.csv`, `hand_0_camB-2d-unfiltered.csv`, `hand_0_camC-2d-unfiltered.csv` become one
+- **One prediction table per camera.** The triangulator scans `analysis/pose2d/` and groups
+  the tables by clip: `analysis/pose2d/unfiltered/hand_0_camA.csv`, `analysis/pose2d/unfiltered/hand_0_camB.csv`, `analysis/pose2d/unfiltered/hand_0_camC.csv` become one
   recording named `hand_0`.
 
 Public-benchmark projects are refused: they ship no multi-camera capture, so there is nothing
@@ -45,12 +45,12 @@ The project gains one extra file and one extra directory:
 projects/demo3d-me-AnimalRTPose-N-demo/
 ├── configs/
 │   └── cameras.yaml        written by `calibrate`, read by `pose3d`
-└── results/
-    └── pose3d/             hand_0-2d-unfiltered.csv, report.json, CSV, videos/
+└── analysis/
+    └── pose3d/             analysis/pose3d/2d-unfiltered/3d-unfiltered/hand_0.csv, report.json, CSV, videos/
 ```
 
 An existing project can gain the stage later from **Tools → Enable pose analysis reconstruction for this
-project**, which writes the flag, an empty `configs/cameras.yaml` and `results/pose3d/`
+project**, which writes the flag, an empty `configs/cameras.yaml` and `analysis/pose3d/`
 without touching anything else. The flag is one-way: public-benchmark projects stay locked
 out.
 
@@ -103,7 +103,7 @@ animalpose-cli calibrate --view camA=frames/camA --view camB=frames/camB \
 across views; a drift means the cameras are not synchronized.
 
 ```bash
-animalpose-cli pose3d --config configs/runtime.yaml --check-sync
+animalpose-cli pose3d --config configs/analysis.yaml --check-sync
 ```
 
 The decisive check is visual and comes after triangulation: render the overlay in step (5). A
@@ -112,8 +112,8 @@ direction it slides tells you which camera is off.
 
 ### (4) Triangulate
 
-`pose3d` scans `results/pose2d/`, groups the tables by clip and writes one set per clip
-into `results/pose3d/`:
+`pose3d` scans `analysis/pose2d/`, groups the tables by clip and writes one set per clip
+into `analysis/pose3d/`:
 
 | File | Contents |
 |---|---|
@@ -122,7 +122,7 @@ into `results/pose3d/`:
 | `<clip>-report.json` | Calibration snapshot, thresholds, sync check and association statistics |
 
 ```bash
-animalpose-cli pose3d                                  # every clip under results/pose2d
+animalpose-cli pose3d                                  # every clip under analysis/pose2d
 animalpose-cli pose3d --clips hand_0 hand_1            # a few
 animalpose-cli pose3d --filtered                       # triangulate the smoothed 2D
 animalpose-cli pose3d --render-3d                      # also write the 3D video
@@ -140,7 +140,7 @@ block takes 4.6 s, or 0.9 s with `--no-refine`; `report.json` records the settin
 `triangulation`.
 
 `--views camera=path` still overrides an individual camera's table, but the normal route
-needs nothing: `pose2d` writes `results/pose2d/<clip>_<camera>.csv`, and the filename alone
+needs nothing: `pose2d` writes `analysis/pose2d/<clip>_<camera>.csv`, and the filename alone
 tells `pose3d` which clip and camera it belongs to:
 
 ```bash
@@ -159,7 +159,7 @@ animalpose-cli pose2d --render-2d            # also draw the keypoints back onto
   or two animals crossing cannot swap identities. Cost is the Sampson distance, capped by
   `--max-sampson` (default 25 px).
 
-Each instance in `hand_0-2d-unfiltered.csv` records the chosen instance per camera (`view_indices`);
+Each instance in `analysis/pose3d/2d-unfiltered/3d-unfiltered/hand_0.csv` records the chosen instance per camera (`view_indices`);
 `report.json` carries the match counts under `association_stats`.
 
 ### (5) Visualize
@@ -168,29 +168,28 @@ Each instance in `hand_0-2d-unfiltered.csv` records the chosen instance per came
 `angles` writes the joint-angle table:
 
 ```bash
-animalpose-cli render-2d --config configs/runtime.yaml
-animalpose-cli render-3d --config configs/runtime.yaml --plot results/pose3d/trajectory.png
-animalpose-cli render-combined --config configs/runtime.yaml
-animalpose-cli angles --config configs/runtime.yaml
+animalpose-cli render-2d --config configs/analysis.yaml
+animalpose-cli render-3d --config configs/analysis.yaml --plot analysis/pose3d/trajectory.png
+animalpose-cli render-combined --config configs/analysis.yaml
+animalpose-cli angles --config configs/analysis.yaml
 ```
 
 | Output | Command | Path |
 |---|---|---|
-| 2D overlay video, cameras tiled | `render-2d` | `results/pose3d/videos/poses3d-overlay.mp4` |
-| 3D view video | `render-3d` | `results/pose3d/videos/poses3d-space.mp4` |
+| 2D overlay video, cameras tiled | `render-2d` | `analysis/pose3d/videos/poses3d-overlay.mp4` |
+| 3D view video | `render-3d` | `analysis/pose3d/videos/poses3d-space.mp4` |
 | Both videos | `render-combined` | both files |
 | Trajectory PNG for one instance | `render-3d --plot` | given path |
-| Joint angles, one row per frame | `angles` | `results/pose3d/hand_0-2d-unfiltered-angles.csv` |
-| One JPEG per frame | `--images` | `results/pose3d/images/` |
+| Joint angles, one row per frame | `angles` | `analysis/pose3d/hand_0-2d-unfiltered-angles.csv` |
 
-`--filtered` reads `hand_0-2d-unfiltered-3d-filtered.csv` and writes into `videos-filter/` and
+`--filtered` reads `analysis/pose3d/2d-unfiltered/3d-filtered/hand_0.csv` and writes into `videos-filter/` and
 `images-filter/`. `--layout vertical` stacks the cameras instead of placing them side by
 side; `--stride` keeps every n-th frame; `--fps` sets the output rate.
 
 The overlay is the practical check on a calibration: each 3D keypoint is projected through
 the rig onto the frame that recorded it, so a correct rig lands the skeleton on the animal
 and a wrong one slides off. It needs the 2D predictions to come from videos (the command
-reads the source video named in each `hand_0_camA-2d-unfiltered.csv`); sequences predicted from image
+reads the source video named in each `analysis/pose2d/unfiltered/hand_0_camA.csv`); sequences predicted from image
 folders can still be rendered with `--video space`.
 
 #### The same stage in the GUI

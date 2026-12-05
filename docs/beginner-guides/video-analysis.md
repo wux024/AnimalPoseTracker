@@ -4,15 +4,16 @@ The last three tabs: **Predict**, **Export**, and — for 3D projects — **Pose
 
 ## Predict
 
-Pick a checkpoint and a source (video, folder, or the test split), then set the thresholds.
-The tab runs the same code as `animalpose-cli pose2d`:
+Pick a checkpoint, then run the stage: it processes every video under `sources/videos/` with
+the same code as `animalpose-cli pose2d`. Images and dataset splits go through
+`animalpose-cli predict` instead.
 
-- `hand_0_camA-2d-unfiltered.csv` — per-frame keypoints and scores;
-- rendered frames or a video — the overlay;
-- optionally a tracked and a filtered record file.
+- `analysis/pose2d/unfiltered/hand_0_camA.csv` — per-frame keypoints and scores;
+- rendered videos — the overlay, when the stage draws them;
+- a `filtered/` sibling, when the stage runs `filter-2d`.
 
-Use the test split when you want a number that matches `val`; use a video when you want to see
-how the model behaves on material it has never seen.
+The stage shows how the model behaves on material it has never seen; `val` is the command
+that prints a number comparable to the validation split.
 
 ## Export
 
@@ -33,7 +34,7 @@ animalpose-inferencer
 ```
 
 It accepts an ONNX, OpenVINO, TensorRT, CoreML, CANN or OpenCV artifact, a camera, a video or
-a stream, and writes `results/inference/records.json` plus a rendered video. The full guide is
+a stream, and writes `build/inference/records.json` plus a rendered video. The full guide is
 [Inferencer](../live/gui/index.md).
 
 ## The Pose Analysis Pipeline tab

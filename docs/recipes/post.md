@@ -1,66 +1,55 @@
 # Pose analysis workflow
 
-AnimalPoseTracker keeps prediction, tracking, temporal filtering, and 3D
-reconstruction as separate API stages. A project can opt into the video stages
-without changing the live inference engine or GUI.
+Prediction, smoothing and 3D reconstruction are separate stages, and each one reads what the
+previous one wrote. That is what lets a re-filter happen without touching the weights, and a
+re-triangulation happen without re-decoding the videos.
 
-## Video prediction, tracking, and filtering
+## Videos: pose2d → filter-2d → pose3d
 
-`AnimalPoseTrackerProject.predict()` accepts an optional tracker and pose filter:
-
-```python
-project.predict(
-    inference_source="videos/camera_1.mp4",
-    tracker="bytetrack",
-    pose_filter="median",
-)
+```bash
+animalpose-cli pose2d              # every video under sources/videos
+animalpose-cli filter-2d           # optional smoothing
+animalpose-cli pose3d --filtered   # triangulate the smoothed tables
 ```
 
-This returns the selected output directory and starts the project prediction
-worker. After the worker finishes, the directory contains the original
-per-frame detections in `hand_0_camA-2d-unfiltered.csv`, confirmed tracks with `track_id` in
-`tracked_hand_0_camA-2d-unfiltered.csv`, and smoothed track coordinates in
-``<clip>_<cam>-2d-filtered.csv``. The rendered video displays track IDs when
-tracking is enabled. Each video gets a new tracker instance, so track IDs are
-local to that video.
+`pose2d` writes one row per frame and instance: `source, frame, instance, bbox_*, score,
+kp{i}_x/y/conf`. A frame without a detection keeps a placeholder row (`instance = -1`), so
+frame numbers stay addressable and the table never shifts against the video.
 
-This video chain works directly with AnimalRTPose. AnimalViTPose video
-prediction still needs instance boxes; Python callers can supply a
-`DetectorBoxProvider` through `predict_cli.run(..., box_provider=...)`.
+`filter-2d` smooths each trajectory — the `(source, instance)` pair — along time, with
+`median` for spikes or `savgol` for drift, and writes a sibling table instead of overwriting:
+`analysis/pose2d/unfiltered/hand_0_camA.csv` becomes `analysis/pose2d/filtered/hand_0_camA.csv`. `pose3d --filtered`
+reads the smoothed state; without the flag it reads the raw one, so the two triangulations
+never collide.
 
-The same options can be kept in the project's `configs/runtime.yaml`:
+Tables are independent work, so `filter-2d` and `filter-3d` run one worker process per table
+and smooth the cameras of a recording at the same time. `--workers 1` keeps everything in one
+process.
 
-```yaml
-pose2d:
-  tracking:
-    enabled: true
-    algorithm: bytetrack
-  pose_filter:
-    method: median
-    window_length: 5
-    polyorder: 2
-    confidence_threshold: 0.25
+## Images and dataset splits
+
+`predict` owns those — it walks an image, a directory or a glob and writes COCO:
+
+```bash
+animalpose-cli predict --source photos/ --split test
 ```
 
-If a pose filter is requested without an explicit tracker, this Python path uses ByteTrack so
-that filtering is performed separately for each identity. The CLI is stricter: `predict`
-rejects `filter-2d` without `--tracker`, so a shell pipeline has to name both. Tracker
-tuning beyond `enabled` and `algorithm` (`track_buffer`, `gmc_method`, ...) is
-not part of the runtime configuration; pass it on the command line's
-`--track-*` flags. Set `gmc_method` to a supported camera-motion method only
-when video frames are available; the project video workflow supplies those
-frames to the tracker.
-Filtering smooths detections that exist in the tracked sequence. It does not
-invent boxes or pose detections for missed frames.
+It writes `build/predict/images/` and `build/predict/coco.json`. It takes no tracker and
+no filter: smoothing belongs to the table chain above.
+
+## Tracking while running
+
+Tracking also exists in the live engine, applied to the stream rather than to a table:
+`animalpose-cli infer --tracker bytetrack`, with an `infer.yaml` supplying the default.
+Configuring it there does not affect the offline tables, and vice versa.
 
 ## Synchronized multi-camera 3D
 
-After obtaining one tracked prediction file per synchronized camera, load the
-camera calibrations as `CameraCalibration` objects or mappings and pass the
-files to `project.triangulate()`:
+With one table per synchronized camera, load the calibrations as `CameraCalibration` objects
+or mappings and hand the tables to `project.triangulate()`:
 
 ```python
-from animalposetracker.pose3d import CameraCalibration
+from animalposetracker.analysis.pose3d import CameraCalibration
 
 cameras = {
     "left": CameraCalibration.from_mapping(left_calibration),
@@ -70,27 +59,25 @@ cameras = {
 
 results_3d = project.triangulate(
     predictions_by_camera={
-        "left": "results/pose2d/left-camera/tracked_hand_0_camA-2d-unfiltered.csv",
-        "right": "results/pose2d/right-camera/tracked_hand_0_camA-2d-unfiltered.csv",
-        "top": "results/pose2d/top-camera/tracked_hand_0_camA-2d-unfiltered.csv",
+        "left": "analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv",
+        "right": "analysis/pose2d/unfiltered/hand_0_camB.csv",
+        "top": "analysis/pose2d/unfiltered/hand_0_camC.csv",
     },
     cameras=cameras,
     source_by_camera={
-        "left": "videos/left-camera.mp4",
-        "right": "videos/right-camera.mp4",
-        "top": "videos/top-camera.mp4",
+        "left": "videos/hand_0_camA.mp4",
+        "right": "videos/hand_0_camB.mp4",
+        "top": "videos/hand_0_camC.mp4",
     },
 )
 ```
 
-Each file may contain several videos; `source_by_camera` selects the synchronized
-video in each file. The API requires matching frame indices and camera IDs. If each camera has one
-animal, it assigns the shared identity `animal_0`. For multiple animals, pass an
-explicit `identity_map`, for example `{"left": {1: "mouse_a"}, "right":
-{4: "mouse_a"}}`, to map camera-local track IDs to the same animal. The result
-contains one `TriangulationSequence` per identity, including XYZ coordinates,
-confidence, reprojection error, view counts, and inlier cameras.
+Each entry may be a table path or a list of prediction records. The API requires matching
+frame indices and camera IDs. With one animal per camera it assigns the shared identity
+`animal_0`; for several animals pass an explicit `identity_map`, for example
+`{"left": {1: "mouse_a"}, "right": {4: "mouse_a"}}`, to map camera-local instance indices onto
+the same animal. The result holds one `TriangulationSequence` per identity: XYZ coordinates,
+confidence, reprojection error, view counts and inlier cameras.
 
-This stage assumes camera synchronization, calibration, and cross-camera
-identity correspondence are already available. It does not estimate those
-inputs automatically.
+The stage assumes camera synchronization, calibration and cross-camera identity
+correspondence are already available; it does not estimate them.

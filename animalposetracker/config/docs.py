@@ -52,8 +52,8 @@ def _render_value(value: Any) -> str:
 
 
 def _default_cell(field: Field, defaults) -> str:
-    if field.scope == "train" and field.group.startswith("models."):
-        section = field.group.split(".", 1)[1]
+    if field.scope == "train" and field.group in ("training", "loss", "augmentation"):
+        section = field.group
         models = defaults.get("models") or {}
         cells = [
             _render_value(

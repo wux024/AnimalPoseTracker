@@ -3,13 +3,13 @@
 import numpy as np
 import pytest
 
-from animalposetracker.pose3d.accelerate import (
+from animalposetracker.analysis.pose3d.accelerate import (
     available_backends,
     jax_available,
     numba_available,
     triangulate_batch,
 )
-from animalposetracker.pose3d.core import CameraCalibration, _dlt_triangulate
+from animalposetracker.analysis.pose3d.core import CameraCalibration, _dlt_triangulate
 
 
 def _camera(name, translation, focal=800.0, center=(320.0, 240.0)):
@@ -123,7 +123,7 @@ def _pixel_poses(observations, count):
 
 
 def test_the_batched_path_recovers_the_scene():
-    from animalposetracker.pose3d.core import triangulate_keypoints
+    from animalposetracker.analysis.pose3d.core import triangulate_keypoints
 
     cameras, points_3d, observations, _ = _scene(count=9)
     mapping = {camera.camera_id: camera for camera in cameras}
@@ -136,7 +136,7 @@ def test_the_batched_path_recovers_the_scene():
 
 
 def test_joints_with_different_camera_sets_are_grouped():
-    from animalposetracker.pose3d.core import triangulate_keypoints
+    from animalposetracker.analysis.pose3d.core import triangulate_keypoints
 
     cameras, points_3d, observations, _ = _scene(count=9)
     mapping = {camera.camera_id: camera for camera in cameras}
@@ -151,7 +151,7 @@ def test_joints_with_different_camera_sets_are_grouped():
 
 
 def test_a_bad_camera_is_dropped_after_the_batch():
-    from animalposetracker.pose3d.core import triangulate_keypoints
+    from animalposetracker.analysis.pose3d.core import triangulate_keypoints
 
     cameras, points_3d, observations, _ = _scene(count=5)
     mapping = {camera.camera_id: camera for camera in cameras}
@@ -167,7 +167,7 @@ def test_a_bad_camera_is_dropped_after_the_batch():
 
 
 def test_every_group_of_a_block_is_solved_and_kept_apart():
-    from animalposetracker.pose3d.core import triangulate_groups
+    from animalposetracker.analysis.pose3d.core import triangulate_groups
 
     cameras, points_3d, observations, _ = _scene(count=6)
     mapping = {camera.camera_id: camera for camera in cameras}

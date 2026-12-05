@@ -19,9 +19,9 @@ Notes:
 Revision History:
     - [2024/9/6] wux024: Initial file creation
 """
-from .dataset import convert_labels_to_coco, convert_labels_to_yolo
-from .extract_frame import KeyframeExtractor
-from .videoprocessthread import (VideoReaderThread, VideoWriterThread, 
+from animalposetracker.utils.dataset import convert_labels_to_coco, convert_labels_to_yolo
+from animalposetracker.utils.extract_frame import KeyframeExtractor
+from animalposetracker.utils.videoprocessthread import (VideoReaderThread, VideoWriterThread, 
                                  PreprocessThread, InferenceThread, 
                                  PostprocessThread, VisualizeThread)
 

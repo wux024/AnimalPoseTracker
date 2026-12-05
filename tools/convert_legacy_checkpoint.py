@@ -24,7 +24,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import torch  # noqa: E402
 
-from animalposetracker.training.checkpoint import _numpy_checkpoint_globals  # noqa: E402
+from animalposetracker.build.training.checkpoint import _numpy_checkpoint_globals  # noqa: E402
 
 
 def _aliases():
@@ -33,11 +33,11 @@ def _aliases():
     Maps the name recorded inside the file to the equivalent class of this
     project, so the safe loader can rebuild the serialized objects.
     """
-    from animalposetracker.nn.attention import ChannelAttention
-    from animalposetracker.nn.builder import GraphSequential
-    from animalposetracker.nn.head import YOLOPoseHead
-    from animalposetracker.nn.block import CSPNeXtBlock, CSPNeXtBottleneck, Concat, DFL, SPPF, STEM
-    from animalposetracker.nn.conv import Conv, DWConv
+    from animalposetracker.build.nn.attention import ChannelAttention
+    from animalposetracker.build.nn.builder import GraphSequential
+    from animalposetracker.build.nn.head import YOLOPoseHead
+    from animalposetracker.build.nn.block import CSPNeXtBlock, CSPNeXtBottleneck, Concat, DFL, SPPF, STEM
+    from animalposetracker.build.nn.conv import Conv, DWConv
 
     table = {
         "ultralytics.nn.tasks.PoseModel": GraphSequential,

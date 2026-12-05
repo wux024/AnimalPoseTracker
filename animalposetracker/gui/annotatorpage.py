@@ -11,8 +11,8 @@ import json
 from animalposetracker.gui import (DARK_THEME_PATH, LIGHT_THEME_PATH, COLORS, LOGO_SMALL_PATH)
 from animalposetracker.utils.dataset import convert_labels_to_coco, convert_labels_to_yolo
 
-from .ui_annotator import Ui_Annotator
-from .utils import ZoomableGraphicsView, DrawingBoard, AnnotationTarget, AnnotationViewer
+from animalposetracker.gui.ui_annotator import Ui_Annotator
+from animalposetracker.gui.utils import ZoomableGraphicsView, DrawingBoard, AnnotationTarget, AnnotationViewer
 
 class AnnotatorPage(QMainWindow, Ui_Annotator):
     """Main application window for animal pose annotation"""

@@ -5,7 +5,7 @@ from PySide6.QtCore import Signal
 import queue
 import traceback
 
-from .base import BaseThread, measure_time
+from animalposetracker.utils.base import BaseThread, measure_time
 
 class VideoReaderThread(BaseThread):
     """Thread to run video reading"""

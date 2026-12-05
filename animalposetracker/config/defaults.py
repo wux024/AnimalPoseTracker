@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Mapping, Tuple
 
 import yaml
 
-from animalposetracker.cfg import TRAINING_CFG_PATH
+from animalposetracker.cfg import ANALYSIS_CFG_PATH, BUILD_CFG_PATH
 
 __all__ = [
     "DEFAULTS_DIR",
@@ -31,13 +31,13 @@ __all__ = [
     "orphan_default_paths",
 ]
 
-DEFAULTS_DIR = Path(TRAINING_CFG_PATH).parent
+DEFAULTS_DIR = Path(BUILD_CFG_PATH).parent
 
 #: Recipes whose own training setup seeds differently. `create` writes the value into the one
-#: `train.runtime.seed` key, so a project has a single seed to read and edit.
+#: `train.run.seed` key, so a project has a single seed to read and edit.
 MODEL_SEED_DEFAULTS: Dict[str, int] = {"AnimalViTPose": 21}
 
-_RUNTIME_SCOPES: Tuple[str, ...] = ("common", "pose2d", "export", "pipeline", "metrics")
+from animalposetracker.config.schema import SCOPES
 
 
 @lru_cache(maxsize=None)
@@ -46,36 +46,71 @@ def _read(path: Path) -> Mapping[str, Any]:
         return yaml.safe_load(stream) or {}
 
 
-def runtime_defaults() -> Mapping[str, Any]:
-    """The whole runtime defaults tree (common / predict / export).
+#: Which default file carries a scope. The pair mirrors the project's own two files, so
+#: "where does this default live" has the same answer as "which file do I edit".
+_SCOPE_FILE = {
+    **{scope: BUILD_CFG_PATH for scope in ("common", "train", "metrics", "export")},
+    **{scope: ANALYSIS_CFG_PATH for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline")},
+}
 
-    Each scope lives in its own file; this stitches them back into the shape
-    callers already expect, so the split is invisible above this function.
-    """
+#: ``train`` nests its keys under the model profile and carries derived keys, so its
+#: alignment is checked separately; every other scope is a flat section.
+_CHECKED_SCOPES: Tuple[str, ...] = tuple(scope for scope in SCOPES if scope != "train")
+
+_DEFAULT_TREES: Dict[Path, Dict[str, Any]] = {}
+
+
+def _tree(path: Path) -> Dict[str, Any]:
+    if path not in _DEFAULT_TREES:
+        _DEFAULT_TREES[path] = _read(path)
+    return _DEFAULT_TREES[path]
+
+
+def runtime_defaults() -> Mapping[str, Any]:
+    """Every scope's defaults, stitched into the tree callers expect."""
     merged: Dict[str, Any] = {}
-    for scope in _RUNTIME_SCOPES:
-        merged[scope] = _read(DEFAULTS_DIR / f"{scope}.yaml")
+    for scope in _CHECKED_SCOPES:
+        merged[scope] = dict(_tree(_SCOPE_FILE[scope]).get(scope) or {})
     return merged
 
 
 def training_defaults() -> Mapping[str, Any]:
-    """The whole training defaults tree (shared / metrics / models)."""
-    return _read(TRAINING_CFG_PATH)
+    """The ``train`` section of the build defaults."""
+    return dict(_tree(BUILD_CFG_PATH).get("train") or {})
 
 
-def default_subtree(scope: str) -> Dict[str, Any]:
+def _flatten_model_profile(section: Dict[str, Any], model_type: Any) -> Dict[str, Any]:
+    """Lift the active model's profile out of ``models`` and into the section itself.
+
+    The package file keeps one profile per model -- that is how two recipes ship in one
+    document -- but a project has already chosen its model, so a second level would only
+    invite edits in the wrong branch.
+    """
+    profiles = section.get("models") or {}
+    if not isinstance(profiles, dict) or not profiles:
+        return section
+    name = str(model_type or "")
+    if name not in profiles:
+        name = next(iter(profiles))
+    profile = profiles.get(name) or {}
+    flattened = {key: value for key, value in section.items() if key != "models"}
+    for key, block in profile.items():
+        flattened.setdefault(key, block)
+    return flattened
+
+
+def default_subtree(scope: str, model_type: Any = None) -> Dict[str, Any]:
     """A deep copy of one scope's default subtree.
 
     ``train`` returns the whole training.yaml tree; the runtime scopes return
     their section of runtime_defaults.yaml (empty mapping when absent).
     """
+    if scope not in SCOPES:
+        raise ValueError(f"Unknown scope {scope!r}; expected one of {SCOPES}")
+    section = dict(_tree(_SCOPE_FILE[scope]).get(scope) or {})
     if scope == "train":
-        return deepcopy(dict(training_defaults()))
-    if scope not in _RUNTIME_SCOPES:
-        raise ValueError(
-            f"Unknown scope {scope!r}; expected one of {('train',) + _RUNTIME_SCOPES}"
-        )
-    return deepcopy(dict(runtime_defaults().get(scope) or {}))
+        section = _flatten_model_profile(section, model_type)
+    return deepcopy(section)
 
 
 def _flatten(scope: str) -> List[Tuple[str, str, str]]:
@@ -104,12 +139,12 @@ def missing_field_defaults() -> List[str]:
     from animalposetracker.config.schema import fields
 
     present = set()
-    for scope in _RUNTIME_SCOPES:
+    for scope in _CHECKED_SCOPES:
         present.update(_flatten(scope))
 
     missing = []
     for field in fields():
-        if field.scope in _RUNTIME_SCOPES and (field.scope, field.group, field.key) not in present:
+        if field.scope in _CHECKED_SCOPES and (field.scope, field.group, field.key) not in present:
             missing.append(field.path)
     return missing
 
@@ -120,7 +155,7 @@ def orphan_default_paths() -> List[str]:
 
     known = {(field.scope, field.group, field.key) for field in fields()}
     orphans = []
-    for scope in _RUNTIME_SCOPES:
+    for scope in _CHECKED_SCOPES:
         for entry in _flatten(scope):
             if entry not in known:
                 orphans.append(".".join(part for part in entry if part))

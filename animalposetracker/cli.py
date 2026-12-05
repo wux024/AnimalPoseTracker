@@ -5,6 +5,7 @@ import sys
 from typing import Optional, Sequence
 
 from animalposetracker import __version__
+from animalposetracker.build.commands.val import run as val_run
 
 
 COMMANDS = {
@@ -44,39 +45,6 @@ def _make_argument_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run_validation(argv: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(
-        prog="animalpose-cli val",
-        description="Validate a pose checkpoint on the configured validation split.",
-        epilog=(
-            "Validation accepts the same config override options as `train`, including "
-            "--batch-size, --image-size, --num-workers, --device, "
-            "--validation-confidence, --validation-iou, and --max-detections."
-        ),
-    )
-    parser.add_argument("--config", default="configs/runtime.yaml")
-    parser.add_argument("--weights", required=True)
-    parser.add_argument("--output-dir")
-    parser.add_argument(
-        "--split",
-        default="val",
-        choices=("train", "val", "test"),
-        help="Dataset split to evaluate (default: val).",
-    )
-    values, overrides = parser.parse_known_args(list(argv))
-
-    from animalposetracker.training.cli import run
-
-    forwarded = [
-        "--validate-only", "--config", values.config, "--weights", values.weights,
-        "--split", values.split,
-    ]
-    if values.output_dir:
-        forwarded.extend(("--output-dir", values.output_dir))
-    forwarded.extend(overrides)
-    return int(run(forwarded) or 0)
-
-
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Dispatch to an existing workflow CLI."""
     arguments = list(sys.argv[1:] if argv is None else argv)
@@ -91,15 +59,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     command_args = list(forwarded)
     if parsed.command == "train":
-        from animalposetracker.training.cli import run
+        from animalposetracker.build.commands.train import run
 
     elif parsed.command == "val":
-        return _run_validation(command_args)
+        return val_run(command_args)
     elif parsed.command == "predict":
-        from animalposetracker.predict.cli import run
+        from animalposetracker.build.commands.predict import run
 
     elif parsed.command == "pose2d":
-        from animalposetracker.pose2d.cli import run
+        from animalposetracker.analysis.commands.pose2d import run
 
     elif parsed.command == "create":
         from animalposetracker.project.cli import run
@@ -113,37 +81,37 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         from animalposetracker.inference.cli import run
 
     elif parsed.command == "pose3d":
-        from animalposetracker.pose3d.cli import run
+        from animalposetracker.analysis.commands.pose3d import run
 
         return int(run(command_args) or 0)
 
     elif parsed.command == "angles":
-        from animalposetracker.pose3d.angles_cli import run
+        from animalposetracker.analysis.pose3d.angles_cli import run
 
         return int(run(command_args) or 0)
 
     elif parsed.command in ("render-2d", "render-3d", "render-combined"):
-        from animalposetracker.pose3d.render_cli import run
+        from animalposetracker.analysis.commands.render import run
 
         return int(run(parsed.command.split("-", 1)[1], command_args) or 0)
 
     elif parsed.command == "pipeline":
-        from animalposetracker.pipeline_cli import run
+        from animalposetracker.analysis.commands.pipeline import run
 
         return int(run(command_args) or 0)
 
     elif parsed.command == "calibrate":
-        from animalposetracker.pose3d.calibrate import run
+        from animalposetracker.analysis.pose3d.calibrate import run
 
         return int(run(command_args) or 0)
 
     elif parsed.command in ("filter-2d", "filter-3d"):
-        from animalposetracker.postprocessing.filter_cli import run
+        from animalposetracker.analysis.commands.filter import run
 
         return int(run(parsed.command.split("-", 1)[1], command_args) or 0)
 
     else:
-        from animalposetracker.export.cli import run
+        from animalposetracker.build.commands.export import run
 
     return int(run(command_args) or 0)
 

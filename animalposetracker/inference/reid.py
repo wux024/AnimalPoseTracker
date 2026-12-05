@@ -85,7 +85,7 @@ class OnnxReIDEncoder:
         if backend == "cv2":
             import cv2
 
-            from .constant import ENGINEtoBackend, OpenCV_TARGETS
+            from animalposetracker.inference.constant import ENGINEtoBackend, OpenCV_TARGETS
 
             self.net = cv2.dnn.readNetFromONNX(str(path))
             self.net.setPreferableBackend(
@@ -97,7 +97,7 @@ class OnnxReIDEncoder:
 
         import onnxruntime as ort  # local import keeps this module import-light
 
-        from .detector_adapter import _default_providers
+        from animalposetracker.inference.detector_adapter import _default_providers
 
         self.providers = (
             list(providers) if providers else _default_providers(ort.get_available_providers())
@@ -170,7 +170,7 @@ def attach_embeddings(records, frame, encoder):
     """
     if encoder is None or not records:
         return records
-    from animalposetracker.tracking.geometry import keypoints_to_bbox
+    from animalposetracker.inference.tracking.geometry import keypoints_to_bbox
 
     boxes, indices = [], []
     for index, record in enumerate(records):

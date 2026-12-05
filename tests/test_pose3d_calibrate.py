@@ -7,9 +7,9 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from animalposetracker.pose3d import load_camera_rig
-from animalposetracker.pose3d.bundle import _rodrigues
-from animalposetracker.pose3d.calibrate import (
+from animalposetracker.analysis.pose3d import load_camera_rig
+from animalposetracker.analysis.pose3d.bundle import _rodrigues
+from animalposetracker.analysis.pose3d.calibrate import (
     BoardSpec,
     IntrinsicFit,
     View,

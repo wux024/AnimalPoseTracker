@@ -42,7 +42,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from animalposetracker.inference.session import build_inference_session
 from animalposetracker.inference.stream_inference import StreamInferencePipeline
-from animalposetracker.tracking.geometry import bbox_iou, linear_assignment
+from animalposetracker.inference.tracking.geometry import bbox_iou, linear_assignment
 
 PROTOCOL = "loose-all-clips"
 PROTOCOL_NOTE = (

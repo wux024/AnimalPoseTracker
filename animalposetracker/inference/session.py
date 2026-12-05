@@ -313,7 +313,7 @@ def validate_inference_selection(
                     f"{weights_path} is a SimCCHead (AnimalViTPose) model; it needs the "
                     "two-stage setup (detector + poser) to run: select a detector "
                     "(Select Detector) and switch Mode to Two-stage. (On the command line, "
-                    "`animalposetracker predict` also works.)"
+                    "`animalpose-cli pose2d` also works.)"
                 )
         errors.extend(weights_errors)
 
@@ -446,7 +446,7 @@ def build_inference_session(
         raise ValueError(
             f"{weights_path} holds a SimCCHead (AnimalViTPose) model, and the inferencer cannot "
             "run one: top-down decoding needs a separate detector, which it has no way to "
-            "supply. Run it through `animalposetracker predict`, or pass `--detector-weights` "
+            "supply. Run it through `animalpose-cli pose2d`, or pass `--detector-weights` "
             "to enable the two-stage stream."
         )
 

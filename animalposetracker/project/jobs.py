@@ -20,8 +20,7 @@ class ProjectJobsMixin:
         """
         if model:
             pretrained = False
-        self.set_runtime_value("train.runtime.pretrained", pretrained)
-        self.set_runtime_value("common.name", name)
+        self.set_runtime_value("train.run.pretrained", pretrained)
         self.save_configs("runtime")
 
     def _execute_command(self, cmd):
@@ -33,18 +32,12 @@ class ProjectJobsMixin:
         """Train the model with AnimalPoseTracker's own PyTorch training worker."""
         from animalposetracker.project.model_context import unique_output_directory
 
-        pretrained = self.get_runtime_value("train.runtime.pretrained")
+        pretrained = self.get_runtime_value("train.run.pretrained")
         self._update_and_save_config("train", pretrained=pretrained)
         self._detect_pretrained()
-        run_root = Path(self.get_runtime_value("common.project", "results")).expanduser()
-        if not run_root.is_absolute():
-            run_root = self._project_path / run_root
-        run_path = unique_output_directory(
-            run_root / str(self.get_runtime_value("common.name", "train")),
-            exist_ok=bool(self.get_runtime_value("common.exist_ok", False)),
-        )
-        self.set_runtime_value("common.name", run_path.name)
-        self.save_configs("runtime")
+        # The stage decides where its products live; there is no run name to configure.
+        run_path = self._project_path / "build" / "train"
+        run_path.mkdir(parents=True, exist_ok=True)
         self.training_event_path = run_path / "training.jsonl"
         self._training_event_offset = (
             self.training_event_path.stat().st_size if self.training_event_path.is_file() else 0
@@ -55,9 +48,9 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.training.cli",
+            "animalposetracker.build.commands.train",
             "--config",
-            "configs/runtime.yaml",
+            "project.yaml",
         ]
         self._execute_command(cmd)
 
@@ -105,24 +98,18 @@ class ProjectJobsMixin:
         from animalposetracker.project.model_context import unique_output_directory
 
         weights_path = self._resolve_project_weights()
-        run_root = Path(self.get_runtime_value("common.project", "results")).expanduser()
-        if not run_root.is_absolute():
-            run_root = self._project_path / run_root
         # The validator reports through the same structured events the trainer emits, so point at
         # the file it will write before launching it -- otherwise nobody can read the results.
-        # Handing over a path that does not exist yet keeps the CLI's own uniquifying pass from
-        # renaming it behind our back.
-        run_path = unique_output_directory(
-            run_root / "val", exist_ok=bool(self.get_runtime_value("common.exist_ok", False))
-        )
+        run_path = self._project_path / "build" / "val"
+        run_path.mkdir(parents=True, exist_ok=True)
         self.training_event_path = run_path / "training.jsonl"
         self._training_event_offset = 0
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.training.cli",
+            "animalposetracker.build.commands.train",
             "--config",
-            "configs/runtime.yaml",
+            "project.yaml",
             "--validate-only",
             "--weights",
             str(weights_path.resolve()),
@@ -141,7 +128,7 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.predict.cli",
+            "animalposetracker.build.commands.predict",
             "--config",
             "project.yaml",
         ]
@@ -150,7 +137,7 @@ class ProjectJobsMixin:
             cmd.extend(["--source", *[str(value) for value in values]])
         else:
             cmd.extend(["--split", str(split or "test")])
-        self.prediction_output_dir = self._project_path / "results" / "predict"
+        self.prediction_output_dir = self._project_path / "build" / "predict"
         self._execute_command(cmd)
         return self.prediction_output_dir
 
@@ -163,7 +150,7 @@ class ProjectJobsMixin:
         **options,
     ):
         """Triangulate synchronized tracked 2D prediction records from camera views."""
-        from animalposetracker.postprocessing.workflows import triangulate_multiview_predictions
+        from animalposetracker.analysis.pose3d.bridge import triangulate_multiview_predictions
 
         return triangulate_multiview_predictions(
             predictions_by_camera,
@@ -176,7 +163,7 @@ class ProjectJobsMixin:
     def resume(self, resume_path: str) -> None:
         """Resume an AnimalPoseTracker training checkpoint."""
         if not resume_path:
-            resume_path = str(self.project_path / "results" / "train" / "weights" / "last.pt")
+            resume_path = str(self.project_path / "build" / "train" / "weights" / "last.pt")
         checkpoint_path = Path(resume_path).expanduser().resolve()
         self._update_and_save_config("train", pretrained=False)
         self.training_event_path = checkpoint_path.parent.parent / "training.jsonl"
@@ -189,9 +176,9 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.training.cli",
+            "animalposetracker.build.commands.train",
             "--config",
-            "configs/runtime.yaml",
+            "project.yaml",
             "--resume",
             str(resume_path),
         ]
@@ -206,9 +193,9 @@ class ProjectJobsMixin:
         cmd = [
             sys.executable,
             "-m",
-            "animalposetracker.export.cli",
+            "animalposetracker.build.commands.export",
             "--config",
-            "configs/runtime.yaml",
+            "project.yaml",
             "--weights",
             str(weights_path),
             "--output-dir",

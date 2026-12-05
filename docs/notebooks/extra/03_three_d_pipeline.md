@@ -16,7 +16,7 @@ cd projects/demo3d-me-AnimalRTPose-N-demo
 ```
 
 `--analysis` adds `configs/cameras.yaml` (written by `calibrate`, read by `pose3d`) and
-`results/pose3d/`. Public-benchmark descriptors are refused — they ship no multi-camera
+`analysis/pose3d/`. Public-benchmark descriptors are refused — they ship no multi-camera
 capture, so there is nothing to calibrate against.
 
 ### 2. Calibrate the rig
@@ -41,43 +41,43 @@ board or a wrong square size. Re-running on the same rig later can reuse the len
 ### 3. Predict one file per camera
 
 ```bash
-animalpose-cli pose2d --config configs/runtime.yaml \
-    --weights results/train/weights/best.pt --source videos/camA.mp4 \
-    --tracker bytetrack --output-dir results/pose2d/camA
+animalpose-cli pose2d --config configs/analysis.yaml \
+    --weights build/train/weights/best.pt --source videos/camA.mp4 \
+    --tracker bytetrack --output-dir analysis/pose2d/camA
 ```
 
-Repeat per camera, each into its own `results/pose2d/<camera>/` directory — that layout is
+Repeat per camera, each into its own `analysis/pose2d/<camera>/` directory — that layout is
 what `pose3d` reads by default (`--views camera=path` overrides it). Tracking here is not
 decoration: tracked identities are what cross-camera association can trust.
 
 ### 4. Triangulate
 
 ```bash
-animalpose-cli pose3d --config configs/runtime.yaml --association epipolar
+animalpose-cli pose3d --config configs/analysis.yaml --association epipolar
 ```
 
 `--association index` (the default) pairs the n-th detection of every camera and is only
 correct with exactly one animal per frame; `epipolar` matches by the epipolar constraint,
 so a dropped detection or two animals crossing cannot swap identities. Frames are solved in
 blocks of 2048 — one batched call per block, not one SVD per joint — with outlier cameras
-dropped and re-solved per joint. Outputs land in `results/pose3d/`:
+dropped and re-solved per joint. Outputs land in `analysis/pose3d/`:
 
 | File | Contents |
 |---|---|
-| `hand_0-2d-unfiltered.csv` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
+| `analysis/pose3d/2d-unfiltered/3d-unfiltered/hand_0.csv` | per-frame 3D keypoints with confidence, validity, reprojection error, contributing views |
 | `report.json` | calibration snapshot, thresholds, sync check, association statistics |
 
 ### 5. The overlay check
 
 ```bash
-animalpose-cli render-combined --config configs/runtime.yaml
+animalpose-cli render-combined --config configs/analysis.yaml
 ```
 
 `--video overlay` projects the 3D keypoints back through the rig onto each camera's own
 video — this is the decisive calibration check. A correct rig lands the skeleton on the
 animal in every view; a wrong one slides off, and the direction it slides tells you which
 camera is off. `--video space` gives the revolving 3D view; `--video both` writes both into
-`results/pose3d/videos/`. Add `--plot results/pose3d/trajectory.png` for one instance's 3D
+`analysis/pose3d/videos/`. Add `--plot analysis/pose3d/trajectory.png` for one instance's 3D
 trajectory, or run bare for the flat CSV.
 
 ## Where to go next

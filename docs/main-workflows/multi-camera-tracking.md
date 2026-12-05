@@ -11,12 +11,13 @@ Everything starts from one table per camera, named after the video:
 ```bash
 animalpose-cli pose2d                  # every video under sources/videos
 animalpose-cli pose2d --clips hand_0   # one recording only
+animalpose-cli pose2d --video-batch 8  # frames per forward pass (default 8)
 animalpose-cli pose2d --render-2d      # also draw the keypoints back onto the source
 ```
 
-One table comes out of a prediction run: `hand_0_camA-2d-unfiltered.csv`, with per-frame and
+One table comes out of a prediction run: `analysis/pose2d/unfiltered/hand_0_camA.csv`, with per-frame and
 per-instance keypoints and scores. Smoothing is a separate step that writes a sibling
-`hand_0_camA-2d-filtered.csv`; `pose3d --filtered` reads those instead of the raw tables.
+`analysis/pose2d/filtered/hand_0_camA.csv`; `pose3d --filtered` reads those instead of the raw tables.
 
 ## Trackers
 
@@ -47,7 +48,7 @@ B. `pose3d --association` chooses how:
   by `--max-sampson` (default 25 px).
 
 ```bash
-animalpose-cli pose3d --config configs/runtime.yaml --association epipolar
+animalpose-cli pose3d --config configs/analysis.yaml --association epipolar
 ```
 
 `epipolar` is what keeps identities stable when detection order changes, a detection drops in
@@ -56,7 +57,7 @@ lines point at the wrong place and every match fails.
 
 ## Identity in the output
 
-Each instance in `hand_0-2d-unfiltered.csv` records `view_indices` — the instance index chosen in each
+Each instance in `analysis/pose3d/2d-unfiltered/3d-unfiltered/hand_0.csv` records `view_indices` — the instance index chosen in each
 camera. That is the audit trail: if a 3D skeleton jumps, `view_indices` shows which camera's
 detection changed.
 
@@ -92,7 +93,7 @@ animalpose-cli filter-2d --method savgol --window 5
 animalpose-cli pose3d --association epipolar --check-sync
 
 # 3. inspect
-animalpose-cli render-2d --config configs/runtime.yaml --images
+animalpose-cli render-2d --config configs/analysis.yaml
 ```
 
 Step 3 is the check that matters: if the skeleton lands on the animal in every view, the

@@ -1,8 +1,8 @@
 """Three-layer configuration resolution: defaults < project < overrides.
 
-The project's ``configs/runtime.yaml`` carries a section per scope
+The project's ``configs/build.yaml`` and ``configs/analysis.yaml`` carry a section per scope
 (``common`` / ``train`` / ``predict`` / ``export``). Resolution flattens each
-layer to dotted paths (``export.opset``, ``predict.pose_filter.method``),
+layer to dotted paths (``export.opset``, ``train.models.training.batch_size``),
 merges them in priority order and records where every final value came from.
 
 Two deliberate choices, both from the refactor plan:
@@ -37,17 +37,45 @@ __all__ = [
     "ConfigFormatError",
     "ResolvedValue",
     "ResolvedScopes",
-    "RUNTIME_CONFIG_RELATIVE",
     "project_dir_from",
     "read_project_yaml",
     "read_runtime_tree",
     "resolve_scopes",
 ]
 
-RUNTIME_CONFIG_RELATIVE = "configs/runtime.yaml"
+BUILD_CONFIG_RELATIVE = "configs/build.yaml"
+ANALYSIS_CONFIG_RELATIVE = "configs/analysis.yaml"
+#: Which file owns a scope. The build side always exists; the analysis side only in a
+#: project whose ``project.yaml`` sets ``analysis: true``.
+SCOPE_FILES = {
+    "common": BUILD_CONFIG_RELATIVE,
+    "train": BUILD_CONFIG_RELATIVE,
+    "metrics": BUILD_CONFIG_RELATIVE,
+    "export": BUILD_CONFIG_RELATIVE,
+    "pose2d": ANALYSIS_CONFIG_RELATIVE,
+    "pipeline": ANALYSIS_CONFIG_RELATIVE,
+    "pose3d": ANALYSIS_CONFIG_RELATIVE,
+    "calibrate": ANALYSIS_CONFIG_RELATIVE,
+    "render": ANALYSIS_CONFIG_RELATIVE,
+    "filter": ANALYSIS_CONFIG_RELATIVE,
+}
+
+
+def file_for_scope(scope: str) -> str:
+    """The configuration file a scope belongs in."""
+    try:
+        return SCOPE_FILES[scope]
+    except KeyError:
+        raise ValueError(
+            f"Scope {scope!r} has no configuration file; expected one of "
+            f"{', '.join(SCOPE_FILES)}"
+        ) from None
 
 #: Scopes whose project-file keys are checked against the registry one by one.
-_STRICT_SCOPES: Tuple[str, ...] = ("common", "pose2d", "export", "pipeline")
+_STRICT_SCOPES: Tuple[str, ...] = (
+    "common", "pose2d", "export", "pipeline",
+    "pose3d", "calibrate", "render", "filter",
+)
 
 
 class ConfigFormatError(ValueError):
@@ -144,13 +172,13 @@ class ResolvedScopes:
 # ---------------------------------------------------------------------------
 
 def project_dir_from(config_arg) -> Path:
-    """Accept a project directory, its ``project.yaml``, or its ``configs/runtime.yaml``."""
+    """Accept a project directory, its ``project.yaml``, or a file under ``configs/``."""
     path = Path(config_arg).expanduser().resolve()
     if path.is_dir():
         return path
     if path.name == "project.yaml":
         return path.parent
-    if path.name in ("runtime.yaml", "other.yaml") and path.parent.name == "configs":
+    if path.name in ("build.yaml", "analysis.yaml") and path.parent.name == "configs":
         return path.parent.parent
     return path.parent  # a custom file name: the project is its directory's parent
 
@@ -169,31 +197,55 @@ def read_project_yaml(project_dir: Path, name: str, *, required: bool = True) ->
     return value
 
 
-def read_runtime_tree(project_dir: Path) -> Dict[str, Any]:
-    """Read ``configs/runtime.yaml``; refuse anything older with a clear message."""
-    project_dir = Path(project_dir)
-    runtime_path = project_dir / RUNTIME_CONFIG_RELATIVE
-    if not runtime_path.is_file():
-        legacy_path = project_dir / "configs" / "other.yaml"
-        if legacy_path.is_file():
-            raise ConfigFormatError(
-                f"Legacy configuration detected ({legacy_path}). This version reads "
-                f"{RUNTIME_CONFIG_RELATIVE} only; the old format is no longer supported. "
-                "Rebuild the project (test-stage projects do not need migrating)."
-            )
-        raise ConfigFormatError(f"Project is missing {runtime_path}")
-
-    with runtime_path.open("r", encoding="utf-8") as stream:
+def _read_tree_file(path: Path) -> Dict[str, Any]:
+    """One configuration file as a scope -> subtree mapping, section names checked."""
+    with path.open("r", encoding="utf-8") as stream:
         tree = yaml.safe_load(stream) or {}
     if not isinstance(tree, dict):
-        raise ConfigFormatError(f"Expected a YAML mapping in {runtime_path}")
+        raise ConfigFormatError(f"Expected a YAML mapping in {path}")
 
     unknown = [str(key) for key in tree if key not in SCOPES]
     if unknown:
         raise ConfigFormatError(
-            f"{runtime_path} carries unknown sections {', '.join(sorted(unknown))}; "
+            f"{path} carries unknown sections {', '.join(sorted(unknown))}; "
             f"expected only {', '.join(SCOPES)}"
         )
+    return tree
+
+
+def config_files(project_dir: Path) -> Sequence[Path]:
+    """The configuration files this project has, in merge order: build, then analysis."""
+    project_dir = Path(project_dir)
+    found = []
+    for relative in (BUILD_CONFIG_RELATIVE, ANALYSIS_CONFIG_RELATIVE):
+        path = project_dir / relative
+        if path.is_file():
+            found.append(path)
+    return tuple(found)
+
+
+def read_runtime_tree(project_dir: Path) -> Dict[str, Any]:
+    """Read the project's configuration: ``build.yaml`` and, when it exists, ``analysis.yaml``.
+
+    The two files are merged into the scope tree every caller already expects. A project
+    without ``build.yaml`` is not a project this version can read: there is no single-file
+    fallback, because a project is either built by this version or rebuilt.
+    """
+    project_dir = Path(project_dir)
+    build_path = project_dir / BUILD_CONFIG_RELATIVE
+    if not build_path.is_file():
+        raise ConfigFormatError(
+            f"Project is missing {build_path}; create it with `animalpose-cli create`"
+        )
+
+    tree: Dict[str, Any] = {}
+    for path in config_files(project_dir):
+        for scope, subtree in _read_tree_file(path).items():
+            if scope in tree:
+                raise ConfigFormatError(
+                    f"{path} repeats the {scope!r} section, which another file already carries"
+                )
+            tree[scope] = subtree
     return tree
 
 
@@ -254,7 +306,7 @@ def resolve_scopes(
     """Merge the three layers for the requested scopes.
 
     Args:
-        project_dir: The project directory (or its ``configs/runtime.yaml``).
+        project_dir: The project directory (or one of its ``configs/*.yaml`` files).
         scopes: Scope names to resolve, e.g. ``("common", "export")``.
         overrides: Explicit run-time values keyed by dotted path, highest
             priority (``{"export.opset": 18}``).
@@ -265,11 +317,18 @@ def resolve_scopes(
             raise ValueError(f"Unknown scope {scope!r}; expected one of {SCOPES}")
 
     project_tree = read_runtime_tree(project_dir)
-    source_name = str(project_dir / RUNTIME_CONFIG_RELATIVE)
+    model_type = None
+    root = project_dir_from(project_dir)
+    identity_path = Path(root) / "project.yaml"
+    if identity_path.is_file():
+        import yaml as _yaml
+
+        model_type = (_yaml.safe_load(identity_path.read_text(encoding="utf-8")) or {}).get("model_type")
+    source_name = str(project_dir / BUILD_CONFIG_RELATIVE)
 
     merged: Dict[str, ResolvedValue] = {}
     for scope in scopes:
-        defaults = default_subtree(scope)
+        defaults = default_subtree(scope, model_type)
         for path, value in _flatten(defaults).items():
             merged[f"{scope}.{path}"] = ResolvedValue(value, "default")
 

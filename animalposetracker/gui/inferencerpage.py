@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 import queue
 
-from .ui_inferencer import Ui_Inferencer
+from animalposetracker.gui.ui_inferencer import Ui_Inferencer
 from animalposetracker.gui import LOGO_SMALL_PATH
 from animalposetracker.utils import (VideoReaderThread, VideoWriterThread, 
                                      PreprocessThread, InferenceThread, 
@@ -116,9 +116,6 @@ class InferencerPage(QWidget, Ui_Inferencer):
         self._run_skeleton = ()
         self._add_save_switch()
         self._add_decode_param_controls()
-        # The filter's widgets are built first, because the tracker's builder is the one that
-        # places them (both rows go into the left group, in this order).
-        self._add_filter_controls()
         self._add_tracker_controls()
         self._add_status_line()
         self._align_labels()
@@ -200,8 +197,6 @@ class InferencerPage(QWidget, Ui_Inferencer):
         self.ShowBBox.stateChanged.connect(self.onShowBBoxStateChanged)
         self.ShowBBoxWidth.valueChanged.connect(self.onShowBBoxWidthChanged)
         self.EnableTracking.stateChanged.connect(self.onEnableTrackingStateChanged)
-        self.EnableFilter.stateChanged.connect(self.onEnableFilterStateChanged)
-        self.FilterMethod.currentTextChanged.connect(self.onFilterMethodChanged)
         self.FPSShow.stateChanged.connect(self.onFPSShowStateChanged)
         self.PreprocessTime.stateChanged.connect(self.onPreprocessTimeStateChanged)
         self.InferenceTime.stateChanged.connect(self.onInferenceTimeStateChanged)
@@ -236,7 +231,6 @@ class InferencerPage(QWidget, Ui_Inferencer):
         self.PostprocessTime.setEnabled(True)
         self.EnableTracking.setEnabled(True)
         self.TrackerAlgorithm.setEnabled(self.EnableTracking.isChecked())
-        self._refresh_filter_controls()
 
     def tools_disabled(self):
         self.CheckCameraVideosConnect.setEnabled(False)
@@ -262,8 +256,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
         self.PostprocessTime.setEnabled(False)
         self.EnableTracking.setEnabled(False)
         self.TrackerAlgorithm.setEnabled(False)
-        for widget in self._filter_controls():
-            widget.setEnabled(False)
+
     def _add_save_switch(self):
         """Name the Save switch and move it in with the display options.
 
@@ -275,8 +268,8 @@ class InferencerPage(QWidget, Ui_Inferencer):
         # here rather than in the ui module.
         self.Save.setText("Save Video")
         self.Save.setToolTip(
-            "Write the rendered frames to results/inference/output.avi. "
-            "Per-frame pose records always go to results/inference/records.json, "
+            "Write the rendered frames to build/inference/output.avi. "
+            "Per-frame pose records always go to build/inference/records.json, "
             "in the same shape `infer --records` writes"
         )
 
@@ -328,65 +321,6 @@ class InferencerPage(QWidget, Ui_Inferencer):
         self.DecodeParamsLayout.addLayout(self.ConfLayout)
         self.ShowToolsGroupVLayout.insertLayout(0, self.DecodeParamsLayout)
 
-    def _add_filter_controls(self):
-        """Build the temporal filter's controls; the tracker's builder places them.
-
-        Every switch in this group is a checkbox, so the filter gets one of its own: it is the
-        on/off, which is why the method list has no `none` -- one way to be off is enough. The
-        values and defaults match `infer --pose-filter` and its `--filter-*` arguments, so a look
-        tuned here can be written down as a command line and the other way round.
-
-        The smoothing acts on a whole sequence and therefore runs when the run ends; it changes
-        the records file, never the live picture.
-        """
-        self.EnableFilter = QCheckBox(self.BaseToolsGroup)
-        self.EnableFilter.setObjectName("EnableFilter")
-        self.EnableFilter.setText("Filter")
-        self.EnableFilter.setToolTip("Smooth the whole trajectory once when the run ends: only the saved records change, not the live picture")
-
-        self.FilterMethod = QComboBox(self.BaseToolsGroup)
-        self.FilterMethod.setObjectName("FilterMethod")
-        self.FilterMethod.setMinimumSize(QSize(0, 25))
-        self.FilterMethod.addItems(["median", "savgol"])
-        self.FilterMethod.setToolTip("median = median smoothing; savgol = Savitzky-Golay fit")
-
-        self.FilterValuesLayout = QHBoxLayout()
-        self.FilterValuesLayout.setObjectName("FilterValuesLayout")
-
-        def spin(widget, name, prefix, value, maximum, tooltip):
-            widget.setObjectName(name)
-            widget.setPrefix(f"{prefix} ")
-            widget.setRange(widget.minimum(), maximum)
-            widget.setValue(value)
-            widget.setToolTip(tooltip)
-            # Height only: the width is the row's to divide, as it is for every control the
-            # ui module lays out in this group.
-            widget.setMinimumSize(QSize(0, 25))
-            self.FilterValuesLayout.addWidget(widget)
-            return widget
-
-        self.FilterWindow = spin(
-            QSpinBox(self.BaseToolsGroup), "FilterWindow", "win", 5, 999, "Smoothing window in frames"
-        )
-        self.FilterPolyorder = spin(
-            QSpinBox(self.BaseToolsGroup), "FilterPolyorder", "poly", 2, 99,
-            "Savitzky-Golay polynomial order (savgol only)",
-        )
-        # Prefixed `kpt`, not `conf`: the decode threshold in the row above is also a confidence.
-        self.FilterConfidence = spin(
-            QDoubleSpinBox(self.BaseToolsGroup), "FilterConfidence", "kpt", 0.25, 1.0,
-            "Keypoints below this confidence are left out of smoothing (not the decode Conf)",
-        )
-        self.FilterConfidence.setSingleStep(0.05)
-        self.FilterConfidence.setDecimals(2)
-        self.FilterMaxGap = spin(
-            QSpinBox(self.BaseToolsGroup), "FilterMaxGap", "gap", 0, 999,
-            "Largest missing-frame gap to interpolate (0 = no interpolation)",
-        )
-
-        for widget in self._filter_controls():
-            widget.setEnabled(False)
-
     def _add_tracker_controls(self):
         """Add the online-tracking switch and its algorithm picker.
 
@@ -394,7 +328,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
         imported here rather than at module scope: the tracking package costs about a second to
         import, and the page would pay it every time the window opens.
         """
-        from animalposetracker.tracking.config import ALGORITHMS
+        from animalposetracker.inference.tracking.config import ALGORITHMS
 
         self.EnableTracking = QCheckBox(self.BaseToolsGroup)
         self.EnableTracking.setObjectName("EnableTracking")
@@ -416,18 +350,14 @@ class InferencerPage(QWidget, Ui_Inferencer):
         # that still has a parent, so it comes out of the engine/device block first.
         self.EngineDeviceLayout.removeItem(self.TrackerLayout)
 
-        # One row carries both switches and both pickers: tracking and filtering are the two
-        # optional stages a run can have, and the filter has nothing to work on without the
-        # tracker, so they read as a pair. The filter's values follow on the row below.
+        # One row carries the tracking switch and its algorithm picker: tracking is the only
+        # optional stage a run can have, so it reads as a pair with its algorithm.
         for widget in (
             self.EnableTracking,
             self.TrackerAlgorithm,
-            self.EnableFilter,
-            self.FilterMethod,
         ):
             self.TrackerLayout.addWidget(widget)
         self.BaseToolsLayout.insertLayout(2, self.TrackerLayout)
-        self.BaseToolsLayout.insertLayout(3, self.FilterValuesLayout)
 
         # ReID sits on its own row: it is a second matching pass, only meaningful once a
         # tracker exists, so it reads as a sub-option rather than a sibling of Track.
@@ -466,58 +396,13 @@ class InferencerPage(QWidget, Ui_Inferencer):
             self.ReIDLayout.addWidget(widget)
         self.BaseToolsLayout.insertLayout(4, self.ReIDLayout)
 
-    def _filter_controls(self):
-        return (
-            self.EnableFilter,
-            self.FilterMethod,
-            self.FilterWindow,
-            self.FilterPolyorder,
-            self.FilterConfidence,
-            self.FilterMaxGap,
-        )
-
-    def _filter_is_on(self):
-        """Whether the filter should run: switched on, and given track ids to work on.
-
-        The workflow refuses records without track ids outright, which is the same rule the
-        command line enforces by requiring `--tracker` alongside `--pose-filter`.
-        """
-        return self.EnableFilter.isChecked() and self.EnableTracking.isChecked()
-
-    def _refresh_filter_controls(self):
-        """Follow tracking, follow the filter's own switch, and let the order follow the method."""
-        tracking = self.EnableTracking.isChecked() and self.EnableTracking.isEnabled()
-        self.EnableFilter.setEnabled(tracking)
-        active = tracking and self.EnableFilter.isChecked()
-        method = self.FilterMethod.currentText()
-        self.FilterMethod.setEnabled(active)
-        self.FilterWindow.setEnabled(active)
-        self.FilterConfidence.setEnabled(active)
-        self.FilterMaxGap.setEnabled(active)
-        self.FilterPolyorder.setEnabled(active and method == "savgol")
-
-    def _final_records(self):
-        """The records to write: smoothed when the filter is on, exactly as `infer --records`."""
-        if not self._filter_is_on() or not self.records:
-            return self.records
-        from animalposetracker.postprocessing.workflows import filter_tracked_video_records
-
-        return filter_tracked_video_records(
-            self.records,
-            method=self.FilterMethod.currentText(),
-            window_length=int(self.FilterWindow.value()),
-            polyorder=int(self.FilterPolyorder.value()),
-            confidence_threshold=float(self.FilterConfidence.value()),
-            max_gap=int(self.FilterMaxGap.value()),
-        )
-
     def _build_tracker(self):
         """Create this run's tracker, or None when tracking is off.
 
         Built through the same entry point the CLI uses, and reset per run so a new session
         starts its track IDs from scratch instead of continuing the previous one's.
         """
-        from animalposetracker.tracking import TrackerConfig, create_tracker
+        from animalposetracker.inference.tracking import TrackerConfig, create_tracker
 
         if not self.EnableTracking.isChecked():
             self.tracker = None
@@ -604,48 +489,30 @@ class InferencerPage(QWidget, Ui_Inferencer):
     def onEnableTrackingStateChanged(self, state):
         """The algorithm picker only means anything while tracking is on."""
         self.TrackerAlgorithm.setEnabled(bool(state) and self.EnableTracking.isEnabled())
-        self._refresh_filter_controls()
-
-    def onFilterMethodChanged(self, method):
-        """The polynomial order is a Savitzky-Golay setting."""
-        self._refresh_filter_controls()
-
-    def onEnableFilterStateChanged(self, state):
-        """The filter's own switch decides whether its values matter."""
-        self._refresh_filter_controls()
 
     def _write_records(self):
         """Write this run's per-frame records, where the `infer` command line would put them.
 
-        The file carries the smoothed records when the filter ran, which is what `infer
-        --records --pose-filter` writes too: the whole point of the file is to be the run's
-        result, and the result is what the filter produced. There is no switch for this -- the
-        records are the run's result, so it is written whenever a run produced any.
+        There is no switch for this: the records are the run's result, so the file is written
+        whenever a run produced any.
         """
         if not self.records:
             return
-        smoothing = self._filter_is_on()
-        try:
-            records = self._final_records()
-        except (ValueError, KeyError) as error:
-            # Records without track ids are refused by the workflow. The controls already prevent
-            # that pairing, so this is the belt to their braces -- and it must not cost a whole
-            # run's records on the way out.
-            QMessageBox.warning(self, "Smoothing not applied", str(error))
-            records = self.records
+        records = self.records
 
-        output_dir = Path.cwd() / "results" / "inference"
+        output_dir = Path.cwd() / "build" / "inference"
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
             target = output_dir / "records.json"
-            target.write_text(
-                json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            # One JSON object per line, exactly what `infer --records` writes: the file is a
+            # stream of frames, and a reader can follow it while a run is still going.
+            with target.open("w", encoding="utf-8") as handle:
+                for record in records:
+                    handle.write(json.dumps(record, ensure_ascii=False) + "\n")
         except OSError as error:
             QMessageBox.warning(self, "Saving records failed", f"Could not write the per-frame records:\n{error}")
             return
-        note = " (smoothed)" if smoothing else ""
-        self.thread_status(f"Per-frame records written to {target}{note} ({len(records)} frames)")
+        self.thread_status(f"Per-frame records written to {target} ({len(records)} frames)")
 
     def onSelectConfigureClicked(self):
         """
@@ -1523,7 +1390,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
         """
         if self.reid_encoder is None or not records:
             return records
-        from animalposetracker.tracking.geometry import keypoints_to_bbox
+        from animalposetracker.inference.tracking.geometry import keypoints_to_bbox
 
         boxes, indices = [], []
         for index, instance in enumerate(instances):
@@ -1554,7 +1421,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
             # Tracking is a stage *on the records*, not on the pixels: the same shape comes out,
             # each detection carrying a track_id. That is what lets the offline workbench replay
             # the same records later with another tracker.
-            from animalposetracker.postprocessing.workflows import track_frame_predictions
+            from animalposetracker.inference.workflows import track_frame_predictions
 
             records = self._attach_embeddings(frame, instances, records)
             records = track_frame_predictions(
@@ -1672,7 +1539,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
 
         # set up video writer thread
         if self.Save.isChecked():
-            save_path = Path.cwd() / "results" / "inference"
+            save_path = Path.cwd() / "build" / "inference"
             save_path.mkdir(exist_ok=True, parents=True)
             self.videowriter_thread.save_path = save_path / "output.avi"
             # A source that reports no frame rate (or a page where nothing was ever set) would

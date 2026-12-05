@@ -51,9 +51,9 @@ folders point at wherever your copy lives.
 ```bash
 animalpose-cli create --dataset ap10k --workspace projects --name ap10k --worker me \
     --model AnimalRTPose --scale S --date run1
-animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/runtime.yaml
-animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/runtime.yaml \
-    --weights projects/ap10k-me-AnimalRTPose-S-run1/results/train/weights/best.pt
+animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/build.yaml
+animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/build.yaml \
+    --weights projects/ap10k-me-AnimalRTPose-S-run1/build/train/weights/best.pt
 ```
 
 The metric is comparable with the README's table only if the split and the OKS sigmas match;
@@ -64,7 +64,7 @@ both come from the descriptor, so use the same one.
 Starting from a checkpoint rather than from scratch is one flag:
 
 ```bash
-animalpose-cli train --config configs/runtime.yaml \
+animalpose-cli train --config configs/build.yaml \
     --pretrained pretrained/best.pt --freeze 10 --epochs 60
 ```
 

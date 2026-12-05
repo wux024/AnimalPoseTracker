@@ -50,8 +50,15 @@ class ProjectFilesMixin:
             print(f"{key:<20}: {value}")
         print("-" * 40)
 
-    def create_new_project(self) -> None:
-        """Create a new project with default configurations."""
+    def create_analysis_project(self) -> None:
+        """Create a project that carries the analysis side."""
+        self._create_project(analysis=True)
+
+    def create_model_only_project(self) -> None:
+        """Create a project with the model side only: no calibration, no 3D results."""
+        self._create_project(analysis=False)
+
+    def _create_project(self, *, analysis: bool) -> None:
         # Refuse to write over an existing project: the directory name is
         # `name-worker-model-scale-date`, so a second create on the same day landed in the same
         # folder and silently replaced its configs.
@@ -61,8 +68,10 @@ class ProjectFilesMixin:
                 f"Project directory already exists; nothing was changed: {self._project_path}\n"
                 "Use another project name, worker, or save location."
             )
+        self.analysis = bool(analysis)
+        self.project_config["analysis"] = bool(analysis)
         self._create_project_structure()
-        if getattr(self, "analysis", False):
+        if analysis:
             self._write_calibration_template()
         self.load_config_file()
 
@@ -83,9 +92,16 @@ class ProjectFilesMixin:
             )
         if self.project_config.get("analysis"):
             return
+        from animalposetracker.config import default_subtree
+
         self.analysis = True
         self.project_config["analysis"] = True
+        # The analysis scopes were never written for a model-only project; seed them now so
+        # the new file is a full snapshot, like the one `create --analysis` writes.
+        for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline"):
+            self.runtime_config.setdefault(scope, default_subtree(scope))
         self.save_configs("project")
+        self.save_configs("runtime")
         self._write_calibration_template()
         self.create_project_dirs()
 
@@ -96,6 +112,8 @@ class ProjectFilesMixin:
         capture team uses); the loader validates it strictly, so an empty section is a
         clear "not filled in yet" rather than a silent identity calibration.
         """
+        if not getattr(self, "analysis", False):
+            return
         target = self._project_path / "configs" / "cameras.yaml"
         if target.exists():
             return
@@ -227,6 +245,6 @@ class ProjectFilesMixin:
         """Create the standard directory structure for the project."""
         directories = list(self.DEFAULT_DIRS)
         if getattr(self, "analysis", False):
-            directories.append("results/pose3d")
+            directories.extend(self.ANALYSIS_DIRS)
         for rel_dir in directories:
             (self._project_path / rel_dir).mkdir(parents=True, exist_ok=True)

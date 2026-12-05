@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 import torch
 
-from animalposetracker.evaluation.topdown import SimCCPoseValidator
+from animalposetracker.build.evaluation.topdown import SimCCPoseValidator
 
 
 class _FakeAnnotationIndex:

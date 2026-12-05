@@ -39,5 +39,5 @@ cannot use the GPU, because the first looks like it works.
 ## Checking what a run uses
 
 The inferencer prints the engine, device and precision it selected in the first lines of the run
-log, and the same values are in `results/inference/records.json` under the run metadata. If they
+log, and the same values are in `build/inference/records.json` under the run metadata. If they
 are not what you expected, the selection — not the model — is the thing to look at.

@@ -33,30 +33,43 @@ class ProjectConfigurationMixin:
         return default.copy()
 
     def load_config_file(self) -> None:
-        """Load the project configuration from file."""
-        config_files = {
-            "project": self._project_path / "project.yaml",
-            "dataset": self._project_path / "configs" / "dataset.yaml",
-            "model": self._project_path / "configs" / "model.yaml",
-            "runtime": self._project_path / "configs" / "runtime.yaml",
-        }
+        """Load the project: identity, dataset, model structure, and the build/analysis pair."""
+        for config_type, name in (
+            ("project", "project.yaml"),
+            ("dataset", "configs/dataset.yaml"),
+            ("model", "configs/model.yaml"),
+        ):
+            self._load_config_file(config_type, self._project_path / name)
 
-        for config_type, config_file in config_files.items():
-            if not config_file.exists():
-                raise FileNotFoundError(f"Config file not found: {config_file}")
-            self._load_config_file(config_type, config_file)
-        # Once the project exists the file is the truth: `pose3d` decides whether the project
-        # carries results/pose3d and whether the 3D page is usable, so a loaded rig must not be
-        # masked by the constructor's default.
+        from animalposetracker.config.resolver import (
+            ANALYSIS_CONFIG_RELATIVE,
+            BUILD_CONFIG_RELATIVE,
+        )
+
+        build_path = self._project_path / BUILD_CONFIG_RELATIVE
+        if not build_path.is_file():
+            raise FileNotFoundError(f"Config file not found: {build_path}")
+        self._load_config_file("runtime", build_path)
+
+        analysis_path = self._project_path / ANALYSIS_CONFIG_RELATIVE
+        if analysis_path.is_file():
+            with open(analysis_path, "r", encoding="utf-8") as stream:
+                extra = yaml.safe_load(stream) or {}
+            self.runtime_config.update(extra)
+        # Once the project exists the file is the truth: `analysis` decides whether the
+        # project carries the analysis side at all, so a loaded project must not be masked
+        # by the constructor's default.
         self.analysis = bool((self.project_config or {}).get("analysis", False))
 
-    def create_public_dataset_project(self, dataname: str = 'AP10K') -> None:
+    def create_from_public_dataset(self, dataname: str = 'AP10K') -> None:
         """Create a project using a public dataset configuration."""
         if dataname not in DATA_YAML_PATHS:
             raise ValueError(f"Invalid dataset name. Available: {list(DATA_YAML_PATHS.keys())}")
 
         # Recorded before the configs are written: this field is what keeps the 3D stage out
         # of a benchmark project later on, and the CLI's `create` records it the same way.
+        self.analysis = False
+        self.project_config["analysis"] = False
         self.project_config["public_dataset"] = dataname
         self._create_project_structure()
         self._load_config_from_file("dataset", DATA_YAML_PATHS[dataname])
@@ -128,6 +141,10 @@ class ProjectConfigurationMixin:
 
     def _save_config(self, config_type: str) -> None:
         """Save a single configuration to file."""
+        if config_type == "runtime":
+            self._save_runtime_config()
+            return
+
         config = getattr(self, f"{config_type}_config")
         config_path = (
             self._project_path / f"{config_type}.yaml"
@@ -147,6 +164,42 @@ class ProjectConfigurationMixin:
                 )
         except IOError as e:
             raise RuntimeError(f"Failed to save {config_type} config: {e}")
+
+    def _save_runtime_config(self) -> None:
+        """Write the two configuration files the scopes belong to.
+
+        The model side always exists; the analysis side is written only when the project is
+        an analysis project, so a model-only project never carries an empty one.
+        """
+        from animalposetracker.config.resolver import (
+            ANALYSIS_CONFIG_RELATIVE,
+            BUILD_CONFIG_RELATIVE,
+            SCOPE_FILES,
+        )
+
+        buckets = {BUILD_CONFIG_RELATIVE: {}, ANALYSIS_CONFIG_RELATIVE: {}}
+        for scope, subtree in (self.runtime_config or {}).items():
+            buckets[SCOPE_FILES.get(scope, BUILD_CONFIG_RELATIVE)][scope] = subtree
+
+        analysis_on = bool((self.project_config or {}).get("analysis", False))
+        try:
+            for relative, tree in buckets.items():
+                if not tree:
+                    continue
+                if relative == ANALYSIS_CONFIG_RELATIVE and not analysis_on:
+                    continue
+                path = self._project_path / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(
+                        tree,
+                        f,
+                        indent=2,
+                        sort_keys=False,
+                        default_flow_style=False
+                    )
+        except IOError as e:
+            raise RuntimeError(f"Failed to save runtime config: {e}")
 
     def create_project_config(self) -> None:
         """Create and save the project configuration."""
@@ -193,24 +246,23 @@ class ProjectConfigurationMixin:
 
         self.runtime_config = {
             "common": default_subtree("common"),
-            "train": default_subtree("train"),
-            "pose2d": default_subtree("pose2d"),
+            # Already flattened onto the chosen model: the project never carries a `models` menu.
+            "train": default_subtree("train", self.project_config.get("model_type")),
             "export": default_subtree("export"),
-            "pipeline": default_subtree("pipeline"),
         }
+        # The analysis scopes only exist in an analysis project; a model-only one must not
+        # carry an analysis.yaml at all.
+        wants_analysis = bool((self.project_config or {}).get("analysis", False)) or bool(
+            getattr(self, "analysis", False)
+        )
+        if wants_analysis:
+            for scope in ("pose2d", "pose3d", "calibrate", "render", "filter", "pipeline"):
+                self.runtime_config[scope] = default_subtree(scope)
         # One seed key, filled with the recipe's own value: the ViTPose configs seed at 21,
         # and a project that wants another number edits the same line everyone else edits.
         recipe_seed = MODEL_SEED_DEFAULTS.get(str(self.project_config.get("model_type")))
         if recipe_seed is not None:
-            self.runtime_config["train"]["runtime"]["seed"] = recipe_seed
-        # Keep only the active model's profile. The package defaults carry every model so
-        # that a ViTPose project can seed from the same file, but copying that tree whole
-        # put the unused profile into every project, where it reads like an active setting
-        # and makes edits ambiguous.
-        model_type = str(self.project_config.get("model_type") or "")
-        profiles = self.runtime_config.get("train", {}).get("models")
-        if isinstance(profiles, dict) and model_type in profiles:
-            self.runtime_config["train"]["models"] = {model_type: profiles[model_type]}
+            self.runtime_config["train"]["run"]["seed"] = recipe_seed
         self._save_config("runtime")
 
     def set_runtime_value(self, dotted_path: str, value: Any) -> None:
@@ -238,7 +290,7 @@ class ProjectConfigurationMixin:
         Command-line spellings are canonical now; each key lands in the
         section the trainer's flatten actually reads it from.
         """
-        from animalposetracker.training.profiles import train_key_targets
+        from animalposetracker.build.training.profiles import train_key_targets
 
         model_type = self.project_config.get("model_type", "AnimalRTPose")
         targets = train_key_targets(model_type)
@@ -246,6 +298,6 @@ class ProjectConfigurationMixin:
             if key in ("device", "project", "name", "exist_ok"):
                 self.set_runtime_value(f"common.{key}", value)
             elif key in ("pretrained", "pretrained_weights"):
-                self.set_runtime_value(f"train.runtime.{key}", value)
+                self.set_runtime_value(f"train.run.{key}", value)
             elif key in targets:
                 self.set_runtime_value(targets[key], value)

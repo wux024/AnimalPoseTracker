@@ -10,7 +10,6 @@
 
 - `--video overlay` projects 3D points back onto each camera
 - `--video space` renders a revolving 3D view
-- `--images` writes one JPEG per frame
 - `--filtered` reads the smoothed sequence instead
 
 ## Reading the report

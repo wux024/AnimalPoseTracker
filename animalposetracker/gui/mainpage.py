@@ -9,17 +9,17 @@ import sys
 from pathlib import Path
 from collections import deque
 
-from .ui_animalposetracker import Ui_AnimalPoseTracker
-from .createnewprojectpage import CreateNewProjectPage
-from .publicdatasetsprojectpage import PublicDatasetProjectPage
-from .annotatorpage import AnnotatorPage
-from .inferencerpage import InferencerPage
-from .utils import (DatasetSplitDialog, split_dataset_sklearn, 
+from animalposetracker.gui.ui_animalposetracker import Ui_AnimalPoseTracker
+from animalposetracker.gui.createanalysisprojectpage import CreateAnalysisProjectPage
+from animalposetracker.gui.createmodelonlyprojectpage import CreateModelOnlyProjectPage
+from animalposetracker.gui.annotatorpage import AnnotatorPage
+from animalposetracker.gui.inferencerpage import InferencerPage
+from animalposetracker.gui.utils import (DatasetSplitDialog, split_dataset_sklearn, 
                     create_dataset_structure, copy_split_files,
                     create_coco_annotations, ConfigureValueDelegate)
 from animalposetracker.gui import WindowFactory
 from animalposetracker.project.api import AnimalPoseTrackerProject
-from animalposetracker.pose3d.gui_bridge import (
+from animalposetracker.analysis.pose3d.paths import (
     build_calibrate_command,
     build_export_command,
     build_pose3d_command,
@@ -44,7 +44,6 @@ from animalposetracker.gui import (DARK_THEME_PATH, LIGHT_THEME_PATH,
 # same True/False dropdown. `cache` is listed because it takes two more words besides a bool.
 _CONFIGURE_KEY_CHOICES = {
     "cache": ("True", "False", "ram", "disk"),
-    "pose_filter.method": ("none", "median", "savgol"),
 }
 
 # Rows that look boolean in the config but also accept free text, so they keep the text editor:
@@ -55,8 +54,8 @@ _FREETEXT_CONFIGURE_KEYS = frozenset({"pretrained"})
 def _configure_row_name(field) -> str:
     """The row name a key gets on the forms.
 
-    The key itself, group-qualified for the grouped non-train scopes
-    (``pose_filter.method``) whose group is a user-facing name.
+    The key itself, group-qualified for the grouped non-train scopes whose group is a
+    user-facing name.
     """
     if field.group and field.scope != "train":
         return f"{field.group}.{field.key}"
@@ -177,7 +176,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
 
     def setupConnections(self):
         # File menu actions
-        self.actionCreateNewProject.triggered.connect(self.onCreateNewProject)
+        self.actionCreateAnalysisProject.triggered.connect(self.onCreateAnalysisProject)
         self.actionLoadProject.triggered.connect(self.onLoadProject)
         self.actionEnableAnalysis.triggered.connect(self.onEnableAnalysis)
         self.actionSave.triggered.connect(self.onSave)
@@ -197,12 +196,12 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         self.actionLight.triggered.connect(lambda: self.onChangeTheme('light'))
         
         # Public datasets
-        self.actionPublicDatasetsProject.triggered.connect(self.onCreatePublicDatasetsProject)
+        self.actionCreateModelOnlyProject.triggered.connect(self.onCreateModelOnlyProject)
         
         # Main page buttons
-        self.CreateNewProjectButton.clicked.connect(self.onCreateNewProject)
+        self.CreateAnalysisProjectButton.clicked.connect(self.onCreateAnalysisProject)
         self.LoadProjectButton.clicked.connect(self.onLoadProject)
-        self.PublicDatasetsProjectButton.clicked.connect(self.onCreatePublicDatasetsProject)
+        self.CreateModelOnlyProjectButton.clicked.connect(self.onCreateModelOnlyProject)
         self.ConfigureFile.itemChanged.connect(self.OnConfigureFileEdited)
         
         # Configure file operations
@@ -266,15 +265,15 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         self.sub_page = WindowFactory.run(page_class, stylesheet=self.styleSheet())
         return self.sub_page
 
-    def onCreateNewProject(self):
+    def onCreateAnalysisProject(self):
         """Slot for creating a new project"""
-        self._open_sub_page(CreateNewProjectPage).CreateProjectClicked.connect(
+        self._open_sub_page(CreateAnalysisProjectPage).CreateProjectClicked.connect(
             self._OpenConfigureTabPage
         )
 
-    def onCreatePublicDatasetsProject(self):
-        """Slot for opening public datasets"""
-        self._open_sub_page(PublicDatasetProjectPage).CreateProjectClicked.connect(
+    def onCreateModelOnlyProject(self):
+        """Slot for opening the model-only creation page."""
+        self._open_sub_page(CreateModelOnlyProjectPage).CreateProjectClicked.connect(
             self._OpenConfigureTabPage
         )
     
@@ -303,7 +302,11 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
                                                   "Select Configuration File", 
                                                   "", "YAML Files (*.yaml *.yml)")[0]
         if config_path:
-            self.project.load_project_config(config_path)
+            chosen = Path(config_path)
+            # The dialog lists every yaml; only project.yaml identifies the project, so a
+            # build.yaml/analysis.yaml pick is resolved back to its project first.
+            project_dir = chosen.parent.parent if chosen.parent.name == "configs" else chosen.parent
+            self.project.load_project_config(project_dir / "project.yaml")
             self.AnimalPoseTrackerPage.setCurrentIndex(1)
             project_config_path = str(self.project.project_path / "project.yaml")
             self.ConfigureFilePathDisplay.setText(project_config_path)
@@ -355,7 +358,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
     }
 
     def _gui_runtime_tables(self):
-        """Row name -> runtime.yaml path, per tree; generated from the registry's views.
+        """Row name -> configuration path, per tree; generated from the registry's views.
 
         The row name is the key itself (group-qualified for grouped non-train scopes); the
         path is where that key lives in the runtime tree.
@@ -365,7 +368,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
             return cached
 
         from animalposetracker.config.schema import fields as schema_fields
-        from animalposetracker.training.profiles import train_field_path
+        from animalposetracker.build.training.profiles import train_field_path
 
         model_type = self.project.project_config.get("model_type")
         tables = {}
@@ -416,12 +419,6 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
             return tuple(choices)
         if key in _FREETEXT_CONFIGURE_KEYS:
             return ()
-        if key == "tracking.algorithm":
-            # Imported here rather than at module scope: the tracker package takes about a second
-            # to import and the list is only needed once someone edits that row.
-            from animalposetracker.tracking.config import ALGORITHMS
-
-            return tuple(ALGORITHMS)
         container, leaf = self._runtime_location_any(key)
         if container is not None and isinstance(container[leaf], bool):
             return ("True", "False")
@@ -1053,7 +1050,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         if file:
             resume_path = file
         else:
-            resume_path = str(self.project.project_path / "results/train/weights/last.pt")
+            resume_path = str(self.project.project_path / "build/train/weights/last.pt")
         # Through the same guarded path as Start Train: resuming is the same worker, and this
         # used to disable the buttons by hand and never start the poll timer, so nothing brought
         # them back.
@@ -1419,10 +1416,10 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         file_path, _ = QFileDialog.getOpenFileName(
             parent=self,
             caption="Select Model Weights",
-            filter="PyTorch Weights (*.pt *.pth);;All Files (*)"
+            filter="PyTorch Weights (*.pt);;All Files (*)"
         )
         if file_path:
-            self.project.set_runtime_value("common.selected_weights", file_path)
+            self.project.select_weights(file_path)
             self.project.save_configs("runtime")
 
     def onStartExport(self):
@@ -1459,6 +1456,21 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         self.setAnalysisVisible(False)
         self.refreshCameraTable()
         self._setPose3DRunning(False)
+
+    def _ensure_visible_tab(self):
+        """Move off a tab that the loaded project does not offer.
+
+        Qt keeps the current index when a tab is hidden, so loading a model-only project
+        while standing on the analysis page used to leave an empty pane.
+        """
+        tabs = self.ConfigureTabPage
+        index = tabs.currentIndex()
+        if index < 0 or tabs.isTabVisible(index):
+            return
+        for candidate in range(tabs.count()):
+            if tabs.isTabVisible(candidate):
+                tabs.setCurrentIndex(candidate)
+                return
 
     def _analysis_project_dir(self):
         """The loaded project's directory, or None before a project is open."""
@@ -1554,17 +1566,23 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
     def refreshCameraTable(self):
         """Fill the camera table from the project's calibration file.
 
-        An empty ``cameras.yaml`` (the template ``create --pose3d`` writes) leaves the table
+        An empty ``cameras.yaml`` (the template ``create --analysis`` writes) leaves the table
         alone, so reloading never wipes names the user is still typing.
         """
         project_dir = self._analysis_project_dir()
         if project_dir is None or not (project_dir / "project.yaml").is_file():
             self.setAnalysisVisible(False)
+            self.setDatasetPrepVisible(False)
+            self._ensure_visible_tab()
             self._sync_enable_analysis_action()
             return
         enabled = self._analysis_enabled()
         self.setAnalysisVisible(enabled)
+        # Frame extraction and labelling belong to the analysis workflow; a model-only
+        # project starts from a dataset that is already prepared.
+        self.setDatasetPrepVisible(enabled)
         self._sync_enable_analysis_action()
+        self._ensure_visible_tab()
         if not enabled:
             self.CameraTable.setRowCount(0)
             self.Pose3DLog.setPlainText(
@@ -1653,7 +1671,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
         import glob
 
         project_dir = self._analysis_project_dir()
-        state = "-2d-filtered" if filtered else "-2d-unfiltered"
+        state = "filtered" if filtered else "unfiltered"
         views = {}
         for row in range(self.CameraTable.rowCount()):
             camera = self._cameraCell(row, 0)
@@ -1663,7 +1681,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
             if path:
                 views[camera] = [path]
             elif project_dir is not None:
-                pattern = str(project_dir / "results" / "pose2d" / f"*_{camera}{state}.csv")
+                pattern = str(project_dir / "analysis" / "pose2d" / state / f"*_{camera}.csv")
                 matches = sorted(glob.glob(pattern))
                 if matches:
                     views[camera] = matches

@@ -16,8 +16,8 @@ The **Train** and **Evaluate** tabs are the desktop equivalents of `animalpose-c
 | Freeze | freeze the backbone for the first N epochs |
 
 Everything else — optimizer, learning rate, augmentation, early stopping patience — comes from
-`configs/runtime.yaml`. The form shows the values it will use, so a hand-edited key is visible
-before the run starts. Every form writes what it shows into `configs/runtime.yaml` before its
+`configs/build.yaml`. The form shows the values it will use, so a hand-edited key is visible
+before the run starts. Every form writes what it shows into `configs/build.yaml` before its
 run starts — the training and evaluate pages always did, and the predict and export pages now
 do the same — so the window and the run can never disagree.
 
@@ -28,9 +28,9 @@ do the same — so the window and the run can never disagree.
 While the run goes, the tab streams the console and paints the loss and metric curves. The
 same numbers are written to:
 
-- `results/train/training.jsonl` — one record per epoch, machine-readable;
-- `results/train/results.png` — the curves, re-written at the end;
-- `results/train/weights/best.pt` and `last.pt`.
+- `build/train/training.jsonl` — one record per epoch, machine-readable;
+- `build/train/results.png` — the curves, re-written at the end;
+- `build/train/weights/best.pt` and `last.pt`.
 
 Early stopping is a normal completion: the process exits 0 and `best.pt` is final. A run that
 stops early is not a failed run.

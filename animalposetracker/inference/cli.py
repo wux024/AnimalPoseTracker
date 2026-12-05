@@ -2,8 +2,8 @@
 
 This CLI drives the engine-based runtime (ONNX/OpenCV/OpenVINO/TensorRT/
 CoreML/CANN) through ``InferenceEngine`` and decodes outputs with
-``StreamInferencePipeline``. Tracking and temporal filtering reuse the same
-building blocks as ``predict --tracker --pose-filter``.
+``StreamInferencePipeline``. Tracking reuses the same building blocks as
+``predict --tracker``.
 """
 
 import argparse
@@ -53,8 +53,7 @@ _INFER_FILE_KEYS = frozenset({
     "source", "conf", "iou", "agnostic_nms", "detector_conf",
     "detector_box_format", "detector_coord_mode", "detector_preprocess_mode",
     "schema", "show_boxes", "show_labels", "show_keypoints", "show_skeletons",
-    "line_width", "point_radius", "tracker", "pose_filter",
-    "filter_window", "filter_polyorder", "filter_confidence", "filter_max_gap",
+    "line_width", "point_radius", "tracker",
     "output", "records", "show", "max_frames",
 })
 _DATA_DESCRIPTION_KEYS = frozenset({
@@ -168,7 +167,7 @@ def _make_argument_parser() -> argparse.ArgumentParser:
                         help="Track detections with this AnimalPoseTracker algorithm")
     # The tracker's own knobs, generated from the dataclass: a new field appears here
     # without a second list to keep in sync. --tracker alone keeps every default.
-    from animalposetracker.tracking.config import TrackerConfig as _TrackerConfig
+    from animalposetracker.inference.tracking.config import TrackerConfig as _TrackerConfig
 
     for _item in dataclasses.fields(_TrackerConfig):
         _name = _item.name
@@ -182,15 +181,6 @@ def _make_argument_parser() -> argparse.ArgumentParser:
                                 default=None)
         elif _value_type in (int, float, str):
             parser.add_argument(_flag, dest=f"track_{_name}", type=_value_type, default=None)
-    parser.add_argument("--pose-filter", dest="pose_filter",
-                        choices=("none", "median", "savgol"), default="none",
-                        help="Smooth tracked records after the stream ends")
-    parser.add_argument("--filter-window", type=int, help="Temporal filter window length")
-    parser.add_argument("--filter-polyorder", type=int, help="Savitzky-Golay polynomial order")
-    parser.add_argument("--filter-confidence", type=float,
-                        help="Keypoint confidence threshold for temporal filtering")
-    parser.add_argument("--filter-max-gap", type=int,
-                        help="Maximum missing-frame gap to interpolate when filtering")
     parser.add_argument("--agnostic-nms", dest="agnostic_nms", action="store_true",
                         help="Use class-agnostic NMS")
     parser.add_argument("--class-aware-nms", dest="agnostic_nms", action="store_false",
@@ -208,8 +198,6 @@ def _make_argument_parser() -> argparse.ArgumentParser:
                         help="Rendered bounding box and skeleton line width")
     parser.add_argument("--point-radius", dest="point_radius", type=int, default=4,
                         help="Rendered keypoint radius")
-    parser.add_argument("--kpt-radius", dest="point_radius", type=int, default=4,
-                        help="deprecated alias of --point-radius")
     parser.set_defaults(show_boxes=True, show_labels=True, show_keypoints=True, show_skeletons=False)
     parser.add_argument("--show", action="store_true",
                         help="Display the rendered stream in a window")
@@ -381,7 +369,7 @@ def run(argv=None) -> int:
         input_mode = "topdown"
     tracker_config = None
     if args.tracker:
-        from animalposetracker.tracking.config import TrackerConfig
+        from animalposetracker.inference.tracking.config import TrackerConfig
 
         overrides = {}
         for item in dataclasses.fields(TrackerConfig):
@@ -428,8 +416,6 @@ def run(argv=None) -> int:
             raise RuntimeError(f"Could not create output video {output_path}")
 
     tracking_desc = str(args.tracker) if args.tracker else "off"
-    if args.tracker and args.pose_filter != "none":
-        tracking_desc += f" + {args.pose_filter} filter"
     _print_infer_banner([
         ("Poser weights", str(weights_path)),
         ("Engine", f"{_ENGINE_NAMES[engine_key]} ({args.bits}, {args.device})"),
@@ -523,28 +509,12 @@ def run(argv=None) -> int:
         frame_progress.close()
 
     if args.records:
-        payload = records
-        if args.pose_filter != "none":
-            if not args.tracker:
-                raise ValueError("--pose-filter requires --tracker so records carry track IDs")
-            from animalposetracker.postprocessing.workflows import filter_tracked_video_records
-
-            payload = filter_tracked_video_records(
-                records,
-                method=args.pose_filter,
-                window_length=args.filter_window or 5,
-                polyorder=args.filter_polyorder or 2,
-                confidence_threshold=(
-                    0.25 if args.filter_confidence is None else args.filter_confidence
-                ),
-                max_gap=0 if args.filter_max_gap is None else args.filter_max_gap,
-            )
         records_path = Path(args.records).expanduser().resolve()
         records_path.parent.mkdir(parents=True, exist_ok=True)
         # One JSON object per line: the records are a stream that grows as the stream runs,
         # so a partial file stays readable and a reader can follow it live.
         with records_path.open("w", encoding="utf-8") as handle:
-            for record in payload:
+            for record in records:
                 handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     elapsed = max(time.time() - started_at, 1e-6)

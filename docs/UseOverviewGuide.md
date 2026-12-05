@@ -22,7 +22,7 @@ various behaviours. It manages multiple projects; each project is identified by 
 worker and the creation date, and it lives in a directory that holds four configuration
 files plus everything the stages write.
 
-A project does not depend on a particular model. The same `hand_0_camA-2d-unfiltered.csv`, the same
+A project does not depend on a particular model. The same `analysis/pose2d/unfiltered/hand_0_camA.csv`, the same
 tracking records and the same 3D stage serve both model families, so switching the model
 changes one configuration key rather than the workflow.
 
@@ -108,7 +108,7 @@ desktop applications; step 8 needs a calibrated camera rig.
 | 2 | Label boxes, classes, keypoints and skeleton | `animalpose-annotator` |
 | 3 | Train | `animalpose-cli train` |
 | 4 | Validate on the validation split | `animalpose-cli val` |
-| 5 | Predict on images, videos or the test split | `animalpose-cli pose2d` |
+| 5 | Predict on the project's videos (`predict` handles images and dataset splits) | `animalpose-cli pose2d` |
 | 6 | Export to a deployment format | `animalpose-cli export` |
 | 7 | Run an exported artifact live | `animalpose-cli infer` |
 | 8 | Calibrate, triangulate, render 3D | `calibrate` / `pose3d` / `render-3d` |
@@ -187,10 +187,10 @@ inferencer runs an exported artifact on a camera, a video or a stream.
 animalpose-cli --help
 animalpose-cli create --dataset trimouse --workspace projects --name demo --worker me \
     --model AnimalRTPose --scale N --date demo
-animalpose-cli train --config projects/demo-me-AnimalRTPose-N-demo/configs/runtime.yaml
+animalpose-cli train --config projects/demo-me-AnimalRTPose-N-demo/configs/build.yaml
 ```
 
-Every command takes `--help`. Command-line values override `configs/runtime.yaml` and are
+Every command takes `--help`. Command-line values override `configs/build.yaml` and are
 recorded there, so the next run starts from what this one used; run-level keys (`--project`,
 `--name`, `--exist-ok`, `--device`) are never written back.
 

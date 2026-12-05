@@ -251,7 +251,7 @@ class BuildSessionTests(unittest.TestCase):
                 "outputs": ["simcc_x", "simcc_y"],
             })
 
-        self.assertIn("predict", str(raised.exception))
+        self.assertIn("pose2d", str(raised.exception))
         # The refusal names the unlock, so the message is also the documentation
         # for the two-stage stream.
         self.assertIn("--detector-weights", str(raised.exception))
@@ -413,7 +413,7 @@ class ValidationTests(unittest.TestCase):
         config, weights = self._pair(DATASET_STYLE, {"head": "SimCCHead", "kpt_shape": [4, 3]})
         report = validate_inference_selection(config, weights)
 
-        self.assertIn("predict", " ".join(report.errors))
+        self.assertIn("pose2d", " ".join(report.errors))
         self.assertTrue(report.config_ok)
         self.assertFalse(report.weights_ok)
 
@@ -421,7 +421,7 @@ class ValidationTests(unittest.TestCase):
         config, weights = self._pair(DATASET_STYLE, {"outputs": ["simcc_x", "simcc_y"]})
         report = validate_inference_selection(config, weights)
 
-        self.assertIn("predict", " ".join(report.errors))
+        self.assertIn("pose2d", " ".join(report.errors))
 
     def test_a_simcc_artifact_passes_once_a_detector_is_on_hand(self):
         # The detector is the missing half: the same artifact refused a moment ago is a
