@@ -20,7 +20,7 @@ names:
   1: mus2
 skeleton: [[0, 1], [0, 2], [3, 4], [4, 5]]
 flip_idx: [0, 1, 4, 5, 2, 3, 6, 7, 8, 9, 10, 11]
-kpt_oks_sigmas: [0.026, 0.025, 0.025, 0.035]
+kpt_oks_sigmas: [0.026, 0.025, 0.025, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035]
 ```
 
 | Key | Required | Meaning |
@@ -29,8 +29,9 @@ kpt_oks_sigmas: [0.026, 0.025, 0.025, 0.035]
 | `train` / `val` / `test` | yes | split folders, relative to `path` |
 | `kpt_shape` | yes | keypoint count and channels |
 | `names` | yes | class index → name; the count is the class count |
-| `skeleton` | recommended | keypoint pairs to draw and evaluate |
-| `flip_idx` | recommended | left/right pairs, for flip augmentation |
+| `keypoint_names` | recommended | ordered list of keypoint names (`len == kpt_shape[0]`) |
+| `skeleton` | recommended | keypoint index pairs used for drawing |
+| `flip_idx` | recommended | left/right index pairs for horizontal flip augmentation |
 | `kpt_oks_sigmas` | recommended | per-keypoint tolerance for AP |
 | `annotation_format` | optional | `auto` (default), `coco`, `yolo`. `create` resolves `auto` from the root (an `annotations/*.json` means `coco`) and writes the answer in; the loader accepts all three and falls back to `coco` when the key is missing |
 

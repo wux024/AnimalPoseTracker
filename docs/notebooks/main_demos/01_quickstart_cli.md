@@ -23,7 +23,7 @@ cd projects/demo-me-AnimalRTPose-N-demo
 ```
 
 The descriptor sets 12 keypoints and three classes (`mus1`, `mus2`, `mus3`). The project
-directory holds `project.yaml` plus `configs/{dataset,model,runtime}.yaml`; the annotation
+directory holds `project.yaml` plus `configs/{dataset,model,engine}.yaml`; the annotation
 format (COCO JSON or YOLO TXT) is detected from the dataset root.
 
 ### 2. Check that the project sees the data
@@ -54,15 +54,15 @@ animalpose-cli val --config configs/engine.yaml --weights build/train/weights/be
 `build/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
 dataset descriptor, so numbers are comparable across runs on the same data.
 
-### 5. Predict on new material
+### 5. Predict on images or the test split
 
 ```bash
-animalpose-cli pose2d --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --source videos/ --conf 0.25
+animalpose-cli predict --config configs/engine.yaml --split test --conf 0.25
+# or predict on an image file, folder, or glob:
+animalpose-cli predict --config configs/engine.yaml --source images/ --conf 0.25
 ```
 
-`analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv` records the keypoints per frame; the rendered video is
-written beside it. Without `--source`, the worker predicts the configured `test` split.
+`predict` loads `build/train/weights/best.pt` and writes `build/predict/coco.json` along with rendered drawings in `build/predict/images/`. (Video prediction uses `pose2d` in `--analysis` projects or `infer` on an exported artifact.)
 
 ### 6. Export
 

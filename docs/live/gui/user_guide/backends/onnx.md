@@ -1,26 +1,25 @@
 # ONNX engine
 
-Runs `.onnx` artifacts through the ONNX runtime.
+Runs `.onnx` artifacts through ONNX Runtime.
 
 ## Artifact
 
 | Property | Value |
 |---|---|
 | Format | `.onnx` |
-| Install | `pip install onnxruntime (CPU) or onnxruntime-gpu` |
-| Devices | CPU, CUDA GPU, some NPUs |
+| Install | `pip install -e ".[onnx-cpu]"` (`onnxruntime`) or `pip install -e ".[onnx-gpu]"` (`onnxruntime-gpu`) |
+| Devices | CPU, CUDA GPU, TensorRT EP, Intel/AMD GPU, Metal, Ascend NPU (provider-dependent) |
 
 ## When to use it
 
-Pick this engine when the deployment machine is CPU and the
-artifact was exported for it. The engine is implied by the artifact's extension;
-`--engine` overrides the choice when a format has several runtimes.
+Pick this engine when deploying broadly across CPUs or GPUs with an `.onnx` artifact. The engine is implied by the artifact's extension;
+`--engine onnx` overrides the choice when a format has several runtimes.
 
 ## Limits
 
-- providers: CPUExecutionProvider, CUDAExecutionProvider
+- providers are filtered from `onnxruntime.get_available_providers()` for the selected device (e.g., `CPUExecutionProvider`, `CUDAExecutionProvider`, `TensorrtExecutionProvider`)
 - dynamic shapes follow the exported axes
-- INT8 needs a quantised artifact, not just the runtime
+- INT8 requires a quantized artifact, not just the runtime
 
 ## Checks
 

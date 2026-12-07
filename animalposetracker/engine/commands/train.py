@@ -334,27 +334,6 @@ def _parse_int_list(value: str) -> List[int]:
     except ValueError as exc:
         raise argparse.ArgumentTypeError("use comma-separated integers") from exc
 
-_CLI_ALIASES = {
-    "batch_size": ("--batch",),
-    "image_size": ("--imgsz",),
-    "num_workers": ("--workers",),
-    "time_hours": ("--time",),
-    "learning_rate": ("--lr0",),
-    "final_lr_factor": ("--lrf",),
-    "cosine_schedule": ("--cos-lr",),
-    "nominal_batch_size": ("--nbs",),
-    "validation_batch_size": ("--val-batch",),
-    "validation_confidence": ("--conf",),
-    "validation_iou": ("--iou",),
-    "max_detections": ("--max-det",),
-    "early_stopping_patience": ("--patience",),
-    "box_loss_weight": ("--box",),
-    "class_loss_weight": ("--cls",),
-    "distribution_loss_weight": ("--dfl",),
-    "keypoint_loss_weight": ("--pose",),
-    "visibility_loss_weight": ("--kobj",),
-    "scale": ("--augment-scale",),
-}
 
 # Field name -> canonical key, only where the two spellings differ.
 _CLI_FIELD_TO_CANONICAL = {
@@ -394,8 +373,8 @@ _CLI_SPECIAL_TYPES = {
 }
 
 
-def _add_bool_options(parser: argparse.ArgumentParser, flags, dest: str, deprecated_for: str = None) -> None:
-    help_text = f"deprecated alias of {deprecated_for}" if deprecated_for else None
+def _add_bool_options(parser: argparse.ArgumentParser, flags, dest: str) -> None:
+    help_text = None
     for flag in flags:
         # A bare switch: the flag is on, `--no-` turns it off, and leaving both out keeps the
         # value unresolved so the config file still decides. Accepting `--flag true` as well
@@ -475,10 +454,6 @@ def _make_argument_parser() -> argparse.ArgumentParser:
         prog="animalpose-cli train",
         description="Train a pose model with AnimalPoseTracker's PyTorch training engine.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
-        epilog=(
-            "Short spellings (--batch, --imgsz, --lr0, ...) remain accepted as "
-            "deprecated aliases; the full names are canonical."
-        ),
     )
     parser.add_argument(
         "--config",
@@ -486,7 +461,7 @@ def _make_argument_parser() -> argparse.ArgumentParser:
         help="Project directory or its project.yaml.",
     )
     parser.add_argument(
-        "--resume", "--resume-from", dest="resume",
+        "--resume", dest="resume",
         help="Resume from an AnimalPoseTracker full training checkpoint.",
     )
     parser.add_argument(
@@ -501,7 +476,7 @@ def _make_argument_parser() -> argparse.ArgumentParser:
         help="Dataset split evaluated by --validate-only (default: val).",
     )
     parser.add_argument("--weights", help="Checkpoint or weights-only file used by --validate-only.")
-    parser.add_argument("--output-dir", "--save-dir", dest="output_dir")
+    parser.add_argument("--output-dir", dest="output_dir")
     parser.add_argument("--json", action="store_true", help="Emit JSON-lines events on stdout.")
     parser.add_argument("--project", default=argparse.SUPPRESS, help="Run output root (project setting).")
     parser.add_argument("--name", default=argparse.SUPPRESS, help="Run name.")
@@ -513,19 +488,11 @@ def _make_argument_parser() -> argparse.ArgumentParser:
         if name in _CLI_INTERNAL_FIELDS or name in {"cache", "pretrained_weights"}:
             continue
         primary = f"--{name.replace('_', '-')}"
-        aliases = _CLI_ALIASES.get(name, ())
         value_type = _CLI_SPECIAL_TYPES.get(name, type(item.default))
         if value_type is bool:
             _add_bool_options(parser, (primary,), name)
-            for alias in aliases:
-                _add_bool_options(parser, (alias,), name, deprecated_for=primary)
         else:
             parser.add_argument(primary, dest=name, type=value_type, default=argparse.SUPPRESS)
-            for alias in aliases:
-                parser.add_argument(
-                    alias, dest=name, type=value_type, default=argparse.SUPPRESS,
-                    help=f"deprecated alias of {primary}",
-                )
 
     parser.add_argument("--cache", nargs="?", const="ram", type=_parse_cache_value,
                         default=argparse.SUPPRESS,

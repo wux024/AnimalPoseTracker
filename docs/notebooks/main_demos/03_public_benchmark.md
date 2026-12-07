@@ -59,7 +59,7 @@ animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt --output-dir build/val-bench
 ```
 
-`metrics.json` carries `coco/AP`, `coco/AR`, PCK, AUC and EPE with the per-keypoint
+`metrics.json` carries `COCO/AP` (or `YOLO/AP`), `COCO/AR`, `PCK`, `AUC`, and `EPE` with the per-keypoint
 breakdown. AP is the headline number to line up with the table.
 
 ### 5. Read it against the published row

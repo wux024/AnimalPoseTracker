@@ -1,44 +1,34 @@
 # The records file
 
-Every inference run writes `build/inference/records.json`. It is the run's result: the video
-is a rendering of it, not the other way round.
+Every `animalpose-inferencer` run writes `build/inference/records.json` (and `animalpose-cli infer --records <path>` writes the same format). It is the run's structured result: the video
+is a rendering of it, not the other way around.
 
 ## Schema
 
+The file uses **JSON Lines (NDJSON)** — one JSON object per frame, separated by newlines:
+
 ```json
-[
-  {
-    "frame": 0,
-    "predictions": [
-      {
-        "class": 0,
-        "score": 0.93,
-        "box": [120.0, 88.0, 310.0, 260.0],
-        "track_id": 1,
-        "keypoints": [[210.0, 150.0, 0.91], [214.0, 132.0, 0.88]]
-      }
-    ]
-  }
-]
+{"frame": 0, "predictions": [{"bbox_xyxy": [120.0, 88.0, 310.0, 260.0], "score": 0.93, "class_id": 0, "class_name": "mouse", "keypoints": [[210.0, 150.0, 0.91], [214.0, 132.0, 0.88]], "track_id": 1, "age": 1, "hits": 1, "is_confirmed": true, "embedding": null}]}
 ```
 
 | Field | Meaning |
 |---|---|
-| `frame` | frame index in the source, starting at 0 |
-| `predictions` | one entry per instance in that frame |
-| `class` | class index into the configured `names` |
+| `frame` | 0-based frame index in the source |
+| `predictions` | one dictionary per detected instance in that frame (`[]` when none) |
+| `bbox_xyxy` | `[x1, y1, x2, y2]` in source pixels, or `null` |
 | `score` | detection confidence |
-| `box` | `[x1, y1, x2, y2]` in source pixels |
-| `track_id` | present only when tracking was on; stable while the track survives |
-| `keypoints` | `[[x, y, score], ...]`, one per configured keypoint |
+| `class_id` | 0-based class index into the configured `names` |
+| `class_name` | class label string |
+| `keypoints` | `[[x, y, conf], ...]` (or `[[x, y], ...]` if unscored), one entry per configured keypoint |
+| `track_id`, `age`, `hits`, `is_confirmed`, `embedding` | present only when tracking is enabled (`embedding` is an L2-normalized vector when ReID is active, otherwise `null`) |
 
-## Tracking ids
+## Tracking IDs
 
 `track_id` is assigned by the tracker, not the model. Two consequences:
 
-- a track that is lost and re-acquired gets a new id, so the same animal can appear twice in a
+- a track that is lost and reacquired gets a new ID, so the same animal can appear under multiple IDs in a
   long sequence;
-- replaying the records with another tracker renumbers them — the ids mean nothing outside the
+- replaying the records with another tracker renumbers them — the IDs mean nothing outside the
   run that produced them.
 
 ## Reading records
@@ -46,19 +36,15 @@ is a rendering of it, not the other way round.
 ```python
 import json
 
-with open("build/inference/records.json") as handle:
+with open("build/inference/records.json", encoding="utf-8") as handle:
     records = [json.loads(line) for line in handle if line.strip()]
 for entry in records:
     for instance in entry["predictions"]:
         points = instance["keypoints"]
 ```
 
-The file is one JSON object per line, in the order the frames arrived: a run that is still going
-leaves a readable file behind, and a reader can follow it live.
+Because each line is an independent JSON object in frame order, an interrupted run leaves every completed frame readable and another process can tail the file live.
 
-The shape is the same one `predict` writes for `analysis/pose2d/unfiltered/hand_0_camA.csv`, which is why the tracking stages can read either: they take records, not frames.
+## Replaying and offline filtering
 
-## Smoothing the records
-
-The records are plain data, so smoothing is a separate pass: write them out, then run
-`filter-2d` on the table. Nothing in the run overwrites `records.json`.
+Tracking records can be replayed with another tracker via `animalposetracker.inference.workflows.track_frame_predictions` without re-running inference. Offline temporal smoothing (`animalpose-cli filter-2d` and `filter-3d`) operates on the CSV tables written by `pose2d` and `pose3d` (`analysis/pose2d/unfiltered/<clip>_<cam>.csv`), leaving live `records.json` untouched.

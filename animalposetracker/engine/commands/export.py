@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import torch
+from tqdm import tqdm
 
 from animalposetracker.engine.nn.head import SimCCHead, YOLOPoseHead
 from animalposetracker.artifacts import EXPORT_FORMATS
@@ -157,12 +158,18 @@ def _quantize_onnx(source: Path, calibration_images, image_size: int) -> Path:
             self._index = 0
             self._width = width
             self._height = height
+            # onnxruntime drives this reader itself, so the bar lives in here: it is the
+            # only place that sees one image at a time.
+            self._bar = tqdm(total=len(self._paths), desc="calibrate int8",
+                             unit="image", dynamic_ncols=True)
 
         def get_next(self):
             if self._index >= len(self._paths):
+                self._bar.close()
                 return None
             path = self._paths[self._index]
             self._index += 1
+            self._bar.update(1)
             return {"images": calibrated_tensor(path, self._width, self._height)}
 
     target = source.with_name(f"{source.stem}_int8{source.suffix}")

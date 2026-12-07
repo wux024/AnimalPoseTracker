@@ -60,8 +60,8 @@ row:
 2. run `infer` on a recorded clip long enough to average out start-up;
 3. read the per-frame time from the run's output.
 
-Expect differences from the table in the tens of percent: driver versions, clock behaviour and
-thermal state all move the number. The table is an order-of-magnitude guide, not a contract.
+Expect differences from the table in the tens of percent: driver versions, clock behavior, and
+thermal state all affect the measurement. The table is an order-of-magnitude guide, not a contract.
 
 ## What the numbers do not cover
 

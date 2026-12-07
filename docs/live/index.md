@@ -9,11 +9,11 @@ The deployment-side counterpart of `predict`:
 
 | | `predict` | `infer` |
 |---|---|---|
-| input | a project and a checkpoint | an exported artifact |
+| input | a project and a checkpoint (`.pt`) | an exported artifact |
 | needs PyTorch | yes | no |
 | needs a project | yes | no |
-| sources | images, folders, splits | camera, video, stream |
-| output | `analysis/pose2d/unfiltered/hand_0_camA.csv` + renders | `records.json` + renders |
+| sources | images, folders, dataset splits | camera, video, stream URL |
+| output | `build/predict/coco.json` + `images/` | `--records` JSONL + `--output` video |
 
 `infer` refuses `.pt` checkpoints — export first. That keeps the deployment path free of the
 training stack, which is what makes an artifact portable.
@@ -41,7 +41,7 @@ animalpose-cli infer --write-template -             # prints it
 ```
 
 The template is the whole surface: poser weights, engine and device, source, thresholds,
-drawing, tracking and filtering, plus the class/keypoint description (`names` / `kpt_shape` /
+drawing, and tracking, plus the class/keypoint description (`names` / `kpt_shape` /
 `skeleton`) that decodes the output tensor.
 
 ```bash
@@ -69,32 +69,32 @@ animalpose-cli infer --config infer.yaml --detector-weights detector.onnx
 Without the flag, the inferencer refuses the artifact and names the flag. With it, the stream
 becomes: detector → box → crop → ViT → points mapped back to the frame.
 
-The detector is any artifact that emits boxes; `DetectorBoxProvider` adapts it to the
-`boxes_for_image` interface the pipeline expects.
+The detector is an ONNX artifact that emits boxes; `OnnxDetectorAdapter` implements the
+`DetectorProvider.predict_boxes` interface the stream pipeline expects.
 
-## Records, tracking and filtering
+## Records and tracking
 
-Every run writes `build/inference/records.json`, in the `[{frame, predictions}, ...]` shape,
-with a `track_id` on every detection when tracking was on.
+Passing `--records <path>` (or setting `records:` in the YAML) writes per-frame JSON-lines (`{"frame": ..., "predictions": [...]}` — one object per line),
+with `track_id`, `age`, `hits`, `is_confirmed`, and `embedding` on each detection when tracking is enabled (`animalpose-inferencer` always writes `build/inference/records.json`).
 
-- **tracking** — `--tracker` with the same six algorithms `predict` accepts; boxes and trails
-  are coloured by identity, and `--trail-length N` draws the last N box centres per track.
+- **tracking** — `--tracker` selects among six algorithms (`bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`); boxes and trails
+  are colored by identity, and `--trail-length N` draws the last `N` box centers per track.
 
 ### Appearance re-identification
 
-BoT-SORT and Deep OC-SORT can take a second pass over the pairs motion alone could not
+`botsort`, `deepocsort`, and `tracktrack` can take a second pass over pairs that motion alone could not
 match, comparing appearance instead of position:
 
 ```bash
 animalpose-cli infer ... --tracker botsort --track-with-reid --track-model yolo26s-reid.onnx
 ```
 
-`--track-model` is a path to an ONNX model that maps one crop to one vector; the two
-backbones in `tools/reid_export.py` (`dinov2_*`, `resnet50`, `convnext_tiny`) can be
+`--track-model` is a path to an ONNX model that maps one crop to one vector; the four
+backbones in `tools/reid_export.py` (`dinov2_vits14`, `dinov2_vitb14`, `resnet50`, `convnext_tiny`) can be
 wrapped into that shape, and a purpose-trained ReID model exports the same way.
 `--track-proximity-thresh` (default 0.5) gates a pair on box IoU before appearance is
 consulted, and `--track-appearance-thresh` (default 0.8) gates it on cosine similarity.
-A tracker with `with_reid` but no model is rejected at construction.
+A tracker with `--track-with-reid` but no model is rejected at construction.
 
 Widening NMS (`--iou 0.9`) is not a substitute: two peaks on one animal both survive, and
 the appearance pass then adopts the spurious one, so the box count grows. Keep `--iou` at
@@ -114,7 +114,7 @@ shows the same engine timings. Details in
 | TensorRT | `.engine` | NVIDIA GPU |
 | CoreML | `.mlpackage` | Apple silicon, macOS |
 | CANN | `.om` | Huawei Ascend |
-| OpenCV DNN | `.onnx`, `.pb` | CPU, optionally GPU |
+| OpenCV DNN | `.onnx`, `.xml` + `.bin`, `.om` | CPU (GPU/NPU with matching OpenCV build) |
 
 ## Failure modes
 

@@ -33,48 +33,41 @@ animalpose-cli infer --poser-weights build/export/best.onnx \
     --source 0 --max-frames 30 --records smoke.json
 ```
 
-## Tracking and filtering live
+## Tracking live
 
 ```bash
 animalpose-cli infer --poser-weights build/export/best.onnx --source 0 \
-    --tracker bytetrack --records live.json
+    --tracker bytetrack --records live.jsonl
 ```
 
 Tracking attaches a `track_id` per detection while the stream runs. Boxes and trails are
-coloured by identity, so one animal keeps one colour. `--trail-length N` draws the last N
-box centres of each tracked identity as a trail under the box (`0`, the default, draws
-nothing; the flag needs `--tracker`). The run writes raw records and nothing else:
-
-```bash
-animalpose-cli infer --poser-weights build/export/best.onnx --source 0 \
-    --tracker bytetrack --records live.json
-```
+colored by identity, so one animal keeps one color. `--trail-length N` draws the last `N`
+box centers of each tracked identity as a trail under the box (`0`, the default, draws
+nothing; the flag requires `--tracker`).
 
 Smoothing belongs to the offline tables (`filter-2d`), which read a CSV written by `pose2d`;
 the live engine does not filter its own output.
 
 ## Stage timings
 
-The pipeline times preprocess, inference and postprocess itself for every frame, and `infer`
+The pipeline times preprocess, inference, and postprocess itself for every frame, and `infer`
 prints the per-stage averages plus total and FPS at the end of a run:
 
 ```text
 Stage averages: preprocess 1.234 ms | inference 5.678 ms | postprocess 0.901 ms | total 7.813 ms (128.0 fps)
 ```
 
-Before timing starts the pipeline warms up — a few dummy forwards plus detector and NMS
+Before timing starts, the pipeline warms up — a few dummy forwards plus detector and NMS
 passes — so the first real frame does not pay CUDA context and kernel-compile costs. Warmup
 runs never enter the averages. The GUI's overlay shows the same engine timings.
 
 ## The records file
 
-`--records` writes one JSON list: `[{"frame": N, "predictions": [...]}, ...]`, each
-prediction carrying keypoints, a score, and a `track_id` when tracking is on. This is the
-same record schema `predict` writes, so live captures feed the same filtering and 3D stages
-as offline runs.
+`--records` writes **JSON Lines (NDJSON)**: one `{"frame": N, "predictions": [...]}` object per line, where each
+prediction carries `bbox_xyxy`, `score`, `class_id`, `class_name`, `keypoints`, and — when tracking is enabled — `track_id`, `age`, `hits`, `is_confirmed`, and `embedding`. Live records can be replayed with another tracker (`track_frame_predictions`) or triangulated in Python (`triangulate_multiview_predictions`).
 
 Rendering is independent of recording: `--output live.mp4` writes the rendered stream,
-`--show` pops a window (press `q` to quit), and both work with or without `--records`.
+`--show` opens a preview window (press `q` to quit), and both work with or without `--records`.
 
 ## The two-stage stream
 

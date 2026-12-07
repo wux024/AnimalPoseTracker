@@ -11,7 +11,7 @@ Six engines are supported. Only the one you deploy with has to be installed.
 | TensorRT | `.engine` | TensorRT Python API | NVIDIA GPU | fastest on NVIDIA, export is device-specific |
 | CoreML | `.mlpackage` | `coremltools` | Apple silicon, macOS | export needs a Mac |
 | CANN | `.om` | Ascend toolkit | Huawei Ascend | vendor toolchain |
-| OpenCV DNN | `.onnx`, `.pb` | nothing | CPU (GPU with a custom build) | always available, slowest |
+| OpenCV DNN | `.onnx`, `.xml` + `.bin`, `.om` | nothing (included) | CPU (GPU/NPU with matching OpenCV build) | always available, slowest |
 
 ## Choosing an engine
 
@@ -35,7 +35,7 @@ Two places:
 
 ## Two-stage artifacts
 
-A SimCC artifact (AnimalViTPose) runs through the same engines, but needs a detector:
+A SimCC artifact (AnimalViTPose) runs through the same engines, but needs an ONNX detector (via `--detector-weights` on the CLI or **Mode: Two-stage** + **Select Detector** in `animalpose-inferencer`):
 
 ```bash
 animalpose-cli infer --config infer.yaml --detector-weights detector.onnx

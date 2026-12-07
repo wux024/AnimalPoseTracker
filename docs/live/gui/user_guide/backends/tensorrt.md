@@ -7,20 +7,20 @@ Runs `.engine` artifacts through the TensorRT runtime.
 | Property | Value |
 |---|---|
 | Format | `.engine` |
-| Install | `pip install TensorRT Python API + CUDA` |
-| Devices | NVIDIA GPU |
+| Install | TensorRT Python API + CUDA (from NVIDIA) |
+| Devices | NVIDIA GPU (`NVIDIA GPU TensorRT`) |
 
 ## When to use it
 
-Pick this engine when the deployment machine is nvidia gpu and the
-artifact was exported for it. The engine is implied by the artifact's extension;
-`--engine` overrides the choice when a format has several runtimes.
+Pick this engine when deploying on an NVIDIA GPU where minimum latency matters and the
+artifact was built for that card. The engine is implied by the `.engine` extension;
+`--engine tensorrt` overrides the choice when a format has several runtimes.
 
 ## Limits
 
-- the engine is built for one GPU architecture
-- building is slow; the artifact is not portable across cards
-- FP16 is the usual choice; INT8 needs calibration
+- the engine is built for one GPU architecture and TensorRT version
+- building is slow; the artifact is not portable across GPUs
+- FP16 is the usual choice; INT8 requires calibration
 
 ## Checks
 

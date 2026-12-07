@@ -13,41 +13,45 @@ project.load_project_config("projects/demo-user-AnimalRTPose-N-20261203/project.
 project.print_project_info()
 ```
 
-`load_project_config` reads `project.yaml` and its three `configs/` companions; the object
-then carries the dataset description, the model family and the runtime settings.
+`load_project_config` reads `project.yaml` and its `configs/` companions (`dataset.yaml`, `model.yaml`, `engine.yaml`, and `analysis.yaml` when present); the object
+then carries the dataset description, the model family, and the runtime settings.
 
 ## Creating one
 
 ```python
 project = AnimalPoseTrackerProject()
-project.local_path = "projects/demo"
-project.create_analysis_project()
-project.enable_analysis()
+project.local_path = "projects"
+project.create_model_only_project()   # or project.create_analysis_project()
+project.enable_analysis()             # upgrades a custom model-only project in place
 ```
 
-`create_analysis_project` writes `configs/dataset.yaml` and `configs/engine.yaml`;
-`enable_analysis` adds the multi-camera configuration and an empty `configs/cameras.yaml`.
+`create_model_only_project` writes `project.yaml` and `configs/{dataset,model,engine}.yaml`;
+`enable_analysis` (or calling `create_analysis_project` directly) adds `configs/analysis.yaml`, an empty `configs/cameras.yaml`, `sources/`, and `analysis/`.
 
 ## Training and validating
 
 ```python
-project.train()       # blocks; writes build/train/
-project.evaluate()    # writes build/val/metrics.json
+project.train()
+project.process.wait()        # launches a subprocess; writes build/train/
+
+project.evaluate()
+project.process.wait()        # writes build/val/metrics.json
+
 project.resume("build/train/weights/last.pt")
+project.process.wait()
 ```
 
-These shell out to the same engine the CLI drives, so the console output and the files
-under `build/` and `analysis/` are identical.
+These launch the same worker commands the CLI drives, so the console output and the files
+under `build/` are identical.
 
-## Predicting
+## Predicting on images or splits
 
 ```python
-output = project.predict(inference_source="sources/videos")
+output = project.predict(source="datasets/images/test")   # or split="test"
+project.process.wait()
 ```
 
-Returns `analysis/pose2d`, holding one table per clip and camera (`analysis/pose2d/unfiltered/hand_0_camA.csv`).
-Tracking and smoothing are no longer part of prediction; call the stages below when you
-need them.
+Returns `build/predict`, holding `coco.json` and rendered drawings in `images/`. For project videos (`analysis/pose2d/`), call the `pose2d` stage below.
 
 ## Any stage, directly
 
@@ -60,11 +64,11 @@ from animalposetracker.analysis.commands.pose3d import run as pose3d
 from animalposetracker.analysis.pose3d.angles_cli import run as angles
 from animalposetracker.analysis.commands.render import run as render
 
-pose2d(["--config", "configs/engine.yaml", "--clips", "hand_0", "--render-2d"])
-filters("2d", ["--config", "configs/engine.yaml", "--method", "savgol", "--window", "5"])
-pose3d(["--config", "configs/engine.yaml", "--render-3d"])   # smoothed input follows common.filtered_2d
-angles(["--config", "configs/engine.yaml"])
-render("3d", ["--config", "configs/engine.yaml", "--clips", "hand_0"])
+pose2d(["--config", "configs/analysis.yaml", "--clips", "hand_0", "--render-2d"])
+filters("2d", ["--config", "configs/analysis.yaml", "--method", "savgol", "--window", "5"])
+pose3d(["--config", "configs/analysis.yaml", "--render-3d"])   # smoothed input follows common.filtered_2d
+angles(["--config", "configs/analysis.yaml"])
+render("3d", ["--config", "configs/analysis.yaml", "--clips", "hand_0"])
 ```
 
 ## Triangulating in memory
@@ -72,7 +76,7 @@ render("3d", ["--config", "configs/engine.yaml", "--clips", "hand_0"])
 For a one-off check that does not need the project layout:
 
 ```python
-from animalposetracker.inference.workflows import triangulate_multiview_predictions
+from animalposetracker.analysis.pose3d.bridge import triangulate_multiview_predictions
 
 result = triangulate_multiview_predictions(
     predictions_by_camera={"left": left_records, "right": right_records},
@@ -80,5 +84,5 @@ result = triangulate_multiview_predictions(
 )
 ```
 
-This is the function the `pose3d` command wraps; it takes already-loaded records and
+This is the bridge helper wrapped by `project.triangulate(...)`; it takes already-loaded records and
 calibrations rather than paths.

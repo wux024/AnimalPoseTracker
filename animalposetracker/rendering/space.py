@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
+from tqdm import tqdm
 
 #: Colours handed out per instance, in BGR (OpenCV writes them straight into the frame).
 INSTANCE_COLORS = (
@@ -143,7 +144,8 @@ def render_space(
     writer = None
     written = 0
     try:
-        for step, instances in enumerate(collected):
+        for step, instances in enumerate(tqdm(
+                collected, desc="render-3d", unit="frame", dynamic_ncols=True)):
             if step % int(stride):
                 continue
             plotter.clear()

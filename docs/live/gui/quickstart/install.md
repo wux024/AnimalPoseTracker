@@ -34,6 +34,5 @@ disagrees with the configuration.
 animalpose-inferencer
 ```
 
-Pick the configuration file and the poser weights; the engine and device lists fill in from what
-the runtime reports. If the weights are a SimCC artifact, the window refuses it — two-stage
-inference belongs to `animalpose-cli infer --detector-weights`.
+Pick the configuration file (**Select Configure**) and poser weights (**Select Poser**); the engine and device lists populate from what
+the runtime supports. For a SimCC artifact (`AnimalViTPose`), toggle **Mode: Two-stage** and also pick an ONNX detector via **Select Detector** (or use `animalpose-cli infer --detector-weights` from the terminal).

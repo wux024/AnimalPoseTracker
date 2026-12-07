@@ -22,9 +22,9 @@ per-instance keypoints and scores. Smoothing is a separate step that writes a si
 
 ## Trackers
 
-Six trackers ship, all reading the same records:
+Six trackers ship for live stream inference (`animalpose-cli infer --tracker <name>`) and Python post-processing (`animalposetracker.inference.workflows.track_frame_predictions`):
 
-| Tracker | Behaviour | When it helps |
+| Tracker | Behavior | When it helps |
 |---|---|---|
 | `bytetrack` | IoU association with a motion model | the default; fast and predictable |
 | `botsort` | IoU plus appearance features | animals that cross or stop |
@@ -33,9 +33,9 @@ Six trackers ship, all reading the same records:
 | `fasttrack` | lightweight IoU association | many short tracks |
 | `tracktrack` | tracking-through-time association | dense, continuous motion |
 
-The flags that change behaviour are the same across trackers:
+The core tuning flags in `animalpose-cli infer` are shared across trackers:
 `--track-track-buffer` (frames a lost track survives), `--track-match-thresh` (association
-cost), `--track-new-track-thresh` (birth), `--track-min-track-len` (pruning).
+cost), `--track-new-track-thresh` (birth), and `--track-min-track-len` (pruning).
 
 ## Association across cameras
 
@@ -58,18 +58,17 @@ lines point at the wrong place and every match fails.
 
 ## Identity in the output
 
-Each instance in `analysis/pose3d/2d-unfiltered/3d-unfiltered/hand_0.csv` records `view_indices` — the instance index chosen in each
-camera. That is the audit trail: if a 3D skeleton jumps, `view_indices` shows which camera's
-detection changed.
+In the `reconstruct_project()` result payload, each instance records `view_indices` — the instance index chosen in each
+camera — while `<clip>.csv` writes `frame`, `instance`, and per-keypoint `x`/`y`/`z`/`err`/`conf` columns.
 
-`report.json` records the association statistics under `association_stats`: how many frames
+`<clip>-report.json` records the association statistics under `association_stats`: how many frames
 were solved with how many views, and how many candidates were rejected. A sudden drop in the
 average view count means the association started failing, not that the animals moved.
 
 ## Sync and failure modes
 
-`--check-sync` compares the reprojection residual over time across views. A drift means the
-cameras are not synchronized; a constant offset means one view is mis-calibrated.
+`--check-sync` estimates inter-camera frame offsets using epipolar Sampson residuals over time across views. A non-zero offset indicates that the
+cameras are out of sync; persistently high residuals indicate that one view is miscalibrated.
 
 | Symptom | Likely cause |
 |---|---|
@@ -78,8 +77,7 @@ cameras are not synchronized; a constant offset means one view is mis-calibrated
 | average view count drops mid-sequence | a detection disappeared and `epipolar` rejected the wrong match |
 | 3D points look mirrored | world-axis convention differs between the calibration and the renderer |
 
-The overlay render is the fastest way to see which view is wrong: each 3D point is projected
-back through the rig, so the camera where the skeleton slides off is the one to recalibrate.
+Side-by-side rendering (`render-2d`, `render-3d`, and `render-combined`) is the fastest way to inspect whether the 2D detections and reconstructed 3D pose agree across views.
 
 ## Putting it together
 
@@ -87,15 +85,17 @@ back through the rig, so the camera where the skeleton slides off is the one to 
 # 1. predict every camera; one table per clip and camera
 animalpose-cli pose2d
 
-# 2. optional: smooth the 2D tables
+# 2. optional: smooth the 2D tables (set common.filtered_2d: true in configs/analysis.yaml to consume them)
 animalpose-cli filter-2d --method savgol --window 5
 
 # 3. associate and triangulate
 animalpose-cli pose3d --association epipolar --check-sync
 
-# 3. inspect
+# 4. render and inspect
 animalpose-cli render-2d --config configs/analysis.yaml
+animalpose-cli render-3d --config configs/analysis.yaml
+animalpose-cli render-combined --config configs/analysis.yaml
 ```
 
-Step 3 is the check that matters: if the skeleton lands on the animal in every view, the
-records, the association and the calibration all agree.
+Step 4 is the visual check that matters: if the 2D skeletons and 3D reconstruction align across views, the
+records, the association, and the calibration all agree.

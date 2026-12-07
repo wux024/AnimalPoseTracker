@@ -35,7 +35,7 @@ with the expected names, or point `--pretrained` at a local file instead.
 
 `animalposetracker/cfg/datasets/` holds 27 YAML files, all registered by name — `create
 --dataset <name>` resolves any of them. Every descriptor opens with the dataset's source and
-download link, and its licence where the licence is explicit.
+download link, and its license where explicit.
 
 | Kind | Examples |
 |---|---|
@@ -68,7 +68,7 @@ animalpose-cli train --config configs/engine.yaml \
     --pretrained pretrained/best.pt --freeze 10 --epochs 60
 ```
 
-`--freeze 10` keeps the backbone fixed for ten epochs, which is usually enough to adapt the head
+`--freeze 10` freezes the first ten graph layers for the run, keeping early backbone features fixed while adapting the remaining layers and head
 to a new keypoint layout. The full recipe is in [Fine-tuning](recipes/fine_tuning.md).
 
 ## What is not here
@@ -77,7 +77,7 @@ to a new keypoint layout. The full recipe is in [Fine-tuning](recipes/fine_tunin
   model trained on your species is yours to keep and share.
 - **No generalist multi-species checkpoint.** The descriptors let you train on a benchmark, but
   each project is one dataset with one keypoint set.
-- **No dataset hosting.** Descriptors carry URLs where the licence allows; the files stay with
+- **No dataset hosting.** Descriptors carry URLs where the license allows; the files stay with
   their original hosts.
 
 ## Failure modes

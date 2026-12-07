@@ -18,28 +18,28 @@ the run starts.
 The engine follows the artifact's format; the device list comes from the runtime. A CPU-only
 runtime shows one device, a CUDA build shows the GPUs, OpenVINO shows CPU/GPU/NPU.
 
-Precision is a property of the artifact: exporting FP32 and running with `--bits 8` is not a
-conversion, and the window will not pretend it is.
+Precision is a property of the artifact: exporting FP32 and passing `--bits INT8` (or picking `INT8` in **Model Bits**) does not
+quantize the model, and the window will not pretend it does.
 
 ## Start and tune
 
 | Control | What it changes |
 |---|---|
-| confidence | detections below it are dropped |
-| NMS IoU | overlap threshold for suppression |
-| **Track** | adds a track id to every detection |
-| visualization toggles | boxes, keypoints, skeleton, scores |
+| **Mode: One-stage / Two-stage** | switches between one-stage inference and two-stage detector + SimCC inference |
+| **Poser Conf** / **Detector Conf** | drops detections below the confidence threshold |
+| **NMS IoU** | overlap threshold for one-stage non-maximum suppression |
+| **Track** / **ReID** | enables multi-object tracking and optional ONNX ReID |
+| visualization toggles | boxes, keypoints, skeleton, class labels, background mode, and timing overlays |
 
 ## Outputs
 
 | Path | Contents |
 |---|---|
-| `build/inference/records.json` | `[{frame, predictions}, ...]`, with `track_id` when tracking was on |
-| `build/inference/output.avi` | the rendered video, when **Save Video** is used |
+| `build/inference/records.json` | JSON-lines (`{"frame": ..., "predictions": [...]}` per line), with `track_id` when tracking is enabled |
+| `build/inference/output.avi` | the rendered video, when **Save Video** is checked |
 
-There is no switch for the records: they are the run's result. The same file can be replayed with
-another tracker or filter later, because tracking and filtering read the records rather than the
-pixels.
+There is no switch for the records: they are always written when frames run. The records file can be replayed with
+another tracker later through `animalposetracker.inference.workflows.track_frame_predictions` without re-running the network.
 
 ## Where to go next
 

@@ -112,12 +112,12 @@ A paragraph you can adapt for a Methods section:
 > Pose estimation was performed with AnimalPoseTracker (Wu, 2026), a markerless toolbox that
 > trains and serves two model families from one project format. The one-stage AnimalRTPose
 > model (Wu et al., 2025) predicted boxes and keypoints in a single pass; the top-down
-> AnimalViTPose model (Wu et al., 2026) cropped each instance from an annotated box and decoded
+> AnimalViTPose model (Wu et al., 2026) cropped each instance from an annotated or detected box and decoded
 > SimCC keypoints. Keypoints were annotated in <software> and split into train/validation/test
 > sets of <n>/<n>/<n> frames. Models were trained for <epochs> epochs at <resolution> px and
 > evaluated on the validation split with OKS-based average precision. (For 3D: Multiple
 > synchronized cameras were calibrated from a ChArUco board, 2D predictions were associated
-> across views by the epipolar constraint, and 3D keypoints were obtained by triangulation
+> across views by index or the epipolar constraint, and 3D keypoints were obtained by triangulation
 > (Wu et al., 2022).)
 
 Replace the angle-bracketed values with your own; the sentences that carry a citation should

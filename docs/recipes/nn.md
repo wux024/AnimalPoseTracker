@@ -13,8 +13,8 @@
 - the trainer maps `--scale` onto the block; the graph stays one file
 - `model_variants` in the YAML carries architecture choices per variant
 
-## What the builder does not do
+## What the parser and builder do
 
-- it does not infer shapes; a wrong channel count fails at build time
-- it does not import torch in `spec.parse`; validation works without PyTorch
-- it does not accept a module that is not registered
+- `animalposetracker.engine.nn.spec.parse` infers channel counts and spatial strides statically without importing PyTorch, so bad `from` indices and channel mismatches fail before any model is allocated
+- validation works on machines without PyTorch installed
+- unregistered module names are rejected outright

@@ -17,23 +17,23 @@ every instance of that class.
 
 ## Consistency beats precision
 
-The model learns the labelling convention you use, not the convention you intended:
+The model learns the labeling convention you use, not the convention you intended:
 
 - place a keypoint on the same physical landmark every time;
-- if it is occluded, mark it invisible rather than guessing a position;
+- if it is occluded or absent, mark its visibility (`Occluded` or `Invisible`) rather than guessing a position;
 - keep the box tight; padding is added at training time, not at label time.
 
-Inconsistent keypoints across frames teach the model an averaging of your habits, and no
+Inconsistent keypoints across frames teach the model an average of your habits, and no
 amount of training fixes it.
 
-## Saving
+## Saving and exporting
 
-The annotator writes whichever format the project is configured for:
+`animalpose-annotator` saves `<image_stem>.json` per image as you work, and exports either training format (or both, via **Start Create Datasets** in `animalposetracker`):
 
-- **YOLO-Pose TXT** — one file per image, beside the image;
-- **COCO Keypoints JSON** — one file per split.
+- **YOLO-Pose TXT** — one `.txt` file per image under `labels/<split>/`;
+- **COCO Keypoints JSON** — one JSON file per split under `annotations/`.
 
-Both are read directly. There is no export step before training.
+Both formats are read directly by the trainer.
 
 ## Checking your work
 

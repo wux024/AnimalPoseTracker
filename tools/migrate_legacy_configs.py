@@ -106,6 +106,20 @@ def _fill(scope: str, section: Dict[str, Any], model_type: str | None = None) ->
     return merged
 
 
+def _carry_precision(export: Dict[str, Any]) -> Dict[str, Any]:
+    """Old exports chose precision with two booleans; this version stores one ``bits``."""
+    body = dict(export)
+    if "bits" in body:
+        return body
+    if body.pop("int8", False):
+        body["bits"] = "int8"
+    elif body.pop("half", False):
+        body["bits"] = "fp16"
+    else:
+        body.pop("half", None)
+    return body
+
+
 def build_trees(project: Path, old: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any], List[str]]:
     """The engine and analysis trees the project becomes, plus the keys left behind."""
     from animalposetracker.config.defaults import default_subtree
@@ -127,14 +141,18 @@ def build_trees(project: Path, old: Dict[str, Any]) -> Tuple[Dict[str, Any], Dic
 
     engine = {
         "common": _keep_registered("common", old_common, dropped),
-        "train": _keep_registered("train", _flatten_train(old.get("train") or {}, model_type), dropped),
+        # ``train`` is copied as-is: the registry does not audit that scope key by key,
+        # and the per-scale layer decay table is read from the profile, not from a field.
+        "train": _flatten_train(old.get("train") or {}, model_type),
         "metrics": _keep_registered("metrics", old.get("metrics") or default_subtree("metrics"), dropped),
-        "export": _keep_registered("export", old.get("export") or default_subtree("export"), dropped),
+        "export": _keep_registered("export", _carry_precision(old.get("export") or default_subtree("export")), dropped),
     }
     engine["common"] = _fill("common", engine["common"])
     engine["common"].pop("filtered_2d", None)
     engine["common"].pop("filtered_3d", None)
     engine["train"] = _fill("train", engine["train"], model_type)
+    for scope in ("metrics", "export"):
+        engine[scope] = _fill(scope, engine[scope])
 
     analysis: Dict[str, Any] = {"common": {"filtered_2d": filtered_2d, "filtered_3d": filtered_3d}}
     pose2d_body = dict(old.get("pose2d") or {})

@@ -169,26 +169,16 @@ def _iter_frames(path: Path, frame_step: int) -> Iterable[Tuple[int, np.ndarray]
 def _detect(
     gray: np.ndarray,
     board: "cv2.aruco.CharucoBoard",
-    detector: "cv2.aruco.ArucoDetector",
     min_corners: int,
 ) -> Optional[Tuple[np.ndarray, np.ndarray]]:
-    marker_corners, marker_ids, _ = detector.detectMarkers(gray)
-    if marker_ids is None or len(marker_ids) < 5:
+    # CharucoDetector exists since 4.7 and is the only path the supported OpenCV range needs.
+    charuco_corners, charuco_ids, _, _ = cv2.aruco.CharucoDetector(board).detectBoard(gray)
+    if charuco_ids is None or len(charuco_ids) < min_corners:
         return None
-    # OpenCV 5 dropped interpolateCornersCharuco; CharucoDetector covers the same job there.
-    engine = getattr(cv2.aruco, "CharucoDetector", None)
-    if engine is not None:
-        charuco_corners, charuco_ids, _, _ = engine(board).detectBoard(gray)
-        if charuco_ids is None or len(charuco_ids) < min_corners:
-            return None
-        return (
-            charuco_ids.ravel().astype(np.int64),
-            charuco_corners.reshape(-1, 2).astype(np.float64),
-        )
-    count, corners, ids = cv2.aruco.interpolateCornersCharuco(marker_corners, marker_ids, gray, board)
-    if not count or count < min_corners:
-        return None
-    return ids.ravel().astype(np.int64), corners.reshape(-1, 2).astype(np.float64)
+    return (
+        charuco_ids.ravel().astype(np.int64),
+        charuco_corners.reshape(-1, 2).astype(np.float64),
+    )
 
 
 def detect_views(
@@ -203,8 +193,6 @@ def detect_views(
     if len(views) < 2:
         raise ValueError("at least two cameras are needed for a calibration")
     board = spec.board()
-    dictionary = cv2.aruco.getPredefinedDictionary(_DICTIONARIES[spec.dictionary.upper()])
-    detector = cv2.aruco.ArucoDetector(dictionary, cv2.aruco.DetectorParameters())
     detections: Dict[str, Dict[int, Tuple[np.ndarray, np.ndarray]]] = {}
     sizes: Dict[str, Tuple[int, int]] = {}
     for view in views:
@@ -220,7 +208,7 @@ def detect_views(
             processed += 1
             if size is None:
                 size = (int(gray.shape[1]), int(gray.shape[0]))
-            detection = _detect(gray, board, detector, min_corners)
+            detection = _detect(gray, board, min_corners)
             if detection is not None:
                 entries[frame] = detection
         if not entries:

@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from tqdm import tqdm
+
 
 def _project_dir(config: str) -> Path:
     from animalposetracker.config.resolver import project_dir_from
@@ -86,11 +88,15 @@ def _combine_videos(overlay_paths, space_path: Path, output_path: Path) -> int:
     writer = cv2.VideoWriter(str(output_path), cv2.VideoWriter_fourcc(*"mp4v"), fps,
                              (row_width, canvas_height))
     frames = 0
+    total_frames = min(int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0) for capture in top)
+    bar = tqdm(total=total_frames or None, desc=f"combine {output_path.stem}",
+               unit="frame", dynamic_ncols=True)
     while True:
         reads = [capture.read() for capture in top]
         ok_bottom, frame_bottom = bottom.read()
         if not ok_bottom or not all(ok for ok, _frame in reads):
             break
+        bar.update(1)
         canvas = np.zeros((canvas_height, row_width, 3), dtype=np.uint8)
         left = 0
         for (_ok, frame), tile_width in zip(reads, tile_widths):
@@ -103,6 +109,7 @@ def _combine_videos(overlay_paths, space_path: Path, output_path: Path) -> int:
         canvas[row_height:, offset:offset + frame_bottom.shape[1]] = frame_bottom
         writer.write(canvas)
         frames += 1
+    bar.close()
     for capture in top:
         capture.release()
     bottom.release()

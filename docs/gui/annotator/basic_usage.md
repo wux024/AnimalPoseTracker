@@ -6,48 +6,39 @@
 animalpose-annotator
 ```
 
-Pick the configuration file (the project's `configs/dataset.yaml`) and the images directory.
-The window lists every image it finds and remembers where you stopped.
+Use **Open Configure File** to select the project's `configs/dataset.yaml` (or `project.yaml`) and **Open File Folder** to choose the images directory.
+The window lists every image in the folder and loads any `<image_stem>.json` annotations already saved alongside them.
 
 https://github.com/user-attachments/assets/7d820fbe-390e-4387-9678-ac229e930cda
 
 ## Navigate images
 
-| Action | Shortcut |
+| Action | Control |
 |---|---|
-| next / previous image | arrow keys |
-| zoom | scroll wheel |
-| pan | middle-drag |
-| fit to window | the toolbar's fit button |
+| next / previous image | **NextFrame** / **PreviousFrame** toolbar buttons |
+| zoom | scroll wheel (`0.1×`–`10.0×`, centered on cursor) |
+| cancel active box or skeleton edge | `Esc` |
+| return to selection / view mode | **NoLabel** toolbar button |
 
-The frame counter and the file name are in the status bar — the fastest way to know whether
-you are looking at the image you think you are.
+The frame counter and file name are shown in the window, making it easy to confirm which image is currently open.
 
 ## Draw a box
 
-1. Pick the **box** tool.
-2. Drag from one corner of the animal to the other. The box should be tight: padding is added
+1. Pick the **DrawBBox** tool on the left toolbar and select the target class in the sidebar (single-class projects can leave the default).
+2. Click one corner of the animal, move the cursor to preview the rectangle, and click the opposite corner to finish (boxes `5 px` or smaller are ignored, and `Esc` cancels). Keep the box tight: padding is added
    by the trainer, not by the label.
-3. Pick the class for the box. A single-class project can leave it at the default.
-
-A box with no class is not written; the window refuses to save an instance that would decode
-to something the dataset cannot describe.
 
 ## Place keypoints
 
-1. Pick the **keypoint** tool.
-2. Click the landmark the dataset expects, in order. The active keypoint is shown in the
-   sidebar, so a click always lands on the one you mean.
-3. For an occluded landmark, mark it invisible rather than guessing a position — a guessed
-   point is a wrong supervision signal, an invisible one is skipped.
+1. Pick the **DrawPoint** tool.
+2. Click each landmark in sequence. The active keypoint selector in the sidebar advances automatically after every click.
+3. For an occluded or out-of-frame landmark, set the **Visible** dropdown (`Visible`, `Occluded`, or `Invisible`) before placing — selecting `Invisible` records `[0, 0, 0]` immediately and advances to the next keypoint rather than forcing a guessed coordinate.
+4. Click **DrawLine** to connect placed keypoints using the configured skeleton, or **BuildSkeleton** to click two placed keypoints and add a new edge to the skeleton configuration.
 
 https://github.com/user-attachments/assets/a22b28df-4b12-48b0-a087-4ab07f6ea17f
 
 ## Save
 
-Save writes the current image's labels in the format the project uses:
+Click **SaveLabel** to write `<image_stem>.json` next to the current image (**DeleteLabel** clears the current image's annotations). When the folder is finished, use **Export → Export YOLO Format** (`yolo_format/<stem>.txt`) or **Export → Export COCO Format** (`coco_format/coco_format.json`), or click **Start Create Datasets** in `animalposetracker` to convert and split the folder directly into `datasets/`.
 
-- YOLO-Pose TXT beside the image;
-- COCO JSON for the split, rewritten with the new instance.
-
-Saving is per image, so an interrupted session loses only the image that was open.
+Saving is per image, so an interrupted session affects only unsaved edits on the currently open frame (closing the window prompts to save if unsaved changes are detected).

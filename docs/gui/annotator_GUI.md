@@ -1,17 +1,16 @@
 # Annotator GUI
 
 `animalpose-annotator` is the labeling window: it draws boxes, assigns classes, places
-keypoints and records the skeleton, then saves labels in the format the project is configured
-for.
+keypoints, and builds or applies the skeleton, saving per-image annotations and exporting YOLO-Pose or COCO datasets.
 
 ## What the window is for
 
-- Label a handful of frames per behaviour — the one-stage family needs less data than most
+- Label a handful of frames per behavior — the one-stage family needs less data than most
   people expect.
 - Fix individual frames the model gets wrong, without leaving the project.
-- Switch between YOLO-Pose and COCO output on the same set of frames.
+- Export the same set of labeled frames to YOLO-Pose TXT, COCO JSON, or both.
 
-It does not train, predict or export models; the workspace and the CLI do that.
+It does not train, predict, or export models; the workspace and the CLI handle those stages.
 
 ## Table of contents
 

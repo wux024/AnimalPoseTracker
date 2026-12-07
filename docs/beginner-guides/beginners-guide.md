@@ -18,32 +18,28 @@ conda activate animalposetracker
 animalposetracker
 ```
 
-The status bar reports the Python, PyTorch and CUDA versions the window found. If PyTorch is
-missing, training tabs stay disabled while the annotator and the management tabs still work.
+The workspace opens on the welcome page, with shortcuts to create or load a project (`File → Open Recent` also keeps your last five projects).
 
 ## Creating or loading a project
 
-Two buttons, two situations:
+Three welcome-page actions cover the common starting points:
 
-- **Create** — start a new project from a dataset descriptor or your own images.
-- **Load** — open an existing project directory; everything the stages wrote is already
+- **Create Analysis Project** — start a custom project (`analysis: true`) with video/image source management, frame extraction, and the **Pose Analysis Pipeline** tab.
+- **Create Model-Only Project** — start a project (`analysis: false`) from one of the 27 packaged benchmarks or a custom dataset (`Tools → Enable pose analysis for this project` can unlock the analysis tabs later for custom projects).
+- **Load Project** — open an existing project's `project.yaml` (or `configs/engine.yaml` / `configs/analysis.yaml`); everything the stages wrote is already
   there.
 
-A project directory is self-describing: `project.yaml` names it, `configs/` describes it. The
-window never stores state of its own, so closing it and reopening the project loses nothing.
+A project directory is self-describing: `project.yaml` names it, and `configs/` describes it. Closing and reopening the window loses no project state.
 
 ## New project step-by-step
 
-1. **Pick the dataset.** A packaged descriptor (Tri-Mouse, AP-10K, AnimalPose, …), a path to
-   your own `dataset.yaml`, or — from the command line — the layout itself:
-   `--keypoints 12 --classes 2 --class-names pup,mus`. Whichever you pick supplies the keypoint
-   names, the skeleton, the OKS sigmas and the split folders.
-2. **Pick the model family.** AnimalRTPose for one-stage, AnimalViTPose for top-down. This is
+1. **Define the dataset or keypoints.** In **Create Model-Only Project**, choose a packaged benchmark (Tri-Mouse, AP10K, AnimalPose, …) or `Custom (edit dataset.yaml after creation)`. In **Create Analysis Project**, set keypoint and class counts, names, visibility, and optional source videos or image folders (from the CLI, `--dataset <name|path>` or `--keypoints 12 --classes 2 --class-names pup,mus` covers the same options).
+2. **Pick the model family.** `AnimalRTPose` for one-stage, `AnimalViTPose` for top-down. This is
    written into `project.yaml` and cannot be changed later.
-3. **Pick the scale.** N/S/M/L/X for the one-stage family, Small/Base/Large/Huge for the
-   top-down. Start small; scale up when the metrics justify it.
-4. **Name it.** The directory becomes `name-worker-model-scale-date`.
-5. **Choose where it lives.** A workspace folder that already holds other projects is fine.
+3. **Pick the scale.** `N`/`S`/`M`/`L`/`X` for the one-stage family, `S`/`B`/`L`/`H` (Small/Base/Large/Huge) for the
+   top-down family. Start small; scale up when the metrics justify it.
+4. **Name it.** Set the project and worker names; the directory becomes `name-worker-model-scale-date`.
+5. **Choose where it lives.** A workspace folder that already holds other projects works cleanly.
 
 The form only writes what you fill in; everything else keeps the model profile's defaults.
 

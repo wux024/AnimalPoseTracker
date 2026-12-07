@@ -8,10 +8,8 @@ walkthrough is to see where the box enters every stage — and what that buys yo
 
 AnimalRTPose separates instances and regresses keypoints in one pass over the full frame.
 AnimalViTPose never sees the full frame: it receives one padded crop per box, so two
-overlapping animals never compete for the same pixels. The trade is that something else has
-to supply the box — during training and validation that is the annotation, during project
-prediction it is the split's labels, and during live inference it is a detector you attach
-yourself.
+overlapping animals never compete for the same pixels. The trade-off is that something else must
+supply the box — during training, validation, and dataset-split prediction (`predict --split`), boxes come from the annotations; during project video analysis (`pose2d`) and live inference (`infer`), they come from a detector you attach via `--detector-weights`.
 
 ## Steps
 
@@ -33,14 +31,14 @@ Huge (`S` / `B` / `L` / `H`).
 animalpose-cli load .
 ```
 
-For this family an unlabelled animal is not "learned as background" — an image with no box
+For this family, an unlabeled animal is not "learned as background" — an image with no box
 is skipped entirely. The crop is built from `configs/model.yaml`:
 
 | Setting | Meaning | Lives in |
 |---|---|---|
-| `bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
-| `image_size` | the square the crop is resized to | `configs/engine.yaml` |
-| `simcc_split_ratio` | SimCC binning granularity | `configs/model.yaml` |
+| `preprocessing.bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
+| `train.training.image_size` | the square the crop is resized to | `configs/engine.yaml` |
+| `simcc.split_ratio` | SimCC binning granularity (default 2.0) | `configs/model.yaml` |
 
 ### 3. Train
 
@@ -49,7 +47,7 @@ animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 -
 ```
 
 Training crops with the same padding and normalization the deployment path uses, so what
-you validate is what you serve. `auto` picks AdamW for this family.
+you validate is what you serve. The profile defaults to `AdamW` (`auto` also selects `AdamW` for this family).
 
 ### 4. Validate — and know what flip TTA does
 
@@ -58,21 +56,20 @@ animalpose-cli val --config configs/engine.yaml \
     --weights build/train/weights/best.pt
 ```
 
-`build/val/metrics.json` reports AP, AR, PCK, AUC and EPE. Flip test-time augmentation is
+`build/val/metrics.json` reports AP, AR, PCK, AUC, and EPE. Flip test-time augmentation is
 off by default, so the number you see matches the shipped SimCC decoder. Setting
-`validation.flip_tta: true` averages each crop with its mirror and usually raises AP — but
+`pose2d.flip_tta: true` in `configs/analysis.yaml` (when present) averages each crop with its mirror and usually raises AP — but
 the deployment path does not do this, so the TTA number is not what your exported model
 produces.
 
 ### 5. Predict on a split
 
 ```bash
-animalpose-cli pose2d --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --split test
+animalpose-cli predict --config configs/engine.yaml --split test
 ```
 
-The worker takes each instance box from the split's annotations, crops, runs the ViT, and
-maps the SimCC coordinates back into the source frame. It never loads a detector.
+`predict` loads `build/train/weights/best.pt`, takes each instance box from the split's COCO annotations, crops it, runs the ViT, and
+maps the SimCC coordinates back into the source frame, writing `build/predict/coco.json` and rendered images under `build/predict/images/`. It never loads a detector implicitly.
 
 ### 6. Compare with the one-stage family
 

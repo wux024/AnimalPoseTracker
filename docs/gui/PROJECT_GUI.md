@@ -1,8 +1,8 @@
 # Project workspace GUI
 
-`animalposetracker` is the window that drives the whole 2D workflow: create or load a
-project, extract frames, train, evaluate, predict, export, and — for 3D projects — calibrate
-and triangulate. It writes exactly the files the CLI writes, so a run started here can be
+`animalposetracker` is the desktop workspace that drives the full project workflow: create or load a
+project, extract frames, train, evaluate, predict, export, and — for analysis projects — calibrate,
+triangulate, and render in 3D. It reads and writes the exact same files as the CLI, so a run started here can be
 continued in a terminal and vice versa.
 
 ## Getting started
@@ -12,16 +12,14 @@ conda activate animalposetracker
 animalposetracker
 ```
 
-The window opens on the project list. From there:
+The window opens on the welcome screen (`File → Open Recent` also lists your five most recent projects). From there:
 
-- **Create** builds a project from a descriptor or your own dataset, the same call as
-  `animalpose-cli create`;
-- **Load** opens an existing project directory;
-- the tabs then follow the workflow: **Manage**, **Train**, **Evaluate**, **Predict**,
-  **Export**, and **Pose Analysis Pipeline** when the project has the flag.
+- **Create Analysis Project** starts a full video/multi-camera project (`analysis: true`), while **Create Model-Only Project** builds a benchmark or pre-split dataset project (`analysis: false`);
+- **Load Project** opens an existing project from its `project.yaml` (or `configs/engine.yaml` / `configs/analysis.yaml`);
+- the tabs then follow the workflow: **Manage Configure**, **Extract and Label Frames** (analysis projects), **Training Configure**, **Evaluate Model**, **Inference Source**,
+  **Export Model**, and **Pose Analysis Pipeline** (analysis projects; custom model-only projects can unlock it later via **Tools → Enable pose analysis for this project**).
 
-The status bar at the bottom reports the environment (Python, PyTorch, CUDA) the window is
-running in, which is the first thing to check when a run fails immediately.
+The status bar at the bottom reports active job status and live training metrics polled from `build/train/training.jsonl`.
 
 ## User guide
 
@@ -37,8 +35,8 @@ Each stage has its own page, in the order you meet it:
 
 Two other windows have their own pages:
 
-- [Annotator GUI](annotator_GUI.md) — boxes, classes, keypoints, export.
-- [Inferencer](../live/gui/index.md) — an exported artifact on a camera, video or stream.
+- [Annotator GUI](annotator_GUI.md) — boxes, classes, keypoints, skeleton, and label export.
+- [Inferencer](../live/gui/index.md) — running an exported artifact on a camera or video file.
 
 ## Video demos
 

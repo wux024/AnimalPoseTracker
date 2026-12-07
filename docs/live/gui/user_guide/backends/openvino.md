@@ -12,15 +12,15 @@ Runs `.xml + .bin` artifacts through the OpenVINO runtime.
 
 ## When to use it
 
-Pick this engine when the deployment machine is intel cpu and the
-artifact was exported for it. The engine is implied by the artifact's extension;
-`--engine` overrides the choice when a format has several runtimes.
+Pick this engine when the deployment machine is Intel hardware (CPU, integrated/discrete GPU, or NPU) and the
+artifact was exported for OpenVINO. The engine is implied by the artifact's extension;
+`--engine openvino` overrides the choice when a format has several runtimes.
 
 ## Limits
 
-- the IR pair is written by the OpenVINO exporter
-- the device string selects CPU / GPU / NPU
-- FP16 is the default on GPU; INT8 needs calibration
+- the IR pair (`.xml` + `.bin`) is written by the OpenVINO exporter
+- the device name selects `Intel CPU`, `Intel GPU`, or `Intel NPU`
+- FP16 is common on GPU/NPU; INT8 requires a calibrated artifact
 
 ## Checks
 

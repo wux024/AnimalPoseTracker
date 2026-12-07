@@ -1,14 +1,15 @@
 # Inferencer GUI
 
-`animalpose-inferencer` runs an exported artifact — no project, no checkpoint — on a camera, a
-video file or a stream URL. It is the deployment window: what it loads is what you ship.
+`animalpose-inferencer` runs an exported artifact — no project, no checkpoint — on a camera or a
+video file (use `animalpose-cli infer --source <url>` for RTSP/HTTP streams). It is the deployment window: what it loads is what you ship.
 
 ## What the window is for
 
-- Read an ONNX, OpenVINO, TensorRT, CoreML, CANN or OpenCV artifact.
-- Preview a camera or a video before starting.
-- Draw, track and filter the poses live.
-- Write the run's records and a rendered video.
+- Read an ONNX, OpenVINO, TensorRT, CoreML, CANN, or OpenCV artifact.
+- Run either one-stage models or two-stage SimCC models paired with an ONNX detector.
+- Preview a camera or video file before starting.
+- Draw and track poses live (including optional ONNX ReID).
+- Write per-frame JSON-lines records and an optional rendered video.
 
 It does not train or evaluate; the workspace does that.
 
@@ -31,10 +32,10 @@ keypoint block and decodes nonsense.
 
 ## Choosing a source
 
-- **Video file** — any format OpenCV can decode.
-- **Camera** — pick the index; set resolution and FPS before starting, and make sure the
+- **Use Video** — pick any video file OpenCV can decode.
+- **Use Camera** — select a detected camera; set Width, Height, and FPS before starting, and make sure the
   camera supports them.
-- **Stream URL** — an RTSP or HTTP stream.
+- *(For RTSP or HTTP stream URLs, use `animalpose-cli infer --source <url>`.)*
 
 https://github.com/user-attachments/assets/007caeb6-b5b2-48a8-9873-58ff9db002b7
 
@@ -49,27 +50,24 @@ The full matrix, with the extra each engine needs, is in
 
 ## Starting a run
 
-Set the thresholds, then start:
+Set the thresholds, then click **Start**:
 
 | Control | Effect |
 |---|---|
-| confidence | detections below it are dropped |
-| NMS IoU | overlap threshold for suppression |
-| **Track** | adds a track id to every detection |
-| visualization toggles | boxes, keypoints, skeleton, scores |
+| **Poser Conf** / **Detector Conf** | pose confidence threshold (one-stage) or detector confidence threshold (two-stage) |
+| **NMS IoU** | overlap threshold for suppression (one-stage) |
+| **Track** / **ReID** | enables multi-object tracking (`bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`) and optional ONNX appearance ReID |
+| visualization toggles | boxes, keypoints, skeleton, class labels, background mode, and timing overlays |
 
 https://github.com/user-attachments/assets/0b57bba6-9ed6-47b1-9f4f-1d449762c784
 
 ## Records and output
 
-Every run writes `build/inference/records.json`, in the same
-`[{frame, predictions}, ...]` shape `infer --records` writes, with a `track_id` on every
-detection when tracking was on. There is no switch for it: the records are the run's result.
+Every run writes `build/inference/records.json` as JSON-lines (one `{"frame": ..., "predictions": [...]}` object per line, matching `animalpose-cli infer --records`), with `track_id` on every
+detection when **Track** is enabled. There is no switch for it: the records are always written when frames are processed.
 
-`Save Video` writes the rendered frames to `build/inference/output.avi`.
+**Save Video** writes the rendered frames to `build/inference/output.avi`.
 
 ## Two-stage artifacts
 
-A SimCC artifact (AnimalViTPose) is refused at selection — this window infers one-stage
-layouts only. Run those through `animalposetracker predict`, or use
-`animalpose-cli infer --detector-weights` from the terminal.
+To run a SimCC artifact (`AnimalViTPose`), switch the mode button to **Mode: Two-stage**, select an ONNX detector with **Select Detector**, and select the SimCC poser artifact with **Select Poser** (or run `animalpose-cli infer --detector-weights <detector.onnx>` from the terminal). One-stage mode accepts one-stage layouts only.

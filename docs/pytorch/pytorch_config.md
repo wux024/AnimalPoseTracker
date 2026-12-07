@@ -3,20 +3,22 @@
 AnimalPoseTracker reads configuration from three layers. Every value has one
 home, and the layers only decide "default vs project vs this command":
 
-1. **Package defaults** -- shipped with the package and never edited by hand:
-   `animalposetracker/cfg/training.yaml` (training) and
-   `animalposetracker/cfg/runtime_defaults.yaml` (everything else).
-2. **The project's files** -- carried by each project and edited freely:
-   - `project.yaml` -- identity (name, worker, model type/scale, date, sources).
-   - `configs/dataset.yaml` -- the data and its shape (classes, keypoints,
+1. **Package defaults** — shipped with the package and not edited in normal use:
+   `animalposetracker/cfg/defaults/engine.yaml` (`common.device`, `train`, `metrics`, `export`) and
+   `animalposetracker/cfg/defaults/analysis.yaml` (`common.filtered_2d`/`filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, `pipeline`).
+2. **The project's files** — carried by each project and edited freely:
+   - `project.yaml` — identity (`project_name`, `worker`, `model_type`, `model_scale`, `date`, `sources`, `analysis`, `public_dataset`).
+   - `configs/dataset.yaml` — the data and its shape (classes, keypoints,
      skeleton, flip table, OKS sigmas). The shape's single home.
-   - `configs/model.yaml` -- the model's architecture graph.
-   - `configs/engine.yaml` -- the project's runtime parameters, sectioned by
-     flow: `common` / `train` / `predict` / `export`. A snapshot of the
-     selected profile plus every explicit override a run has recorded, so
-     the file always carries what the project actually used.
-3. **This run** -- command-line flags (or the GUI's own controls) beat
-   everything and are recorded back into `configs/engine.yaml`; the same key
+   - `configs/model.yaml` — the model's architecture graph.
+   - `configs/engine.yaml` — the project's engine parameters, sectioned by
+     flow (`common`, `train`, `metrics`, `export`). Starts as a flattened snapshot of the
+     selected model profile plus every explicit override a run has recorded, so
+     the file always reflects what the project actually used.
+   - `configs/analysis.yaml` — offline analysis parameters (present in analysis projects only: `common.filtered_2d`/`filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, `pipeline`).
+   - `configs/cameras.yaml` — calibrated multi-camera rig (present in analysis projects only).
+3. **This run** — command-line flags (or the GUI's own controls) override
+   everything and are recorded back into `configs/engine.yaml` (or `configs/analysis.yaml` for analysis scopes); the same key
    name is used at every layer. Run-level keys (`--project`, `--name`,
    `--no-overwrite`, `--device`) describe the run, not the project, and are never
    written back.
@@ -35,7 +37,7 @@ defaults, resolver, writer); nothing else reads or writes the project YAMLs.
    forms it belongs to in `views` (`train` / `evaluate` / `infer` / `export`)
    -- the GUI's parameter trees are generated from that annotation, so a key
    with `views` shows up on those forms with no other change.
-2. Give it a default in `cfg/training.yaml` or `cfg/runtime_defaults.yaml`.
+2. Give it a default in `animalposetracker/cfg/defaults/engine.yaml` or `animalposetracker/cfg/defaults/analysis.yaml`.
 3. Run the tests (`tests/test_config_schema.py` checks the two stay aligned)
    and refresh this document:
    `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md`.
@@ -47,7 +49,7 @@ rebuilt rather than migrated (see the refactor plan, 2026-10-14).
 
 <!-- BEGIN GENERATED REFERENCE -->
 
-This reference is generated from the key registry (`animalposetracker/config/schema.py`) and the defaults files (`cfg/training.yaml`, `cfg/runtime_defaults.yaml`). Do not edit it by hand -- run `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md` after changing the registry.
+This reference mirrors the key registry (`animalposetracker/config/schema.py`) and the defaults files (`animalposetracker/cfg/defaults/engine.yaml`, `animalposetracker/cfg/defaults/analysis.yaml`). Run `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md` after changing the registry.
 
 ### Scope `train`
 
@@ -79,31 +81,31 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
-| `gradient_accumulation_steps` | int | — / — (RTPose / ViTPose) | build | advanced | Gradient accumulation steps |
-| `gradient_clip_norm` | float | — / — (RTPose / ViTPose) | build | advanced | Gradient clipping norm; null = off |
-| `lr_milestones` | list | — / — (RTPose / ViTPose) | build | advanced | MultiStep learning-rate milestones |
-| `validation_interval` | int | — / — (RTPose / ViTPose) | build | advanced | Run validation every N epochs |
-| `log_interval` | int | — / — (RTPose / ViTPose) | build | advanced | Log every N batches |
-| `epochs` | int | — / — (RTPose / ViTPose) | build | form | Training epochs |
-| `batch_size` | int | — / — (RTPose / ViTPose) | build | form | Training batch size ('auto' on the training CLI probes powers of two from 512 down to 8, keeps the largest that fits 60% of the GPU memory, and never exceeds the training image count) |
-| `validation_batch_size` | int | — / — (RTPose / ViTPose) | build | advanced | Validation batch size |
-| `image_size` | int | — / — (RTPose / ViTPose) | build | form | Model input size (a model property; follows the model recipe) |
-| `optimizer` | str | — / — (RTPose / ViTPose) | build | form | Optimizer (auto, or a concrete name) |
-| `learning_rate` | float | — / — (RTPose / ViTPose) | build | form | Initial learning rate |
-| `final_lr_factor` | float | — / — (RTPose / ViTPose) | build | form | Final learning-rate factor |
-| `momentum` | float | — / — (RTPose / ViTPose) | build | form | SGD momentum / Adam beta1 |
-| `weight_decay` | float | — / — (RTPose / ViTPose) | build | form | Weight decay |
-| `warmup_epochs` | float | — / — (RTPose / ViTPose) | build | form | Warmup epochs |
-| `warmup_iters` | int | — / — (RTPose / ViTPose) | build | advanced | Warmup iterations (alternative to warmup_epochs) |
-| `warmup_start_factor` | float | — / — (RTPose / ViTPose) | build | advanced | Warmup start learning-rate factor |
-| `warmup_momentum` | float | — / — (RTPose / ViTPose) | build | advanced | Warmup start momentum |
-| `warmup_bias_lr` | float | — / — (RTPose / ViTPose) | build | advanced | Warmup learning rate for the bias group |
-| `nominal_batch_size` | int | — / — (RTPose / ViTPose) | build | advanced | Nominal batch size (used to scale the learning rate) |
-| `cosine_schedule` | bool | — / — (RTPose / ViTPose) | build | form | Cosine learning-rate schedule |
-| `amp` | bool / str | — / — (RTPose / ViTPose) | build | form | Mixed-precision training: false, true, or a precision name (fp16/bf16/fp32). 'true' probes fp16 -> bf16 -> fp32 with a synthetic forward at startup and takes the first that stays finite; falling back to fp32 halves the batch and doubles the gradient accumulation |
-| `ema` | bool | — / — (RTPose / ViTPose) | build | form | Exponential moving average |
-| `close_mosaic` | int | — / — (RTPose / ViTPose) | build | form | Disable mosaic for the last N epochs |
-| `layer_decay_rate` | float | — / — (RTPose / ViTPose) | build | advanced | ViT layer decay rate |
+| `gradient_accumulation_steps` | int | `null` / 1 (RTPose / ViTPose) | build | advanced | Gradient accumulation steps |
+| `gradient_clip_norm` | float | 10.0 / 1.0 (RTPose / ViTPose) | build | advanced | Gradient clipping norm; null = off |
+| `lr_milestones` | list | `null` / `[460, 490]` (RTPose / ViTPose) | build | advanced | MultiStep learning-rate milestones |
+| `validation_interval` | int | 1 / 10 (RTPose / ViTPose) | build | advanced | Run validation every N epochs |
+| `log_interval` | int | 1 / 50 (RTPose / ViTPose) | build | advanced | Log every N batches |
+| `epochs` | int | 1000 / 500 (RTPose / ViTPose) | build | form | Training epochs |
+| `batch_size` | int | 16 / 64 (RTPose / ViTPose) | build | form | Training batch size ('auto' on the training CLI probes powers of two from 512 down to 8, keeps the largest that fits 60% of the GPU memory, and never exceeds the training image count) |
+| `validation_batch_size` | int | `null` / 32 (RTPose / ViTPose) | build | advanced | Validation batch size |
+| `image_size` | int | 640 / 256 (RTPose / ViTPose) | build | form | Model input size (a model property; follows the model recipe) |
+| `optimizer` | str | `auto` / `AdamW` (RTPose / ViTPose) | build | form | Optimizer (auto, or a concrete name) |
+| `learning_rate` | float | 0.01 / 0.0005 (RTPose / ViTPose) | build | form | Initial learning rate |
+| `final_lr_factor` | float | 0.01 / — (RTPose / ViTPose) | build | form | Final learning-rate factor |
+| `momentum` | float | 0.937 / 0.9 (RTPose / ViTPose) | build | form | SGD momentum / Adam beta1 |
+| `weight_decay` | float | 0.0005 / 0.1 (RTPose / ViTPose) | build | form | Weight decay |
+| `warmup_epochs` | float | 3.0 / — (RTPose / ViTPose) | build | form | Warmup epochs |
+| `warmup_iters` | int | — / 500 (RTPose / ViTPose) | build | advanced | Warmup iterations (alternative to warmup_epochs) |
+| `warmup_start_factor` | float | — / 0.001 (RTPose / ViTPose) | build | advanced | Warmup start learning-rate factor |
+| `warmup_momentum` | float | 0.8 / — (RTPose / ViTPose) | build | advanced | Warmup start momentum |
+| `warmup_bias_lr` | float | 0.1 / — (RTPose / ViTPose) | build | advanced | Warmup learning rate for the bias group |
+| `nominal_batch_size` | int | 64 / — (RTPose / ViTPose) | build | advanced | Nominal batch size (used to scale the learning rate) |
+| `cosine_schedule` | bool | False / — (RTPose / ViTPose) | build | form | Cosine learning-rate schedule |
+| `amp` | bool / str | True / False (RTPose / ViTPose) | build | form | Mixed-precision training: false, true, or a precision name (fp16/bf16/fp32). 'true' probes fp16 -> bf16 -> fp32 with a synthetic forward at startup and takes the first that stays finite; falling back to fp32 halves the batch and doubles the gradient accumulation |
+| `ema` | bool | True / False (RTPose / ViTPose) | build | form | Exponential moving average |
+| `close_mosaic` | int | 10 / — (RTPose / ViTPose) | build | form | Disable mosaic for the last N epochs |
+| `layer_decay_rate` | float | `null` / per-scale (`0.8`/`0.75`/`0.8`/`0.85`) (RTPose / ViTPose) | build | advanced | ViT layer decay rate (`layer_decay_rate_by_scale` in defaults) |
 
 **`train.schedule`**
 
@@ -121,40 +123,40 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
-| `box_loss_weight` | float | — / — (RTPose / ViTPose) | build | form | Box regression loss weight |
-| `class_loss_weight` | float | — / — (RTPose / ViTPose) | build | form | Classification loss weight |
-| `distribution_loss_weight` | float | — / — (RTPose / ViTPose) | build | form | DFL distribution loss weight |
-| `keypoint_loss_weight` | float | — / — (RTPose / ViTPose) | build | form | Keypoint loss weight |
-| `visibility_loss_weight` | float | — / — (RTPose / ViTPose) | build | form | Visibility loss weight |
-| `label_sigma` | float | — / — (RTPose / ViTPose) | build | advanced | SimCC label Gaussian sigma |
-| `kl_beta` | float | — / — (RTPose / ViTPose) | build | advanced | SimCC KL loss beta |
+| `box_loss_weight` | float | 7.5 / — (RTPose / ViTPose) | build | form | Box regression loss weight |
+| `class_loss_weight` | float | 0.5 / — (RTPose / ViTPose) | build | form | Classification loss weight |
+| `distribution_loss_weight` | float | 1.5 / — (RTPose / ViTPose) | build | form | DFL distribution loss weight |
+| `keypoint_loss_weight` | float | 12.0 / — (RTPose / ViTPose) | build | form | Keypoint loss weight |
+| `visibility_loss_weight` | float | 1.0 / — (RTPose / ViTPose) | build | form | Visibility loss weight |
+| `label_sigma` | float | — / 6.0 (RTPose / ViTPose) | build | advanced | SimCC label Gaussian sigma |
+| `kl_beta` | float | — / 1.0 (RTPose / ViTPose) | build | advanced | SimCC KL loss beta |
 
 **`train.augmentation`**
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
-| `hsv_h` | float | — / — (RTPose / ViTPose) | build | advanced | Hue augmentation gain |
-| `hsv_s` | float | — / — (RTPose / ViTPose) | build | advanced | Saturation augmentation gain |
-| `hsv_v` | float | — / — (RTPose / ViTPose) | build | advanced | Value augmentation gain |
-| `degrees` | float | — / — (RTPose / ViTPose) | build | advanced | Rotation augmentation (+/- degrees) |
-| `translate` | float | — / — (RTPose / ViTPose) | build | advanced | Translation augmentation fraction |
-| `scale` | float | — / — (RTPose / ViTPose) | build | advanced | Scale augmentation gain |
-| `shear` | float | — / — (RTPose / ViTPose) | build | advanced | Shear augmentation (+/- degrees) |
-| `perspective` | float | — / — (RTPose / ViTPose) | build | advanced | Perspective augmentation |
-| `flipud` | float | — / — (RTPose / ViTPose) | build | advanced | Vertical flip probability |
-| `fliplr` | float | — / — (RTPose / ViTPose) | build | advanced | Horizontal flip probability |
-| `bgr` | float | — / — (RTPose / ViTPose) | build | advanced | BGR channel-swap probability |
-| `mosaic` | float | — / — (RTPose / ViTPose) | build | advanced | Mosaic probability |
-| `mixup` | float | — / — (RTPose / ViTPose) | build | advanced | MixUp probability |
-| `horizontal_flip_probability` | float | — / — (RTPose / ViTPose) | build | advanced | Horizontal flip probability |
-| `half_body_probability` | float | — / — (RTPose / ViTPose) | build | advanced | Half-body crop probability |
-| `half_body_upper_probability` | float | — / — (RTPose / ViTPose) | build | advanced | Probability that a half-body crop keeps the upper body |
-| `half_body_scale_factor` | float | — / — (RTPose / ViTPose) | build | advanced | Half-body crop scale factor |
-| `bbox_shift_probability` | float | — / — (RTPose / ViTPose) | build | advanced | Box shift probability |
-| `bbox_shift_factor` | float | — / — (RTPose / ViTPose) | build | advanced | Box shift factor |
-| `bbox_scale_factor` | float | — / — (RTPose / ViTPose) | build | advanced | Box scale factor |
-| `bbox_rotation_probability` | float | — / — (RTPose / ViTPose) | build | advanced | Box rotation probability |
-| `bbox_rotation_factor` | float | — / — (RTPose / ViTPose) | build | advanced | Box rotation factor (degrees) |
+| `hsv_h` | float | 0.015 / — (RTPose / ViTPose) | build | advanced | Hue augmentation gain |
+| `hsv_s` | float | 0.7 / — (RTPose / ViTPose) | build | advanced | Saturation augmentation gain |
+| `hsv_v` | float | 0.4 / — (RTPose / ViTPose) | build | advanced | Value augmentation gain |
+| `degrees` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | Rotation augmentation (+/- degrees) |
+| `translate` | float | 0.1 / — (RTPose / ViTPose) | build | advanced | Translation augmentation fraction |
+| `scale` | float | 0.5 / — (RTPose / ViTPose) | build | advanced | Scale augmentation gain |
+| `shear` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | Shear augmentation (+/- degrees) |
+| `perspective` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | Perspective augmentation |
+| `flipud` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | Vertical flip probability |
+| `fliplr` | float | 0.5 / — (RTPose / ViTPose) | build | advanced | Horizontal flip probability |
+| `bgr` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | BGR channel-swap probability |
+| `mosaic` | float | 1.0 / — (RTPose / ViTPose) | build | advanced | Mosaic probability |
+| `mixup` | float | 0.0 / — (RTPose / ViTPose) | build | advanced | MixUp probability |
+| `horizontal_flip_probability` | float | — / 0.5 (RTPose / ViTPose) | build | advanced | Horizontal flip probability |
+| `half_body_probability` | float | — / 0.3 (RTPose / ViTPose) | build | advanced | Half-body crop probability |
+| `half_body_upper_probability` | float | — / 0.7 (RTPose / ViTPose) | build | advanced | Probability that a half-body crop keeps the upper body |
+| `half_body_scale_factor` | float | — / 1.5 (RTPose / ViTPose) | build | advanced | Half-body crop scale factor |
+| `bbox_shift_probability` | float | — / 0.3 (RTPose / ViTPose) | build | advanced | Box shift probability |
+| `bbox_shift_factor` | float | — / 0.16 (RTPose / ViTPose) | build | advanced | Box shift factor |
+| `bbox_scale_factor` | float | — / 0.5 (RTPose / ViTPose) | build | advanced | Box scale factor |
+| `bbox_rotation_probability` | float | — / 0.6 (RTPose / ViTPose) | build | advanced | Box rotation probability |
+| `bbox_rotation_factor` | float | — / 80.0 (RTPose / ViTPose) | build | advanced | Box rotation factor (degrees) |
 
 ### Scope `common`
 
@@ -286,7 +288,7 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `method` | str | `savgol` | build | form | Smoothing method: median or savgol |
 | `window` | int | 5 | build | form | Smoothing window length |
 | `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
-| `workers` | int | 0 | build | form | Worker processes; 0 = serial |
+| `workers` | int | 0 | build | form | Worker processes (`0` = one per table capped at CPU count; `1` = single process) |
 
 ### Scope `filter_3d`
 
@@ -297,7 +299,7 @@ This reference is generated from the key registry (`animalposetracker/config/sch
 | `method` | str | `savgol` | build | form | Smoothing method: median or savgol |
 | `window` | int | 5 | build | form | Smoothing window length |
 | `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
-| `workers` | int | 0 | build | form | Worker processes; 0 = serial |
+| `workers` | int | 0 | build | form | Worker processes (`0` = one per table capped at CPU count; `1` = single process) |
 
 ### Scope `angles`
 

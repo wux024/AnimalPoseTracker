@@ -1,0 +1,78 @@
+common:
+  device: auto
+train:
+  run:
+    num_workers: 8
+    time_hours: null
+    cache: true
+    fraction: 1.0
+    profile: false
+    plots: true
+    validation_enabled: true
+    seed: 21
+    deterministic: true
+    save: true
+    save_period: 0
+    pretrained: true
+    pretrained_weights: null
+    channels_last: null
+    verbose: true
+    resume: false
+    resume_from: null
+  schedule:
+    early_stopping_patience: 300
+    lr_gamma: 0.1
+    single_cls: false
+    multi_scale: 0.0
+    freeze: null
+    best_metric: YOLO/AP
+    best_metric_mode: max
+  training:
+    epochs: 500
+    batch_size: 64
+    validation_batch_size: 32
+    image_size: 256
+    optimizer: AdamW
+    learning_rate: 0.0005
+    weight_decay: 0.1
+    momentum: 0.9
+    warmup_iters: 500
+    warmup_start_factor: 0.001
+    lr_milestones:
+    - 460
+    - 490
+    gradient_clip_norm: 1.0
+    gradient_accumulation_steps: 1
+    validation_interval: 10
+    log_interval: 50
+    ema: false
+    amp: false
+    layer_decay_rate_by_scale:
+      small: 0.8
+      base: 0.75
+      large: 0.8
+      huge: 0.85
+  loss:
+    label_sigma: 6.0
+    kl_beta: 1.0
+  augmentation:
+    horizontal_flip_probability: 0.5
+    half_body_probability: 0.3
+    half_body_upper_probability: 0.7
+    half_body_scale_factor: 1.5
+    bbox_shift_probability: 0.3
+    bbox_shift_factor: 0.16
+    bbox_scale_factor: 0.5
+    bbox_rotation_probability: 0.6
+    bbox_rotation_factor: 80.0
+export:
+  format: null
+  bits: fp32
+  dynamic: false
+  simplify: true
+  opset: 17
+  workspace: 4.0
+  rknn_target: rk3588
+  optimize: false
+  keras: false
+  nms: false

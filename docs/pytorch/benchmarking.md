@@ -20,11 +20,11 @@ not end-to-end latency — decoding, letterboxing, tracking and writing frames l
 
 | Metric | Definition | Sensitive to |
 |---|---|---|
-| `coco/AP` | mean average precision over OKS thresholds 0.50:0.95 | everything; the headline number |
-| `coco/AR` | mean average recall over the same thresholds | missed instances |
+| `COCO/AP` (or `YOLO/AP`) | mean average precision over OKS thresholds 0.50:0.95 (`AP50` and `AP75` are also reported) | everything; the headline number |
+| `COCO/AR` | mean average recall over the same thresholds | missed instances |
 | `PCK` | fraction of keypoints within a distance threshold, normalized by instance scale | coarse localization |
 | `AUC` | area under the PCK curve across thresholds | the shape of the error distribution |
-| `EPE` | end-point error in pixels | absolute localization, per keypoint |
+| `EPE` | end-point error in pixels (alongside `RMSE` and `EPE-p50`–`EPE-p99` percentiles) | absolute localization, per keypoint |
 | `speed/preprocess_ms`, `speed/inference_ms`, `speed/postprocess_ms` | per-stage forward timing (per crop top-down, per image one-stage); plus `images` and `instances` counts | hardware and batch; not end-to-end latency |
 
 AP is the one to compare across models; EPE is the one to look at when a single landmark is
@@ -75,12 +75,13 @@ annotations, so the comparison stays fair.
 
 ## Published numbers
 
-The README carries four tables, measured once on fixed hardware:
+The README carries five tables, measured once on fixed hardware:
 
 - AnimalRTPose accuracy on AnimalPose at 640×640, per scale;
 - inference latency on NVIDIA GPUs, per scale;
 - latency on edge devices, per scale;
-- AnimalViTPose accuracy on AP10K at 256×256, per variant.
+- AnimalViTPose accuracy on AP10K at 256×256, per variant;
+- AnimalPoseTracker inference time per tested machine and compute unit.
 
 They are measurements, not a benchmark framework: there is no script that regenerates the
 tables, and the hardware is named because latency without a device is meaningless.
@@ -91,7 +92,7 @@ To reproduce an accuracy row:
 
 1. `create` a project on the same dataset descriptor (`animalpose` or `ap10k`);
 2. train with the published scale and input size;
-3. run `val` and read `coco/AP`.
+3. run `val` and read `COCO/AP` (or `YOLO/AP`, matching `best_metric`).
 
 Expect small differences: the split files, the augmentation schedule and the random seed all
 move the last decimal. A number within a point of the table means you reproduced it; a number

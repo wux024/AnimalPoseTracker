@@ -25,11 +25,11 @@
 <img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg" alt="Contributions welcome">
 
 <img src="https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c" alt="PyTorch 2.0+">
-<img src="https://img.shields.io/badge/OpenCV-4.6%2B-5c3ee8" alt="OpenCV 4.6+">
+<img src="https://img.shields.io/badge/OpenCV-4.10%2B-5c3ee8" alt="OpenCV 4.10+">
 <img src="https://img.shields.io/badge/PySide6-6.2%2B-41cd52" alt="PySide6 6.2+">
 <img src="https://img.shields.io/badge/ONNXRuntime-1.10%2B-005ced" alt="ONNXRuntime 1.10+">
 
-<p><sub>📝 The documentation is being expanded — the user guide and the reference pages are complete, the demo walkthroughs are still being written.</sub></p>
+<p><sub>📝 The documentation is being expanded — the user guide, reference pages, and demo walkthroughs are complete; executable notebooks will be added later.</sub></p>
 
 </div>
 
@@ -68,33 +68,39 @@ animalpose-cli export --config <project>/configs/engine.yaml \
     --weights <project>/build/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
-`create` writes the project and its four configs, filled from the model profile's defaults;
-`train` takes the values you want to change for this run.
+`create` writes the project and its four core configuration files (`project.yaml`, `configs/dataset.yaml`, `configs/model.yaml`, and `configs/engine.yaml`), filled from the model profile's defaults; `--analysis` adds `configs/analysis.yaml` and `configs/cameras.yaml` for multi-camera and 3D workflows.
+`train` accepts overrides for the current run.
 `load` validates a project and prints a summary without opening the GUI or writing files.
-Command-line values override `configs/engine.yaml` and are recorded there, so the next run
-starts from what this one used. Run-level keys (`--project`, `--name`, `--no-overwrite`,
-`--device`) describe the run, not the project, and are never written back.
+Command-line values override `configs/engine.yaml` (or `configs/analysis.yaml` for analysis stages) and are recorded there so the next run starts from what this one used. Run-level keys (`--project`, `--name`, `--no-overwrite`, `--device`) describe the run rather than the project and are never written back.
 
 # Documentation: The AnimalPoseTracker Process
 
 ![](docs/assets/overview.svg)
 
-`animalpose-cli --help` lists all ten workflows. `animalposetracker`,
-`animalpose-annotator` and `animalpose-inferencer` open the three windows; the inferencer also
+`animalpose-cli --help` lists all seventeen commands. `animalposetracker`,
+`animalpose-annotator`, and `animalpose-inferencer` open the three desktop windows; the inferencer also
 runs an exported engine (`.onnx`, `.engine`, `.mlpackage`, ...) without a project.
 
 | Step | Command | What you get |
 |---|---|---|
-| 1. Create | `animalpose-cli create` | Four configs, empty dataset layout |
-| 2. Label | `animalpose-annotator` | Boxes, classes, keypoints, skeleton |
-| 3. Train | `animalpose-cli train` | `best.pt`, `training.jsonl`, `results.png` |
-| 4. Evaluate | `animalpose-cli val` | `metrics.json` — AP, AR, PCK, AUC, EPE |
-| 5. Predict | `animalpose-cli predict` | `predictions.json`, rendered video |
-| 6. Export | `animalpose-cli export` | `<model>.<format>` + `.json` sidecar |
-| 7. Infer | `animalpose-cli infer` | Live overlay from camera or stream |
-| 8. 3D | `animalpose-cli calibrate` | Rig intrinsics and extrinsics (ChArUco) |
-|  | `animalpose-cli pose3d` | `analysis/pose3d/...csv` — 3D keypoints |
-|  | `animalpose-cli pose3d-render` | 3D video, trajectory plot, summary |
+| 1. Create / Load | `animalpose-cli create` | Project layout and configuration files |
+|  | `animalpose-cli load` | Project validation and configuration summary |
+| 2. Label | `animalpose-annotator` | Bounding boxes, classes, keypoints, skeleton |
+| 3. Train | `animalpose-cli train` | `build/train/weights/best.pt`, `training.jsonl`, `training.csv`, `results.png` |
+| 4. Evaluate | `animalpose-cli val` | `build/val/metrics.json` — AP, AR, PCK, AUC, EPE |
+| 5. Predict | `animalpose-cli predict` | `build/predict/coco.json`, rendered images (`build/predict/images/`) |
+| 6. Export | `animalpose-cli export` | `build/export/<model>.<format>` + `.json` / `metadata.json` sidecar |
+| 7. Infer | `animalpose-cli infer` | Live overlay, video, or JSONL records from a camera, file, or stream |
+| 8. Analysis & 3D | `animalpose-cli pose2d` | `analysis/pose2d/unfiltered/<clip>_<cam>.csv` — 2D keypoints on project videos |
+|  | `animalpose-cli filter-2d` | `analysis/pose2d/filtered/<clip>_<cam>.csv` — smoothed 2D tables |
+|  | `animalpose-cli calibrate` | `configs/cameras.yaml` — rig intrinsics and extrinsics (ChArUco) |
+|  | `animalpose-cli pose3d` | `analysis/pose3d/2d-<state>/3d-unfiltered/<clip>.csv` — 3D keypoints |
+|  | `animalpose-cli filter-3d` | `analysis/pose3d/2d-<state>/3d-filtered/<clip>.csv` — smoothed 3D tables |
+|  | `animalpose-cli angles` | `analysis/pose3d/angles/2d-<state>/3d-<state>/<clip>.csv` — joint angles |
+|  | `animalpose-cli render-2d` | Rendered 2D overlay videos (`analysis/pose2d/<state>/videos/`) |
+|  | `animalpose-cli render-3d` | Rendered 3D view videos and optional trajectory plot |
+|  | `animalpose-cli render-combined` | Side-by-side 2D and 3D videos |
+|  | `animalpose-cli pipeline` | End-to-end execution of the offline analysis chain |
 
 Every command takes `--help`; the flags used most often are in
 [Getting started](docs/UseOverviewGuide.md).
@@ -109,10 +115,10 @@ step leaves behind. [Walk through it](docs/quick-start/single_animal_quick_guide
 
 # Why another pose tracker?
 
-It continues to be actively maintained, and it aims at a usable `CLI` and `GUI` for
+It is actively maintained and provides both a `CLI` and a `GUI` for
 computer-vision researchers and life scientists alike: state-of-the-art models under one
-project format, with defaults that work before they are tuned. What sets it apart is the
-breadth — one project trains, validates, predicts, exports and reconstructs in 3D, rather
+project format, with defaults that work before they are tuned. What sets it apart is its
+breadth — one project trains, validates, predicts, exports, and reconstructs in 3D, rather
 than handing you a model and leaving the rest to glue code.
 
 Reading the two papers below is the shortest way to see what each model is for and how to
@@ -120,16 +126,16 @@ adapt it to your setting.
 
 ## Performance 🔥
 
-Two model families share one training loop, CLI, validator and export path:
+Two model families share one training loop, CLI, validator, and export path:
 
 - **AnimalRTPose** — single-stage, real-time; predicts boxes and keypoints in one pass, so it
-  runs without a detector. N/S/M/L/X scales.
+  runs without a detector. Scales: N/S/M/L/X.
 - **AnimalViTPose** — top-down ViT with a SimCC head; crops each instance from an annotated
-  or detected box and maps the prediction back. Small/Base/Large/Huge.
+  or detected box and maps the prediction back. Scales: Small/Base/Large/Huge (`S`/`B`/`L`/`H`).
 
 Inference is not limited to these two. One-stage artifacts decode from any of three output
-layouts — raw pose head, NMS-applied head, end-to-end head. Two-stage artifacts (SimCC head)
-run as well, with `--detector-weights` supplying the boxes they crop from.
+layouts — raw pose head, NMS-applied head, or end-to-end head. Two-stage artifacts (SimCC head)
+run as well, with `--detector-weights` supplying the boxes from which instances are cropped.
 
 **AnimalRTPose** on AnimalPose, 640 x 640 input (Neural Networks, 2025):
 
@@ -278,8 +284,9 @@ For every release, see the [releases page](https://github.com/wux024/AnimalPoseT
 
 - Two model families sharing one training loop: AnimalRTPose (one-stage, N/S/M/L/X) and
   AnimalViTPose (top-down with a SimCC head, Small/Base/Large/Huge).
-- Ten CLI workflows from `create` to `pose3d-render`, plus three desktop applications that
-  read and write the same project files.
+- Seventeen CLI commands covering project setup, training, evaluation, prediction, export,
+  live inference, and offline 2D/3D pose analysis, plus three desktop applications that read
+  and write the same project files.
 - An export matrix covering PyTorch, TorchScript, ONNX, OpenVINO, TensorRT, CoreML, the
   TensorFlow family, PaddlePaddle, MNN, NCNN, IMX500, RKNN and Triton, each behind its own
   extra.
@@ -302,8 +309,8 @@ For every release, see the [releases page](https://github.com/wux024/AnimalPoseT
   deployment pipeline and desktop GUIs.
 - **2026** — *AnimalViTPose* in Engineering Applications of Artificial Intelligence, adding
   the feature-map orthogonal decomposition decoder.
-- **2026-10** — **0.1.0**: first public release — two model families, ten CLI workflows,
-  three desktop applications, an export matrix, multi-camera 3D with rendering.
+- **2026-10** — **0.1.0**: first public release — two model families, seventeen CLI commands,
+  three desktop applications, an export matrix, and multi-camera 3D reconstruction and rendering.
 
 # Funding
 

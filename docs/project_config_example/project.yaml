@@ -4,3 +4,6 @@ model_type: AnimalViTPose
 model_scale: S
 date: '20261007'
 sources: []
+analysis: false
+public_dataset: null
+

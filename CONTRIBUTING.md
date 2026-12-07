@@ -1,18 +1,18 @@
 # Contributing to AnimalPoseTracker
 
-Bug reports, dataset descriptors, model profiles, documentation fixes and code changes are all
-useful. This page covers how to get a change to the point where it can be merged.
+Bug reports, dataset descriptors, model profiles, documentation fixes, and code changes are all
+welcome. This page covers how to prepare a change so it is ready to merge.
 
 ## Ways to contribute
 
-- **Report a bug** — a command, the config and the traceback. Without the config it is usually
-  not reproducible.
-- **Add a dataset descriptor** — a YAML under `animalposetracker/cfg/datasets/` describing
-  keypoints, skeleton, OKS sigmas and split folders. These are cheap to add and immediately
+- **Report a bug** — include the command, the configuration, and the traceback. Without the
+  configuration, issues are usually not reproducible.
+- **Add a dataset descriptor** — add a YAML file under `animalposetracker/cfg/datasets/` describing
+  keypoints, skeleton, OKS sigmas, and split folders. These are lightweight to add and immediately
   useful.
-- **Add a model profile** — a backbone or head that builds from the existing registry.
-- **Fix documentation** — a page that is wrong is worse than a page that is missing.
-- **Send code** — a new tracker, export format, metric or stage.
+- **Add a model profile** — add a backbone or head that builds from the existing registry.
+- **Fix documentation** — inaccurate documentation is worse than missing documentation.
+- **Send code** — implement a new tracker, export format, metric, or pipeline stage.
 
 ## Development setup
 
@@ -33,9 +33,9 @@ For export or 3D work, add the extra you need (`.[export]`, `.[export-openvino]`
 python -m pytest -q
 ```
 
-The suite is organised by package; see the test table in the
-[developer guide](docs/development/index.md). A change should come with the test file that
-covers it — for a new CLI surface, `tests/test_cli.py`; for a 3D change, the matching
+The suite is organized by package; see the test table in the
+[developer guide](docs/development/index.md). Every change should include or update the test file
+that covers it — for a CLI change, `tests/test_cli.py`; for a 3D change, the matching
 `tests/test_pose3d_*.py`.
 
 ## Documentation
@@ -59,9 +59,9 @@ moving a file, update the links that pointed at it.
 1. Branch from `main`.
 2. Keep the change to one subject; a bug fix and a refactor in one PR are hard to review.
 3. Add or update tests, and run the suite.
-4. If behaviour changes, update the page that documents it — the docs are part of the change,
+4. If behavior changes, update the page that documents it — documentation is part of the change,
    not a follow-up.
-5. Describe what you ran: the command, the dataset, the result.
+5. Describe what you ran: the command, the dataset, and the result.
 
 ## Reporting issues
 

@@ -59,8 +59,8 @@ pip install -v -e ".[training,gui]"    # desktop: GUI + built-in training
 pip install -v -e ".[training]"        # headless server: CLI + built-in training
 ```
 
-Add `viz` when the 3D view is wanted — `render-2d`, `render-3d` and `render-combined` draw
-through VTK, which is about 90 MB and useless on a machine that only triangulates:
+Add `viz` when the 3D view is needed — `render-3d` (and `render-combined`, which pairs it with `render-2d`) draws
+through VTK (`pyvista`), which is about 90 MB and unnecessary on a machine that only triangulates or renders 2D overlays:
 
 ```bash
 pip install -v -e ".[training,viz]"         # server that also renders
@@ -154,7 +154,7 @@ Configuration keys and the project layout are versioned together with the packag
 created by an older release may carry keys that no longer exist, or miss keys the new
 release expects; the resolver reports the mismatch by name rather than guessing.
 
-In that case, recreate the project with the current `create` and copy the dataset paths and
+In that case, run `tools/migrate_legacy_configs.py` (for projects carrying a single `configs/runtime.yaml`) or recreate the project with the current `create` and copy the dataset paths and
 labels across. Checkpoints (`best.pt` / `last.pt`) stay loadable across minor versions, and
 `tools/convert_legacy_checkpoint.py` converts the older formats.
 
@@ -198,8 +198,7 @@ three helped.
 **The GUI will not start on Linux.** Qt needs the system's X/Wayland libraries; install the
 distribution packages for Qt 6 if the PySide6 wheel reports a missing `.so`.
 
-**The GUI starts but the camera list is empty.** `PyCameraList` is a Windows-only extra; on
-other platforms the inferencer accepts a video file or a stream URL instead.
+**The GUI starts, but the camera list is empty.** On Windows, camera enumeration uses `PyCameraList` (installed with the `gui` extra); on Linux it scans `/dev/video*`, and on macOS it probes camera indices. Verify device permissions or pass a video file instead (for network streams, use `animalpose-cli infer --source <url>`).
 
 ### AnimalPoseTracker
 

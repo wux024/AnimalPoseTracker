@@ -36,16 +36,15 @@ memory. When a run runs out, lower `--batch-size` first, then `--image-size`.
 
 ### Camera hardware
 
-Nothing about the camera is prescribed: colour, monochrome, USB, CSI, industrial or phone
+Nothing about the camera is prescribed: color, monochrome, USB, CSI, industrial, or phone
 footage all work, as long as you can see the landmarks. Two practical points:
 
 - **resolution** — the keypoints need to be visible, not the whole animal; a tight crop at
   640 px beats a wide shot at 4K;
-- **frame rate** — for behaviour, the frame rate matters more than the resolution; a 30 fps
+- **frame rate** — for behavior, the frame rate matters more than the resolution; a 30 fps
   clip with motion blur is worse than a 60 fps clip with less detail.
 
-The inferencer's camera list is a Windows-only convenience (`PyCameraList`); elsewhere pass an
-index or a video file.
+In `animalpose-inferencer`, camera enumeration uses `PyCameraList` on Windows, `/dev/video*` on Linux, and index probing on macOS; `animalpose-cli infer --source` accepts a camera index, video file, or stream URL on any platform.
 
 ## Software
 

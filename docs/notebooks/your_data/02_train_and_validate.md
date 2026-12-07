@@ -21,19 +21,18 @@ dataset descriptor, the model family from `project.yaml`, the epochs and batch s
 
 ```python
 project.train()
+project.process.wait()   # train() launches a subprocess; wait for it to finish
 ```
 
-`train()` blocks while the configured training runs — the same engine as
-`animalpose-cli train`, so a notebook cell and a terminal produce identical runs. For a
+`train()` spawns the same worker process as
+`animalpose-cli train`, so a script and a terminal produce identical runs. For a
 first pass on your own labels, set a small budget in `configs/engine.yaml` first:
 
 ```yaml
 train:
-  models:
-    AnimalRTPose:
-      training:
-        epochs: 30
-        batch_size: 8
+  training:
+    epochs: 30
+    batch_size: 8
 ```
 
 Early stopping can end the run before the epoch budget; that is a normal, successful exit
@@ -41,38 +40,41 @@ Early stopping can end the run before the epoch budget; that is a normal, succes
 
 ## Reading `training.jsonl`
 
-One record per epoch lands in `build/train/training.jsonl` — losses, learning rate,
-validation metrics. Reading it while the run is alive is the intended way to watch:
+One `epoch_end` event per epoch lands in `build/train/training.jsonl` — losses, learning rate,
+and validation metrics (and `training.csv` summarizes them at exit). Reading it while the run is alive is the intended way to watch:
 
 ```python
 import json
 
-for line in open("projects/mice-me-AnimalRTPose-N-demo/build/train/training.jsonl"):
-    record = json.loads(line)
-    if record["event"] == "epoch":
-        print(record["epoch"], record["metrics"])
+with open("projects/mice-me-AnimalRTPose-N-demo/build/train/training.jsonl", encoding="utf-8") as handle:
+    for line in handle:
+        record = json.loads(line)
+        if record["event"] == "epoch_end":
+            print(record["epoch"], record["metrics"])
 ```
 
-Each line is a structured event — `event`, `epoch`, `metrics` and friends — so filter on
+Each line is a structured event — `event`, `epoch`, `metrics`, and related fields — so filter on
 `event` before reading the numbers. The same metrics are plotted at the end in `build/train/results.png`. What to look for:
 the box/keypoint losses falling and flattening, and the validation metric no longer
-improving for `early_stopping_patience` epochs before the stop.
+improving for `early_stopping_patience` epochs before stopping.
 
 ## Validating
 
 ```python
 project.evaluate()
+project.process.wait()
 ```
 
 This validates `build/train/weights/best.pt` — the best checkpoint, not the last epoch —
-and writes `build/val/metrics.json`: AP, AR, PCK, AUC, EPE, with the per-keypoint
-breakdown. With a handful of labelled frames the absolute number means little; what matters
+and writes `build/val/metrics.json`: AP, AR, PCK, AUC, and EPE, with the per-keypoint
+breakdown. With a handful of labeled frames, the absolute number means little; what matters
 is whether it moves when you add labels. That loop — label more of what fails, retrain from
 `best.pt`, re-validate on the same split — is the refinement cycle, and it is the whole
-point of doing this from Python: the three calls above in a loop are the workflow.
+point of doing this from Python: the calls above in a loop are the workflow.
 
 ```python
-project.resume()  # continue from last.pt, or pass a checkpoint path
+project.resume("build/train/weights/last.pt")  # pass "" to fall back to build/train/weights/last.pt
+project.process.wait()
 ```
 
 ## Where to go next

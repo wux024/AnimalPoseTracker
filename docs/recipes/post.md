@@ -18,29 +18,30 @@ frame numbers stay addressable and the table never shifts against the video.
 
 `filter-2d` smooths each trajectory — the `(source, instance)` pair — along time, with
 `median` for spikes or `savgol` for drift, and writes a sibling table instead of overwriting:
-`analysis/pose2d/unfiltered/hand_0_camA.csv` becomes `analysis/pose2d/filtered/hand_0_camA.csv`. `pose3d --filtered`
-reads the smoothed state; without the flag it reads the raw one, so the two triangulations
+`analysis/pose2d/unfiltered/<clip>_<cam>.csv` becomes `analysis/pose2d/filtered/<clip>_<cam>.csv`. Setting `common.filtered_2d: true` in `configs/analysis.yaml` tells `pose3d` to
+read the smoothed 2D state into `analysis/pose3d/2d-filtered/3d-unfiltered/`; with `false` (default) it reads the unfiltered state into `2d-unfiltered/3d-unfiltered/`, so the two triangulations
 never collide.
 
 Tables are independent work, so `filter-2d` and `filter-3d` run one worker process per table
-and smooth the cameras of a recording at the same time. `--workers 1` keeps everything in one
+and smooth the cameras of a recording concurrently (`--workers 0` default). `--workers 1` keeps everything in one
 process.
 
 ## Images and dataset splits
 
-`predict` owns those — it walks an image, a directory or a glob and writes COCO:
+`predict` owns those — it accepts either an image/directory/glob via `--source` or a dataset split via `--split` (mutually exclusive) and writes COCO output:
 
 ```bash
-animalpose-cli predict --source photos/ --split test
+animalpose-cli predict --source photos/
+# or:
+animalpose-cli predict --split test
 ```
 
-It writes `build/predict/images/` and `build/predict/coco.json`. It takes no tracker and
+It loads `build/train/weights/best.pt` and writes `build/predict/images/` and `build/predict/coco.json`. It takes no tracker and
 no filter: smoothing belongs to the table chain above.
 
 ## Tracking while running
 
-Tracking also exists in the live engine, applied to the stream rather than to a table:
-`animalpose-cli infer --tracker bytetrack`, with an `infer.yaml` supplying the default.
+Tracking lives in the live engine (`animalpose-cli infer --tracker bytetrack` or `animalpose-inferencer`), applied to the stream rather than to an offline table, with an optional `infer.yaml` supplying defaults.
 Configuring it there does not affect the offline tables, and vice versa.
 
 ## Synchronized multi-camera 3D
@@ -59,7 +60,7 @@ cameras = {
 
 results_3d = project.triangulate(
     predictions_by_camera={
-        "left": "analysis/pose2d/analysis/pose2d/unfiltered/hand_0_camA.csv",
+        "left": "analysis/pose2d/unfiltered/hand_0_camA.csv",
         "right": "analysis/pose2d/unfiltered/hand_0_camB.csv",
         "top": "analysis/pose2d/unfiltered/hand_0_camC.csv",
     },

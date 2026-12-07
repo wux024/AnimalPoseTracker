@@ -19,7 +19,7 @@ from this graph, so exporting it first doubles as a sanity check. The artifact l
 
 ### 2. The sidecar contract
 
-Every export writes `<artifact>.json` beside the artifact. The inferencer reads it to learn
+Every file-based export writes `<artifact>.json` beside the artifact (directory-based formats such as OpenVINO, SavedModel, TF.js, Paddle, NCNN, IMX, and RKNN write `<artifact_dir>/metadata.json`). The inferencer reads it to learn
 what the graph cannot say about itself:
 
 | Key | Meaning |
@@ -57,16 +57,15 @@ Each format needs its own SDK, loaded lazily — you only install what you expor
 toolchains beyond pip (Edge TPU, IMX500, RKNN) fail with a format-specific message when the
 pieces are missing — that is a dependency statement, not a crash.
 
-### 4. Verify by predicting with the artifact
+### 4. Verify by running the exported artifact with `infer`
 
 ```bash
-animalpose-cli pose2d --config configs/engine.yaml \
-    --weights build/export/best.onnx --split val
+animalpose-cli infer --poser-weights build/export/best.onnx \
+    --source clip.mp4 --records check.jsonl
 ```
 
-`--weights` accepts an exported artifact directly; the sidecar tells the worker how to
-preprocess and decode. Comparing this run's `analysis/pose2d/unfiltered/hand_0_camA.csv` against the `.pt` run is the
-real export test — a format conversion that changes keypoints shows up here, not in the
+`infer` loads the exported artifact directly (using the sidecar for preprocessing and decoding), while offline `predict` and `pose2d` run native `.pt` checkpoints only. Comparing `check.jsonl` against a `.pt` `pose2d` run on the same clip is the
+real export test — a format conversion that shifts keypoints shows up here, not in the
 exporter's exit code.
 
 ### 5. Precision and graph options
@@ -74,13 +73,11 @@ exporter's exit code.
 `--bits {FP32,FP16,INT8}` picks the precision in one word — the same flag `infer` uses, so
 the two entry points read alike. FP16 and INT8 shrink and speed up the artifact where the
 format supports it; unsupported requests are rejected rather than silently ignored. INT8
-covers onnx (static QDQ), openvino (nncf), TensorRT (entropy calibrator, cache kept beside
-the engine), TFLite, Edge TPU, MNN and IMX500. The project stores the choice as a
-`half`/`int8` pair, and `--bits` writes both keys, so asking for `FP32` also clears a
-project-level `half: true`. Calibration reads the first 200 training images and preprocesses
-them exactly as inference does; for onnx the FP32 graph is an intermediate and only the
+covers ONNX (static QDQ), OpenVINO (NNCF), TensorRT (entropy calibrator, cache kept beside
+the engine), TFLite, Edge TPU, MNN, and IMX500. The project records the choice in `export.bits` in `configs/engine.yaml`. Calibration reads up to the first 200 training images and preprocesses
+them exactly as inference does; for ONNX, the FP32 graph is an intermediate and only the
 `_int8` artifact is kept. `--dynamic` requests dynamic input axes for families whose export graph allows it;
-`--simplify` runs the ONNX graph optimizer. The defaults are the safe path — change one flag
+`--simplify` / `--no-simplify` toggles ONNX graph simplification. The defaults are the safe path — change one flag
 at a time and re-run step 4.
 
 ## Where to go next

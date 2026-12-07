@@ -9,9 +9,9 @@ the workflow are in the [User guide](../main-workflows/user-guide.md).
 | | AnimalRTPose | AnimalViTPose |
 |---|---|---|
 | Stage | one | two (box, then crop) |
-| Needs a detector | no | for live inference only |
-| Boxes at train/val/predict | predicted internally | read from the split's annotations |
-| Scales | N / S / M / L / X | Small / Base / Large / Huge |
+| Needs a detector | no | for unannotated videos (`pose2d`) and live inference (`infer`) |
+| Boxes at train/val/`predict --split` | predicted internally | read from the split's annotations |
+| Scales | N / S / M / L / X | Small / Base / Large / Huge (`S` / `B` / `L` / `H`) |
 | Input | the full frame | one padded crop per instance |
 | Best at | real-time, separated animals | overlapping instances, box-accurate data |
 
@@ -28,27 +28,27 @@ animalpose-cli create --dataset trimouse --workspace projects --name vit --worke
 cd projects/vit-me-AnimalViTPose-B-demo
 ```
 
-The model family is written into `project.yaml` at creation; it selects the profile under
-`training.models` and cannot be changed by editing a runtime key.
+The model family is written into `project.yaml` at creation; it flattens the matching profile from
+`cfg/defaults/engine.yaml` into `configs/engine.yaml` and cannot be changed by editing a runtime key.
 
 ### 2. Check the boxes
 
-Every stage reads boxes from the split annotations:
+Training, validation, and split prediction read boxes from the split annotations:
 
 ```bash
 animalpose-cli load .
 ```
 
 The summary reports the instances per split. An image with no box is invisible to training —
-for this family, an unlabelled animal is not "learned as background", it is simply skipped.
+for this family, an unlabeled animal is not "learned as background"; it is simply skipped.
 
 How the crop is built, and where to tune it:
 
 | Setting | Meaning | Lives in |
 |---|---|---|
-| `bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
+| `preprocessing.bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
 | `image_size` | the square the crop is resized to | `configs/engine.yaml` (`train.training`) |
-| `simcc_split_ratio` | SimCC binning granularity | `configs/model.yaml` |
+| `simcc.split_ratio` | SimCC binning granularity (default 2.0) | `configs/model.yaml` |
 
 ### 3. Train
 
@@ -56,8 +56,8 @@ How the crop is built, and where to tune it:
 animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 --device 0
 ```
 
-`auto` picks AdamW for this family. Training reads the boxes from the labels and applies the
-same crop-and-normalize path the deployment uses, so what you validate is what you serve.
+The profile defaults to `AdamW` (`auto` also selects `AdamW` for this family). Training reads the boxes from the labels and applies the
+same crop-and-normalize path that deployment uses, so what you validate is what you serve.
 
 ### 4. Validate
 
@@ -67,19 +67,17 @@ animalpose-cli val --config configs/engine.yaml \
 ```
 
 Flip test-time augmentation is **off** by default here, so the reported AP matches the
-shipped SimCC decoder. Set `validation.flip_tta: true` to enable it and expect higher numbers
+shipped SimCC decoder. Set `pose2d.flip_tta: true` in `configs/analysis.yaml` (in analysis projects) to enable it and expect higher numbers
 than the deployment path produces.
 
 ### 5. Predict
 
 ```bash
-animalpose-cli pose2d --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --split test
+animalpose-cli predict --config configs/engine.yaml --split test
 ```
 
-Project prediction takes each instance box from the selected split, crops it, runs the ViT and
-maps the SimCC points back to the source frame. It never loads a detector — the box always
-comes from the labels.
+Split prediction takes each instance box from the selected split's COCO annotations, crops it, runs the ViT, and
+maps the SimCC points back to the source frame, writing `build/predict/coco.json` and rendered images under `build/predict/images/`. (For project videos in an `--analysis` project, run `animalpose-cli pose2d --detector-weights <detector.pt>`.)
 
 ### 6. Compare with the one-stage family
 

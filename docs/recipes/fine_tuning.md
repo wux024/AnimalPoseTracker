@@ -15,33 +15,33 @@ Three things differ from a from-scratch run:
 | Setting | From scratch | Fine-tune |
 |---|---|---|
 | `--pretrained` | `--no-pretrained` (or `pretrained: false` in the config) | a checkpoint path |
-| `--freeze` | 0 | 5–10 |
-| `--learning-rate` | profile default | a tenth of it |
+| `--freeze` | omitted / `null` | `5`–`10` (layer count or comma-separated layer indices) |
+| `--learning-rate` | profile default | roughly a tenth of it |
 
 The learning rate matters most: a full-rate schedule on a pretrained backbone destroys what it
 learned in the first epoch.
 
 ## Freeze layers
 
-`--freeze N` freezes the backbone for the first N epochs, then unfreezes everything. What it
+`--freeze N` freezes the first `N` graph layers (or explicit indices such as `--freeze 0,1,2`) for the entire training run. What it
 buys:
 
-- the head adapts to your keypoint layout without disturbing the features;
+- the head adapts to your keypoint layout without disturbing early backbone features;
 - a small dataset trains without overfitting the backbone;
 - a short run finishes sooner.
 
-What it costs: if your species looks nothing like the pretraining data, a frozen backbone caps
-the accuracy — unfreeze earlier, or start from scratch.
+What it costs: if your species looks nothing like the pretraining data, frozen backbone layers cap
+accuracy — freeze fewer layers, start a second fine-tuning pass from `best.pt` without `--freeze`, or train from scratch.
 
 ## Small-data settings
 
 | Symptom | Setting |
 |---|---|
-| overfitting after a few epochs | more augmentation, lower learning rate, freeze longer |
-| validation loss flat | raise the learning rate, unfreeze earlier |
-| good train, bad val | the split leaks: check that `val` frames come from different videos |
+| overfitting after a few epochs | more augmentation, lower learning rate, freeze more early layers |
+| validation loss flat | raise the learning rate, freeze fewer layers (or run a second unfrozen stage) |
+| good train, bad val | split leakage: verify that `val` frames come from different videos |
 
-A few hundred labelled frames per behaviour is a realistic starting point; the point of
+A few hundred labeled frames per behavior is a realistic starting point; the point of
 fine-tuning is that you do not need thousands.
 
 ## Compare before and after

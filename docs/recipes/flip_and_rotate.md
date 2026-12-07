@@ -12,7 +12,7 @@
 
 - mosaic and mixup change the composition, not the labels
 - rotation and scale are bounded by the instance size
-- colour jitter is applied after geometry, never before
+- color jitter is applied after geometry, never before
 
 ## What to disable
 

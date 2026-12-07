@@ -11,7 +11,7 @@ A model file (`animalposetracker/cfg/models/*.yaml`) carries four things:
 |---|---|
 | `nc` | class count the head is built with |
 | `kpt_shape` | `[K, D]` — keypoints and their channels |
-| `scales` | compound scaling constants for the named sizes |
+| `scales` / `model_variants` | compound scaling constants (`animalrtpose.yaml`) or ViT variant tables (`animalvitpose.yaml`) |
 | `backbone` / `head` | the module graph, as a list of rows |
 
 `configs/model.yaml` in a project starts as a copy of the selected profile, so editing the
@@ -103,7 +103,7 @@ one:
 1. **The name in the YAML is the class name** unless the registry declares an alias.
 2. **Positional arguments are passed through unchanged** — a module that wants keyword options
    takes them as a trailing dict in the row (`{padding: 2}`).
-3. **The builder stays torch-free until build time** — `nn.spec` parses the graph without
+3. **The builder stays torch-free until build time** — `animalposetracker.engine.nn.spec` parses the graph without
    importing torch, which is what lets `create` validate a model file on a machine that has no
    PyTorch installed.
 

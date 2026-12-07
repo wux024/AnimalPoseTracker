@@ -6,19 +6,19 @@ Runs `.mlpackage` artifacts through the CoreML runtime.
 
 | Property | Value |
 |---|---|
-| Format | `.mlpackage` |
+| Format | `.mlpackage` / `.mlmodel` |
 | Install | `pip install coremltools>=8.0` |
-| Devices | Apple silicon, macOS |
+| Devices | Apple Silicon (`Metal`), macOS |
 
 ## When to use it
 
-Pick this engine when the deployment machine is apple silicon and the
-artifact was exported for it. The engine is implied by the artifact's extension;
-`--engine` overrides the choice when a format has several runtimes.
+Pick this engine when deploying on Apple Silicon / macOS and the
+artifact was exported for CoreML. The engine is implied by the artifact's extension;
+`--engine coreml` overrides the choice when a format has several runtimes.
 
 ## Limits
 
-- export needs a Mac with coremltools
+- export requires a Mac with `coremltools`
 - compute units: CPU, GPU, Neural Engine, or all
 - the package bundles the preprocessing it was exported with
 

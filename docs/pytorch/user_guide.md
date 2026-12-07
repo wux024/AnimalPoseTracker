@@ -30,9 +30,8 @@ each flag it was given. A run started one way can be resumed the other.
 
 ### Profiles
 
-`animalposetracker/cfg/training.yaml` holds two layers: `training.shared` with the values both
-families use, and `training.models.<Family>` with only what differs. A project's
-`configs/engine.yaml` starts as a snapshot of the selected profile, so every key is visible
+`animalposetracker/cfg/defaults/engine.yaml` holds the package training defaults: shared keys under `train.run` and `train.schedule`, and per-family keys under `train.models.<Family>` (`training`, `loss`, `augmentation`). A project's
+`configs/engine.yaml` starts as a flattened snapshot of the selected profile (`train.run`, `train.schedule`, `train.training`, `train.loss`, `train.augmentation`), so every key is visible
 and editable.
 
 ### Optimizer
@@ -56,11 +55,11 @@ round them at every validation.
 
 ### Freezing and resuming
 
-- `--freeze N` freezes the backbone for the first N epochs, then unfreezes. Useful when the new
+- `--freeze N` freezes the first `N` graph layers (or explicit comma-separated layer indices, e.g., `--freeze 0,1,2`) for the entire training run. Useful when the new
   data is small and the checkpoint already knows the domain.
-- `--pretrained <path>` starts a new run from a checkpoint; bare `--pretrained` takes the
-  profile's automatic one, `--no-pretrained` starts from scratch.
-- `--resume path` continues an interrupted run: optimizer state, epoch counter and EMA are
+- `--pretrained <path>` starts a new run from a checkpoint; bare `--pretrained` uses the
+  profile's default pretrained checkpoint, and `--no-pretrained` starts from scratch.
+- `--resume <path>` continues an interrupted run: optimizer state, epoch counter, and EMA are
   restored, so the schedule continues rather than restarting.
 
 `--pretrained` and `--resume` are not the same thing: the first starts a new run from a model,
@@ -89,19 +88,18 @@ never larger than the number of training images.
 
 ### Distributed runs
 
-`--device 0,1` trains on two GPUs with DistributedDataParallel. Nothing else changes: the batch
-size stays per device, the learning rate is scaled by the nominal batch, and the checkpoint is
-written once, by rank 0.
+`--device 0,1` trains on multiple GPUs with `DistributedDataParallel`. `--batch-size` specifies the **global** batch size split evenly across devices (`batch_size // world_size` per GPU, so it must be divisible by the GPU count), the learning rate is scaled by the nominal batch size, and checkpoints are written once, by rank 0.
 
 ## Where outputs go
 
 | Path | Contents |
 |---|---|
 | `build/train/weights/best.pt` | best validation checkpoint |
-| `build/train/weights/last.pt` | final epoch, for `--resume` |
-| `build/train/training.jsonl` | one record per epoch: losses, learning rate, metrics |
-| `build/train/results.png` | the curves, re-written at the end |
-| `build/val/metrics.json` | AP, AR, PCK, AUC, EPE and the per-keypoint breakdown |
+| `build/train/weights/last.pt` | latest completed epoch, for `--resume` |
+| `build/train/training.jsonl` | one JSON event record per epoch: losses, learning rate, metrics |
+| `build/train/training.csv` | tabular per-epoch summary written at exit |
+| `build/train/results.png` | the curves, rewritten at the end of the run |
+| `build/val/metrics.json` | AP, AR, PCK, AUC, EPE, and the per-keypoint breakdown |
 
 `training.jsonl` is append-only within a run, so an interrupted run leaves the epochs it
 finished; `--resume` appends to the same file.
@@ -110,23 +108,23 @@ finished; `--resume` appends to the same file.
 
 | Object | Purpose |
 |---|---|
-| `animalposetracker.engine.training.cli` | the `train` command and its flags |
+| `animalposetracker.engine.commands.train` | the `train` command and its flags |
 | `animalposetracker.engine.training.config.TrainingConfig` | the resolved settings for one run |
-| `animalposetracker.engine.training.engine` | the epoch loop, EMA, AMP, checkpointing |
+| `animalposetracker.engine.training.engine` | the epoch loop, EMA, AMP, and checkpointing |
 | `animalposetracker.engine.training.profiles` | per-family defaults and scale mapping |
-| `animalposetracker.engine.training.checkpoint` | save, load, resume |
+| `animalposetracker.engine.training.checkpoint` | save, load, and resume helpers |
 
 ## Changing the training recipe
 
 Three levels, in increasing order of commitment:
 
-1. **A flag** — `--epochs`, `--batch-size`, `--learning-rate`: wins the run, then is recorded
+1. **A flag** — `--epochs`, `--batch-size`, `--learning-rate`: wins the run and is recorded
    into `configs/engine.yaml` so the next run starts from it. Run-level keys (`--project`,
    `--name`, `--no-overwrite`, `--device`) describe the run and are never written back.
-2. **`configs/engine.yaml`** — durable for the project: the profile snapshot plus every
+2. **`configs/engine.yaml`** — durable for the project: the flattened profile snapshot plus every
    override a run has recorded.
-3. **`cfg/training.yaml`** — changes the default for every new project; a package edit, and it
-   needs the tests to stay green.
+3. **`animalposetracker/cfg/defaults/engine.yaml`** — changes the default for every new project; a package edit, and it
+   requires the tests to stay green.
 
 Only the first two are expected in normal use. The third is for developing the toolbox itself,
 and `tests/test_config_schema.py` checks that the schema and the defaults stay aligned.

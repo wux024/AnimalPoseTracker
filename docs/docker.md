@@ -26,7 +26,8 @@ FROM pytorch/pytorch:2.5.0-cuda12.4-cudnn9-runtime
 WORKDIR /app
 COPY . /app
 
-# the extras you actually deploy with; `.[training]` covers train/val/predict/export
+# install the extras you deploy with; `.[training]` covers train/val/predict and TorchScript export
+# (add `export` for ONNX, `viz` for 3D rendering, etc.)
 RUN pip install --no-cache-dir -e ".[training]"
 
 ENTRYPOINT ["animalpose-cli"]
@@ -41,7 +42,7 @@ docker run --rm animalposetracker --version
 ```
 
 The base image already carries PyTorch with CUDA; installing the `training` extra adds
-`pycocotools`, and the package itself.
+`pycocotools` and the package itself.
 
 ## GPU container
 
@@ -111,6 +112,6 @@ install PyTorch from the CPU index.
 **`CUDA driver version is insufficient`.** The host driver is older than the CUDA runtime in
 the image. Use a base tag built for the host's CUDA version, or update the driver.
 
-**Permissions on mounted files.** The container runs as root by default; files it writes
-belong to root on the host. Pass your user and group id (`--user $(id -u):$(id -g)`) if that
-matters, and make sure the mounted directory is writable by it.
+**Permissions on mounted files.** The container runs as root by default, so files it writes
+are owned by root on the host. Pass your user and group IDs (`--user $(id -u):$(id -g)`) if that
+matters, and ensure the mounted directory is writable by that user.

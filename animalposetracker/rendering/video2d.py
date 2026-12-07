@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import List, Mapping, Sequence, Tuple
 
 import numpy as np
+from tqdm import tqdm
 
 from animalposetracker.postprocessing.prediction_table import read_prediction_table
 from animalposetracker.rendering import PREDICTION_STYLE, draw_instance, pixel_box
@@ -66,18 +67,29 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
     width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps = float(capture.get(cv2.CAP_PROP_FPS) or 30.0)
+    source_width, source_height = max(1, width), max(1, height)
     if max_width and width > max_width:
         height = max(1, round(height * max_width / width))
         width = max_width
+    # The table stores pixels of the source video; the frame is resized to max_width, so
+    # every coordinate has to shrink by the same factor before it is drawn.
+    scale_x = width / source_width
+    scale_y = height / source_height
 
     output_dir.mkdir(parents=True, exist_ok=True)
     target = output_dir / f"{table.stem}.mp4"
     writer = cv2.VideoWriter(str(target), cv2.VideoWriter_fourcc(*"mp4v"), fps, (width, height))
+    # A camera video is hundreds of frames with nothing to print between them, so the bar
+    # is the only sign the render is alive.
+    total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    bar = tqdm(total=total_frames or None, desc=f"render-2d {table.stem}",
+               unit="frame", dynamic_ncols=True)
     frame_index = 0
     while True:
         ok, frame = capture.read()
         if not ok:
             break
+        bar.update(1)
         if (width, height) != (frame.shape[1], frame.shape[0]):
             frame = cv2.resize(frame, (width, height))
         record = records[frame_index] if frame_index < len(records) else None
@@ -88,12 +100,17 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
                     continue
                 box = prediction.get("bbox_xyxy")
                 box_pixels = (
-                    pixel_box([int(round(float(value))) for value in box])
+                    pixel_box([
+                        int(round(float(box[0]) * scale_x)),
+                        int(round(float(box[1]) * scale_y)),
+                        int(round(float(box[2]) * scale_x)),
+                        int(round(float(box[3]) * scale_y)),
+                    ])
                     if box else pixel_box([0, 0, width - 1, height - 1])
                 )
                 points = []
                 for point in keypoints:
-                    x, y = float(point[0]), float(point[1])
+                    x, y = float(point[0]) * scale_x, float(point[1]) * scale_y
                     # A rejected keypoint has no pixel; park it off-canvas so the skeleton
                     # keeps its indices and the edge is simply drawn out of frame.
                     if np.isfinite(x) and np.isfinite(y):
@@ -112,6 +129,7 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
                 )
         writer.write(frame)
         frame_index += 1
+    bar.close()
     capture.release()
     writer.release()
     return target
