@@ -63,7 +63,7 @@ same crop-and-normalize path that deployment uses, so what you validate is what 
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt
+    --weights engine/train/weights/best.pt
 ```
 
 Flip test-time augmentation is **off** by default here, so the reported AP matches the
@@ -77,14 +77,14 @@ animalpose-cli predict --config configs/engine.yaml --split test
 ```
 
 Split prediction takes each instance box from the selected split's COCO annotations, crops it, runs the ViT, and
-maps the SimCC points back to the source frame, writing `build/predict/coco.json` and rendered images under `build/predict/images/`. (For project videos in an `--analysis` project, run `animalpose-cli pose2d --detector-weights <detector.pt>`.)
+maps the SimCC points back to the source frame, writing `engine/predict/coco.json` and rendered images under `engine/predict/images/`. (For project videos in an `--analysis` project, run `animalpose-cli pose2d --detector-weights <detector.pt>`.)
 
 ### 6. Compare with the one-stage family
 
 Run both families on the same dataset descriptor and split, then compare `metrics.json`:
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt
 ```
 
 The numbers are directly comparable: same split, same OKS sigmas, same evaluation code. What
@@ -107,7 +107,7 @@ Export the pose model first; the detector is any artifact that emits boxes:
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
+    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 The sidecar records the SimCC head, so the inferencer knows which decoder to apply.

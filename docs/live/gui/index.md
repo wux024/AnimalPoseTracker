@@ -63,10 +63,10 @@ https://github.com/user-attachments/assets/0b57bba6-9ed6-47b1-9f4f-1d449762c784
 
 ## Records and output
 
-Every run writes `build/inference/records.json` as JSON-lines (one `{"frame": ..., "predictions": [...]}` object per line, matching `animalpose-cli infer --records`), with `track_id` on every
+Every run writes `engine/inference/records.json` as JSON-lines (one `{"frame": ..., "predictions": [...]}` object per line, matching `animalpose-cli infer --records`), with `track_id` on every
 detection when **Track** is enabled. There is no switch for it: the records are always written when frames are processed.
 
-**Save Video** writes the rendered frames to `build/inference/output.avi`.
+**Save Video** writes the rendered frames to `engine/inference/output.avi`.
 
 ## Two-stage artifacts
 

@@ -86,17 +86,17 @@ animalpose-cli train --config configs/engine.yaml \
     --epochs 100 --batch-size 8 --device 0
 ```
 
-Watch `build/train/training.jsonl` while it runs; `build/train/training.csv` and `build/train/results.png` are written at
+Watch `engine/train/training.jsonl` while it runs; `engine/train/training.csv` and `engine/train/results.png` are written at
 the end. Early stopping can end the run before `--epochs`, which is a normal completion.
 
 ### 8. Evaluate the trained network
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt
+    --weights engine/train/weights/best.pt
 ```
 
-`build/val/metrics.json` holds AP, AR, PCK, AUC, and EPE, with the per-keypoint breakdown
+`engine/val/metrics.json` holds AP, AR, PCK, AUC, and EPE, with the per-keypoint breakdown
 where applicable.
 
 ### 9. Predict on images or videos
@@ -107,13 +107,13 @@ For images or a dataset split (works on any project, including benchmark project
 animalpose-cli predict --config configs/engine.yaml --split test --conf 0.25
 ```
 
-`build/predict/coco.json` records the predicted keypoints in COCO format, and rendered images are written to `build/predict/images/`.
+`engine/predict/coco.json` records the predicted keypoints in COCO format, and rendered images are written to `engine/predict/images/`.
 
 For project videos (in an `--analysis` project with videos placed under `sources/videos/`):
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt --conf 0.25
+    --weights engine/train/weights/best.pt --conf 0.25
 ```
 
 `analysis/pose2d/unfiltered/<video_stem>.csv` records the per-frame keypoints.
@@ -131,7 +131,7 @@ animalpose-cli filter-2d --config configs/analysis.yaml --method median --window
 
 ### 11. Summarize results
 
-The built-in summaries are the training curves (`build/train/results.png`), the validation metrics (`build/val/metrics.json`), and — for 3D
+The built-in summaries are the training curves (`engine/train/results.png`), the validation metrics (`engine/val/metrics.json`), and — for 3D
 projects — a trajectory plot:
 
 ```bash
@@ -147,7 +147,7 @@ In an `--analysis` project, pass `--render-2d` to `pose2d` (writing to `analysis
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt --render-2d \
+    --weights engine/train/weights/best.pt --render-2d \
     --show-skeletons --show-keypoints --line-width 3
 # or replay existing 2D tables without re-running the network:
 animalpose-cli render-2d --config configs/analysis.yaml

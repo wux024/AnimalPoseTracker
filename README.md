@@ -63,9 +63,9 @@ animalpose-cli train --config projects/smoke-user-AnimalRTPose-N-demo/configs/en
 
 ```bash
 animalpose-cli val --config <project>/configs/engine.yaml \
-    --weights <project>/build/train/weights/best.pt
+    --weights <project>/engine/train/weights/best.pt
 animalpose-cli export --config <project>/configs/engine.yaml \
-    --weights <project>/build/train/weights/best.pt --format onnx --dynamic --opset 17
+    --weights <project>/engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 `create` writes the project and its four core configuration files (`project.yaml`, `configs/dataset.yaml`, `configs/model.yaml`, and `configs/engine.yaml`), filled from the model profile's defaults; `--analysis` adds `configs/analysis.yaml` and `configs/cameras.yaml` for multi-camera and 3D workflows.
@@ -86,10 +86,10 @@ runs an exported engine (`.onnx`, `.engine`, `.mlpackage`, ...) without a projec
 | 1. Create / Load | `animalpose-cli create` | Project layout and configuration files |
 |  | `animalpose-cli load` | Project validation and configuration summary |
 | 2. Label | `animalpose-annotator` | Bounding boxes, classes, keypoints, skeleton |
-| 3. Train | `animalpose-cli train` | `build/train/weights/best.pt`, `training.jsonl`, `training.csv`, `results.png` |
-| 4. Evaluate | `animalpose-cli val` | `build/val/metrics.json` — AP, AR, PCK, AUC, EPE |
-| 5. Predict | `animalpose-cli predict` | `build/predict/coco.json`, rendered images (`build/predict/images/`) |
-| 6. Export | `animalpose-cli export` | `build/export/<model>.<format>` + `.json` / `metadata.json` sidecar |
+| 3. Train | `animalpose-cli train` | `engine/train/weights/best.pt`, `training.jsonl`, `training.csv`, `results.png` |
+| 4. Evaluate | `animalpose-cli val` | `engine/val/metrics.json` — AP, AR, PCK, AUC, EPE |
+| 5. Predict | `animalpose-cli predict` | `engine/predict/coco.json`, rendered images (`engine/predict/images/`) |
+| 6. Export | `animalpose-cli export` | `engine/export/<model>.<format>` + `.json` / `metadata.json` sidecar |
 | 7. Infer | `animalpose-cli infer` | Live overlay, video, or JSONL records from a camera, file, or stream |
 | 8. Analysis & 3D | `animalpose-cli pose2d` | `analysis/pose2d/unfiltered/<clip>_<cam>.csv` — 2D keypoints on project videos |
 |  | `animalpose-cli filter-2d` | `analysis/pose2d/filtered/<clip>_<cam>.csv` — smoothed 2D tables |

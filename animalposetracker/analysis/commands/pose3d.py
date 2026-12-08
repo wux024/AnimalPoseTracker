@@ -38,7 +38,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
             "created with --pose3d."
         ),
         epilog=(
-            "By default each camera reads <project>/build/predict/<camera>/predictions.json "
+            "By default each camera reads <project>/engine/predict/<camera>/predictions.json "
             "and the calibration comes from <project>/configs/cameras.yaml."
         ),
     )

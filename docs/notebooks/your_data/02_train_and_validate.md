@@ -40,13 +40,13 @@ Early stopping can end the run before the epoch budget; that is a normal, succes
 
 ## Reading `training.jsonl`
 
-One `epoch_end` event per epoch lands in `build/train/training.jsonl` — losses, learning rate,
+One `epoch_end` event per epoch lands in `engine/train/training.jsonl` — losses, learning rate,
 and validation metrics (and `training.csv` summarizes them at exit). Reading it while the run is alive is the intended way to watch:
 
 ```python
 import json
 
-with open("projects/mice-me-AnimalRTPose-N-demo/build/train/training.jsonl", encoding="utf-8") as handle:
+with open("projects/mice-me-AnimalRTPose-N-demo/engine/train/training.jsonl", encoding="utf-8") as handle:
     for line in handle:
         record = json.loads(line)
         if record["event"] == "epoch_end":
@@ -54,7 +54,7 @@ with open("projects/mice-me-AnimalRTPose-N-demo/build/train/training.jsonl", enc
 ```
 
 Each line is a structured event — `event`, `epoch`, `metrics`, and related fields — so filter on
-`event` before reading the numbers. The same metrics are plotted at the end in `build/train/results.png`. What to look for:
+`event` before reading the numbers. The same metrics are plotted at the end in `engine/train/results.png`. What to look for:
 the box/keypoint losses falling and flattening, and the validation metric no longer
 improving for `early_stopping_patience` epochs before stopping.
 
@@ -65,15 +65,15 @@ project.evaluate()
 project.process.wait()
 ```
 
-This validates `build/train/weights/best.pt` — the best checkpoint, not the last epoch —
-and writes `build/val/metrics.json`: AP, AR, PCK, AUC, and EPE, with the per-keypoint
+This validates `engine/train/weights/best.pt` — the best checkpoint, not the last epoch —
+and writes `engine/val/metrics.json`: AP, AR, PCK, AUC, and EPE, with the per-keypoint
 breakdown. With a handful of labeled frames, the absolute number means little; what matters
 is whether it moves when you add labels. That loop — label more of what fails, retrain from
 `best.pt`, re-validate on the same split — is the refinement cycle, and it is the whole
 point of doing this from Python: the calls above in a loop are the workflow.
 
 ```python
-project.resume("build/train/weights/last.pt")  # pass "" to fall back to build/train/weights/last.pt
+project.resume("engine/train/weights/last.pt")  # pass "" to fall back to engine/train/weights/last.pt
 project.process.wait()
 ```
 

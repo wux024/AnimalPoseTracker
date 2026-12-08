@@ -965,7 +965,7 @@ class InferencerDecodeTests(unittest.TestCase):
         ):
             page._finalize_cleanup()
 
-            target = Path(temporary) / "build" / "inference" / "records.json"
+            target = Path(temporary) / "engine" / "inference" / "records.json"
             self.assertEqual(
                 [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()],
                 page.records,
@@ -978,7 +978,7 @@ class InferencerDecodeTests(unittest.TestCase):
         ):
             page._finalize_cleanup()
 
-            self.assertFalse((Path(temporary) / "build" / "inference" / "records.json").exists())
+            self.assertFalse((Path(temporary) / "engine" / "inference" / "records.json").exists())
 
     def test_tracking_controls_offer_the_cli_algorithms(self):
         from animalposetracker.inference.tracking.config import ALGORITHMS
@@ -1824,7 +1824,7 @@ class InferencerStartContractTests(unittest.TestCase):
                 page.deleteLater()
                 self.application.processEvents()
 
-                target = Path(temporary) / "build" / "inference" / "records.json"
+                target = Path(temporary) / "engine" / "inference" / "records.json"
                 self.assertTrue(target.exists(), "the run's records were lost")
                 self.assertEqual(
                 [json.loads(line) for line in target.read_text(encoding="utf-8").splitlines()],

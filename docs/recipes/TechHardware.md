@@ -66,7 +66,7 @@ Two numbers worth knowing before a long run:
 animalpose-cli infer --config infer.yaml
 
 # epoch duration, on your data
-tail -1 build/train/training.jsonl
+tail -1 engine/train/training.jsonl
 ```
 
 The first tells you whether live inference keeps up; the second tells you whether a training run

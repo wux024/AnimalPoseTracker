@@ -19,7 +19,7 @@ The window opens on the welcome screen (`File → Open Recent` also lists your f
 - the tabs then follow the workflow: **Manage Configure**, **Extract and Label Frames** (analysis projects), **Training Configure**, **Evaluate Model**, **Inference Source**,
   **Export Model**, and **Pose Analysis Pipeline** (analysis projects; custom model-only projects can unlock it later via **Tools → Enable pose analysis for this project**).
 
-The status bar at the bottom reports active job status and live training metrics polled from `build/train/training.jsonl`.
+The status bar at the bottom reports active job status and live training metrics polled from `engine/train/training.jsonl`.
 
 ## User guide
 

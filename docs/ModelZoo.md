@@ -53,7 +53,7 @@ animalpose-cli create --dataset ap10k --workspace projects --name ap10k --worker
     --model AnimalRTPose --scale S --date run1
 animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml
 animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml \
-    --weights projects/ap10k-me-AnimalRTPose-S-run1/build/train/weights/best.pt
+    --weights projects/ap10k-me-AnimalRTPose-S-run1/engine/train/weights/best.pt
 ```
 
 The metric is comparable with the README's table only if the split and the OKS sigmas match;

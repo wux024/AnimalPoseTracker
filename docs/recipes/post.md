@@ -36,7 +36,7 @@ animalpose-cli predict --source photos/
 animalpose-cli predict --split test
 ```
 
-It loads `build/train/weights/best.pt` and writes `build/predict/images/` and `build/predict/coco.json`. It takes no tracker and
+It loads `engine/train/weights/best.pt` and writes `engine/predict/images/` and `engine/predict/coco.json`. It takes no tracker and
 no filter: smoothing belongs to the table chain above.
 
 ## Tracking while running

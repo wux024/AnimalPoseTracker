@@ -21,9 +21,9 @@ project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
 | `create_from_public_dataset(name)` | create a model-only project from a packaged benchmark descriptor |
 | `load_project_config(path)` | read `project.yaml` and its `configs/` companions |
 | `train()` | launch a training subprocess configured by `configs/engine.yaml` (wait via `project.process.wait()`) |
-| `evaluate()` | launch validation on the configured split, writing `build/val/metrics.json` |
-| `predict(source=None, split=None)` | launch image/split prediction, returning `build/predict/` |
-| `resume(resume_path)` | launch training resumed from `resume_path` (or `build/train/weights/last.pt` if empty) |
+| `evaluate()` | launch validation on the configured split, writing `engine/val/metrics.json` |
+| `predict(source=None, split=None)` | launch image/split prediction, returning `engine/predict/` |
+| `resume(resume_path)` | launch training resumed from `resume_path` (or `engine/train/weights/last.pt` if empty) |
 | `export(format=None)` | launch export of the current checkpoint |
 | `triangulate(predictions_by_camera, cameras, identity_map=None, source_by_camera=None)` | run multi-view 3D triangulation in memory |
 | `enable_analysis()` | add `analysis: true`, `configs/analysis.yaml`, `configs/cameras.yaml`, and `sources/`/`analysis/` to an existing custom project |

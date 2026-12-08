@@ -26,7 +26,7 @@ class AnimalPoseTrackerProject(ProjectConfigurationMixin, ProjectFilesMixin, Pro
         "datasets/labels/test",
         "datasets/annotations",
         "pretrained",
-        "build",
+        "engine",
     ]
 
     #: Only an analysis project carries video material, frame extraction and 3D results.

@@ -2,7 +2,7 @@
 
 One checkpoint, several deployment formats, and the sidecar file that makes each artifact
 self-describing. Start from the trained model in the
-[quickstart](../main_demos/01_quickstart_cli.md) (`build/train/weights/best.pt`).
+[quickstart](../main_demos/01_quickstart_cli.md) (`engine/train/weights/best.pt`).
 
 ## Steps
 
@@ -10,12 +10,12 @@ self-describing. Start from the trained model in the
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx --opset 17
+    --weights engine/train/weights/best.pt --format onnx --opset 17
 ```
 
 ONNX is the hub format: OpenVINO, TensorFlow, PaddlePaddle, MNN and NCNN exports all start
 from this graph, so exporting it first doubles as a sanity check. The artifact lands in
-`build/export/` next to a sidecar JSON.
+`engine/export/` next to a sidecar JSON.
 
 ### 2. The sidecar contract
 
@@ -45,9 +45,9 @@ instead of running it.
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format openvino
+    --weights engine/train/weights/best.pt --format openvino
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format engine --device 0
+    --weights engine/train/weights/best.pt --format engine --device 0
 ```
 
 Each format needs its own SDK, loaded lazily — you only install what you export
@@ -60,7 +60,7 @@ pieces are missing — that is a dependency statement, not a crash.
 ### 4. Verify by running the exported artifact with `infer`
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx \
+animalpose-cli infer --poser-weights engine/export/best.onnx \
     --source clip.mp4 --records check.jsonl
 ```
 

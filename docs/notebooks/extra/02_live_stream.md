@@ -14,7 +14,7 @@ The template lists every key with its default, commented out. Uncomment what you
 command-line flags win over the file. Two keys matter most:
 
 ```yaml
-poser_weights: build/export/best.onnx   # the exported pose artifact
+poser_weights: engine/export/best.onnx   # the exported pose artifact
 source: 0                                  # camera index, video file, or stream URL
 ```
 
@@ -29,14 +29,14 @@ source: 0                                  # camera index, video file, or stream
 Smoke-test any source without committing to a full run:
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx \
+animalpose-cli infer --poser-weights engine/export/best.onnx \
     --source 0 --max-frames 30 --records smoke.json
 ```
 
 ## Tracking live
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx --source 0 \
+animalpose-cli infer --poser-weights engine/export/best.onnx --source 0 \
     --tracker bytetrack --records live.jsonl
 ```
 

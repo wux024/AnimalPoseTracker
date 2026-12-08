@@ -6,7 +6,7 @@
 - `load` — `project.yaml` and `configs/{dataset,model,engine}.yaml` (plus `configs/analysis.yaml` when present)
 - `train` — `configs/engine.yaml`, `configs/dataset.yaml`, `configs/model.yaml`
 - `val` — the same, plus `--weights <checkpoint.pt>`
-- `predict` — `build/train/weights/best.pt`, `configs/{dataset,model,engine}.yaml`, and `--source` or `--split`
+- `predict` — `engine/train/weights/best.pt`, `configs/{dataset,model,engine}.yaml`, and `--source` or `--split`
 - `export` — `--weights <checkpoint.pt>` and `configs/{dataset,model,engine}.yaml`
 - `infer` — an exported artifact (plus its sidecar) and an optional `infer.yaml`
 - `pose2d` — project videos under `sources/videos/`, a `.pt` checkpoint, and `configs/analysis.yaml` (plus `--detector-weights` for `AnimalViTPose`)
@@ -17,11 +17,11 @@
 
 ## What each stage writes
 
-- `build/train/` — `weights/best.pt`, `weights/last.pt`, `training.jsonl`, `training.csv`, `results.png`
-- `build/val/` — `metrics.json`, `training.jsonl`
-- `build/predict/` — `coco.json`, `images/<stem>.jpg`
-- `build/export/` — `<stem>.<format>` + `<artifact>.json` (or `<stem>_<format>_model/metadata.json`)
-- `build/inference/` (`animalpose-inferencer` GUI) — `records.json` (JSONL), `output.avi` (`animalpose-cli infer` writes `--records` and `--output` to the paths you specify)
+- `engine/train/` — `weights/best.pt`, `weights/last.pt`, `training.jsonl`, `training.csv`, `results.png`
+- `engine/val/` — `metrics.json`, `training.jsonl`
+- `engine/predict/` — `coco.json`, `images/<stem>.jpg`
+- `engine/export/` — `<stem>.<format>` + `<artifact>.json` (or `<stem>_<format>_model/metadata.json`)
+- `engine/inference/` (`animalpose-inferencer` GUI) — `records.json` (JSONL), `output.avi` (`animalpose-cli infer` writes `--records` and `--output` to the paths you specify)
 - `analysis/pose2d/` — `unfiltered/<clip>_<cam>.csv`, `filtered/<clip>_<cam>.csv`, and overlay videos under `videos/` (`pose2d --render-2d`) or `<state>/videos/` (`render-2d`)
 - `analysis/pose3d/` — `2d-<state>/3d-<state>/<clip>.csv`, `<clip>-report.json`, `videos/<clip>.mp4`, `videos/<clip>-combined.mp4`, and `angles/2d-<state>/3d-<state>/<clip>.csv`
 

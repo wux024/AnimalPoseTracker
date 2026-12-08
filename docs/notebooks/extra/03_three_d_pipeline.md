@@ -44,7 +44,7 @@ Place synchronized camera videos under `sources/videos/` named `<clip>_<cam>.mp4
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt
+    --weights engine/train/weights/best.pt
 ```
 
 `pose2d` writes one CSV table per camera into `analysis/pose2d/unfiltered/<clip>_<cam>.csv` (and optionally runs `filter-2d` when `common.filtered_2d: true`). `pose3d` scans that folder and groups views by clip name automatically (use `--detector-weights` when running `AnimalViTPose`).

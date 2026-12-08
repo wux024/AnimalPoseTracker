@@ -41,17 +41,17 @@ annotation format. A mismatch fails here, not during training.
 animalpose-cli train --config configs/engine.yaml --epochs 50 --device 0
 ```
 
-Watch `build/train/training.jsonl` while it runs. Early stopping may end the run before
+Watch `engine/train/training.jsonl` while it runs. Early stopping may end the run before
 `--epochs`; that is a normal completion. The best checkpoint lands in
-`build/train/weights/best.pt`.
+`engine/train/weights/best.pt`.
 
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt
 ```
 
-`build/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
+`engine/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
 dataset descriptor, so numbers are comparable across runs on the same data.
 
 ### 5. Predict on images or the test split
@@ -62,16 +62,16 @@ animalpose-cli predict --config configs/engine.yaml --split test --conf 0.25
 animalpose-cli predict --config configs/engine.yaml --source images/ --conf 0.25
 ```
 
-`predict` loads `build/train/weights/best.pt` and writes `build/predict/coco.json` along with rendered drawings in `build/predict/images/`. (Video prediction uses `pose2d` in `--analysis` projects or `infer` on an exported artifact.)
+`predict` loads `engine/train/weights/best.pt` and writes `engine/predict/coco.json` along with rendered drawings in `engine/predict/images/`. (Video prediction uses `pose2d` in `--analysis` projects or `infer` on an exported artifact.)
 
 ### 6. Export
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx
+    --weights engine/train/weights/best.pt --format onnx
 ```
 
-The artifact and its sidecar (preprocessing metadata) land under `build/export/`. The
+The artifact and its sidecar (preprocessing metadata) land under `engine/export/`. The
 [export matrix walkthrough](../extra/01_export_matrix.md) goes through the other formats and
 what each one needs.
 

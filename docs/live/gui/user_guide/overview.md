@@ -35,8 +35,8 @@ quantize the model, and the window will not pretend it does.
 
 | Path | Contents |
 |---|---|
-| `build/inference/records.json` | JSON-lines (`{"frame": ..., "predictions": [...]}` per line), with `track_id` when tracking is enabled |
-| `build/inference/output.avi` | the rendered video, when **Save Video** is checked |
+| `engine/inference/records.json` | JSON-lines (`{"frame": ..., "predictions": [...]}` per line), with `track_id` when tracking is enabled |
+| `engine/inference/output.avi` | the rendered video, when **Save Video** is checked |
 
 There is no switch for the records: they are always written when frames run. The records file can be replayed with
 another tracker later through `animalposetracker.inference.workflows.track_frame_predictions` without re-running the network.

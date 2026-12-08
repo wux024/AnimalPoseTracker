@@ -21,7 +21,7 @@ The inferencer reads exported artifacts only:
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
+    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 Export writes the artifact and its `.json` sidecar. Keep them together: the sidecar carries the

@@ -12,7 +12,7 @@ The practical order:
 2. train 50 epochs and run `val`;
 3. predict on the labeled frames and inspect the rendered drawings;
 4. relabel the frames where the prediction disagrees with the animal;
-5. retrain with `--pretrained build/train/weights/best.pt` and `--freeze N` to freeze the early layers.
+5. retrain with `--pretrained engine/train/weights/best.pt` and `--freeze N` to freeze the early layers.
 
 ## Correcting labels
 

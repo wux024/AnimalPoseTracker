@@ -268,8 +268,8 @@ class InferencerPage(QWidget, Ui_Inferencer):
         # here rather than in the ui module.
         self.Save.setText("Save Video")
         self.Save.setToolTip(
-            "Write the rendered frames to build/inference/output.avi. "
-            "Per-frame pose records always go to build/inference/records.json, "
+            "Write the rendered frames to engine/inference/output.avi. "
+            "Per-frame pose records always go to engine/inference/records.json, "
             "in the same shape `infer --records` writes"
         )
 
@@ -500,7 +500,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
             return
         records = self.records
 
-        output_dir = Path.cwd() / "build" / "inference"
+        output_dir = Path.cwd() / "engine" / "inference"
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
             target = output_dir / "records.json"
@@ -1539,7 +1539,7 @@ class InferencerPage(QWidget, Ui_Inferencer):
 
         # set up video writer thread
         if self.Save.isChecked():
-            save_path = Path.cwd() / "build" / "inference"
+            save_path = Path.cwd() / "engine" / "inference"
             save_path.mkdir(exist_ok=True, parents=True)
             self.videowriter_thread.save_path = save_path / "output.avi"
             # A source that reports no frame rate (or a page where nothing was ever set) would

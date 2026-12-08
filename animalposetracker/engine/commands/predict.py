@@ -159,7 +159,7 @@ def run(argv=None) -> int:
 
     project = project_dir_from(args.config)
     resolved = resolve_scopes(project, ("common", "train", "pose2d", "metrics"))
-    weights = project / "build" / "train" / "weights" / "best.pt"
+    weights = project / "engine" / "train" / "weights" / "best.pt"
     if not weights.is_file():
         print(f"no checkpoint at {weights}; train first")
         return 1
@@ -197,7 +197,7 @@ def run(argv=None) -> int:
         print(f"no images to predict under {args.source or args.split}")
         return 1
 
-    output_dir = project / "build" / "predict"
+    output_dir = project / "engine" / "predict"
     (output_dir / "images").mkdir(parents=True, exist_ok=True)
 
     # A top-down head (SimCC) predicts inside a box, so a dataset split feeds it the

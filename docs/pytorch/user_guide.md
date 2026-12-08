@@ -94,12 +94,12 @@ never larger than the number of training images.
 
 | Path | Contents |
 |---|---|
-| `build/train/weights/best.pt` | best validation checkpoint |
-| `build/train/weights/last.pt` | latest completed epoch, for `--resume` |
-| `build/train/training.jsonl` | one JSON event record per epoch: losses, learning rate, metrics |
-| `build/train/training.csv` | tabular per-epoch summary written at exit |
-| `build/train/results.png` | the curves, rewritten at the end of the run |
-| `build/val/metrics.json` | AP, AR, PCK, AUC, EPE, and the per-keypoint breakdown |
+| `engine/train/weights/best.pt` | best validation checkpoint |
+| `engine/train/weights/last.pt` | latest completed epoch, for `--resume` |
+| `engine/train/training.jsonl` | one JSON event record per epoch: losses, learning rate, metrics |
+| `engine/train/training.csv` | tabular per-epoch summary written at exit |
+| `engine/train/results.png` | the curves, rewritten at the end of the run |
+| `engine/val/metrics.json` | AP, AR, PCK, AUC, EPE, and the per-keypoint breakdown |
 
 `training.jsonl` is append-only within a run, so an interrupted run leaves the epochs it
 finished; `--resume` appends to the same file.

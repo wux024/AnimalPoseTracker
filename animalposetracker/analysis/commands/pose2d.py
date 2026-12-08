@@ -258,7 +258,7 @@ def _make_argument_parser():
         help="Project directory or its project.yaml",
     )
     parser.add_argument("--weights",
-                        help="Pose checkpoint, .pt only (default: build/train/weights/best.pt)")
+                        help="Pose checkpoint, .pt only (default: engine/train/weights/best.pt)")
     parser.add_argument(
         "--clips", nargs="+",
         help="only process these recordings, e.g. --clips hand_0 hand_1 (the filename part "
@@ -506,7 +506,7 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
     persist_overrides(project_dir, overrides, skip=("common.device",))
     weights_value = (
         str(args.weights) if args.weights
-        else str(project_dir / "build" / "train" / "weights" / "best.pt")
+        else str(project_dir / "engine" / "train" / "weights" / "best.pt")
     )
     weights_path = _require_native_checkpoint(weights_value)
 

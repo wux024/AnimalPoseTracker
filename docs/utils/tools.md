@@ -67,11 +67,11 @@ identities come from `bbox_id_ori`. Progress is printed per clip with running MO
 
 ```bash
 python tools/chimpact_tracking_eval.py \
-    --weights build/export/onnx/l/best.onnx \
+    --weights engine/export/onnx/l/best.onnx \
     --config projects/<project>/configs/dataset.yaml \
     --labels /path/to/ChimpACT_release_v1/labels \
     --videos /path/to/ChimpACT_release_v1/videos_full \
-    --tracker bytetrack --output build/tracking_eval/bytetrack
+    --tracker bytetrack --output engine/tracking_eval/bytetrack
 ```
 
 Output: `tracking_metrics.json` and `tracking_summary.csv`. The protocol is

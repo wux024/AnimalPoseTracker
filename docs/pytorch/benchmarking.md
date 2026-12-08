@@ -43,8 +43,8 @@ computable but makes it incomparable with published numbers, which use per-keypo
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt \
-    --output-dir build/val-benchmark
+    --weights engine/train/weights/best.pt \
+    --output-dir engine/val-benchmark
 ```
 
 The run writes `metrics.json` with the aggregate numbers and the per-keypoint breakdown. What
@@ -65,8 +65,8 @@ same project are directly comparable — different checkpoints, different scales
 augmentation settings.
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights runA/best.pt --output-dir build/valA
-animalpose-cli val --config configs/engine.yaml --weights runB/best.pt --output-dir build/valB
+animalpose-cli val --config configs/engine.yaml --weights runA/best.pt --output-dir engine/valA
+animalpose-cli val --config configs/engine.yaml --weights runB/best.pt --output-dir engine/valB
 ```
 
 To compare across model families, create both projects from the same dataset descriptor. The

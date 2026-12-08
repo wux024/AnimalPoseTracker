@@ -1,6 +1,6 @@
 # The records file
 
-Every `animalpose-inferencer` run writes `build/inference/records.json` (and `animalpose-cli infer --records <path>` writes the same format). It is the run's structured result: the video
+Every `animalpose-inferencer` run writes `engine/inference/records.json` (and `animalpose-cli infer --records <path>` writes the same format). It is the run's structured result: the video
 is a rendering of it, not the other way around.
 
 ## Schema
@@ -36,7 +36,7 @@ The file uses **JSON Lines (NDJSON)** — one JSON object per frame, separated b
 ```python
 import json
 
-with open("build/inference/records.json", encoding="utf-8") as handle:
+with open("engine/inference/records.json", encoding="utf-8") as handle:
     records = [json.loads(line) for line in handle if line.strip()]
 for entry in records:
     for instance in entry["predictions"]:

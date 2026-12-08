@@ -32,17 +32,17 @@ project.enable_analysis()             # upgrades a custom model-only project in 
 
 ```python
 project.train()
-project.process.wait()        # launches a subprocess; writes build/train/
+project.process.wait()        # launches a subprocess; writes engine/train/
 
 project.evaluate()
-project.process.wait()        # writes build/val/metrics.json
+project.process.wait()        # writes engine/val/metrics.json
 
-project.resume("build/train/weights/last.pt")
+project.resume("engine/train/weights/last.pt")
 project.process.wait()
 ```
 
 These launch the same worker commands the CLI drives, so the console output and the files
-under `build/` are identical.
+under `engine/` are identical.
 
 ## Predicting on images or splits
 
@@ -51,7 +51,7 @@ output = project.predict(source="datasets/images/test")   # or split="test"
 project.process.wait()
 ```
 
-Returns `build/predict`, holding `coco.json` and rendered drawings in `images/`. For project videos (`analysis/pose2d/`), call the `pose2d` stage below.
+Returns `engine/predict`, holding `coco.json` and rendered drawings in `images/`. For project videos (`analysis/pose2d/`), call the `pose2d` stage below.
 
 ## Any stage, directly
 

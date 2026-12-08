@@ -53,10 +53,10 @@ you validate is what you serve. The profile defaults to `AdamW` (`auto` also sel
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt
+    --weights engine/train/weights/best.pt
 ```
 
-`build/val/metrics.json` reports AP, AR, PCK, AUC, and EPE. Flip test-time augmentation is
+`engine/val/metrics.json` reports AP, AR, PCK, AUC, and EPE. Flip test-time augmentation is
 off by default, so the number you see matches the shipped SimCC decoder. Setting
 `pose2d.flip_tta: true` in `configs/analysis.yaml` (when present) averages each crop with its mirror and usually raises AP — but
 the deployment path does not do this, so the TTA number is not what your exported model
@@ -68,8 +68,8 @@ produces.
 animalpose-cli predict --config configs/engine.yaml --split test
 ```
 
-`predict` loads `build/train/weights/best.pt`, takes each instance box from the split's COCO annotations, crops it, runs the ViT, and
-maps the SimCC coordinates back into the source frame, writing `build/predict/coco.json` and rendered images under `build/predict/images/`. It never loads a detector implicitly.
+`predict` loads `engine/train/weights/best.pt`, takes each instance box from the split's COCO annotations, crops it, runs the ViT, and
+maps the SimCC coordinates back into the source frame, writing `engine/predict/coco.json` and rendered images under `engine/predict/images/`. It never loads a detector implicitly.
 
 ### 6. Compare with the one-stage family
 

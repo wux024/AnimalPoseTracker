@@ -157,8 +157,8 @@ class ProjectWeightsMixin:
 
     @property
     def weights_dir(self) -> Path:
-        """Where checkpoints live: ``build/train/weights`` inside the project."""
-        return self._project_path / "build" / "train" / "weights"
+        """Where checkpoints live: ``engine/train/weights`` inside the project."""
+        return self._project_path / "engine" / "train" / "weights"
 
     @property
     def weights_selection_file(self) -> Path:
@@ -167,7 +167,7 @@ class ProjectWeightsMixin:
         A path in ``engine.yaml`` outlives its meaning the moment the project moves to another
         machine; a one-line file under the weights directory moves with them.
         """
-        return self._project_path / "build" / "weights" / "selected.txt"
+        return self._project_path / "engine" / "weights" / "selected.txt"
 
     def select_weights(self, path) -> None:
         """Record the checkpoint the GUI picked (accepts an absolute path or one under the project)."""

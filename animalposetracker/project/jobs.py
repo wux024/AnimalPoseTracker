@@ -36,7 +36,7 @@ class ProjectJobsMixin:
         self._update_and_save_config("train", pretrained=pretrained)
         self._detect_pretrained()
         # The stage decides where its products live; there is no run name to configure.
-        run_path = self._project_path / "build" / "train"
+        run_path = self._project_path / "engine" / "train"
         run_path.mkdir(parents=True, exist_ok=True)
         self.training_event_path = run_path / "training.jsonl"
         self._training_event_offset = (
@@ -100,7 +100,7 @@ class ProjectJobsMixin:
         weights_path = self._resolve_project_weights()
         # The validator reports through the same structured events the trainer emits, so point at
         # the file it will write before launching it -- otherwise nobody can read the results.
-        run_path = self._project_path / "build" / "val"
+        run_path = self._project_path / "engine" / "val"
         run_path.mkdir(parents=True, exist_ok=True)
         self.training_event_path = run_path / "training.jsonl"
         self._training_event_offset = 0
@@ -137,7 +137,7 @@ class ProjectJobsMixin:
             cmd.extend(["--source", *[str(value) for value in values]])
         else:
             cmd.extend(["--split", str(split or "test")])
-        self.prediction_output_dir = self._project_path / "build" / "predict"
+        self.prediction_output_dir = self._project_path / "engine" / "predict"
         self._execute_command(cmd)
         return self.prediction_output_dir
 
@@ -163,7 +163,7 @@ class ProjectJobsMixin:
     def resume(self, resume_path: str) -> None:
         """Resume an AnimalPoseTracker training checkpoint."""
         if not resume_path:
-            resume_path = str(self.project_path / "build" / "train" / "weights" / "last.pt")
+            resume_path = str(self.project_path / "engine" / "train" / "weights" / "last.pt")
         checkpoint_path = Path(resume_path).expanduser().resolve()
         self._update_and_save_config("train", pretrained=False)
         self.training_event_path = checkpoint_path.parent.parent / "training.jsonl"

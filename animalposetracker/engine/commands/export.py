@@ -303,14 +303,14 @@ def run(argv=None) -> int:
             else context["project_dir"] / output_dir
         ).resolve()
     elif args.project or args.name:
-        output_root = Path(args.project or "build").expanduser()
+        output_root = Path(args.project or "engine").expanduser()
         if not output_root.is_absolute():
             output_root = context["project_dir"] / output_root
         config.output_dir = output_root / (args.name or "export")
     else:
         # Export runs get their own namespace instead of inheriting the
-        # stage directory (build/train) from the project layout.
-        config.output_dir = context["project_dir"] / "build" / "export"
+        # stage directory (engine/train) from the project layout.
+        config.output_dir = context["project_dir"] / "engine" / "export"
     config.output_dir = unique_output_directory(
         config.output_dir,
         exist_ok=bool(getattr(args, "exist_ok", True)),

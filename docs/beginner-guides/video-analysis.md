@@ -4,10 +4,10 @@ The last three tabs: **Inference Source**, **Export Model**, and — for analysi
 
 ## Inference Source (`predict`)
 
-Choose an image file or image directory with **Selection Source** (or leave it unset to evaluate the `test` split), then click **Start Inference**: it runs `animalpose-cli predict` with `build/train/weights/best.pt` and writes:
+Choose an image file or image directory with **Selection Source** (or leave it unset to evaluate the `test` split), then click **Start Inference**: it runs `animalpose-cli predict` with `engine/train/weights/best.pt` and writes:
 
-- `build/predict/coco.json` — predicted keypoints and scores in COCO format;
-- `build/predict/images/<stem>.jpg` — one rendered drawing per image.
+- `engine/predict/coco.json` — predicted keypoints and scores in COCO format;
+- `engine/predict/images/<stem>.jpg` — one rendered drawing per image.
 
 For project videos under `sources/videos/`, run **2D** on the **Pose Analysis Pipeline** tab (or `animalpose-cli pose2d`), which writes:
 
@@ -35,7 +35,7 @@ For a deployed artifact, `animalpose-inferencer` runs it without a project:
 animalpose-inferencer
 ```
 
-It accepts an ONNX, OpenVINO, TensorRT, CoreML, CANN, or OpenCV artifact on a camera or video file (`animalpose-cli infer` also accepts stream URLs), and writes `build/inference/records.json` (JSON-lines) plus `build/inference/output.avi` when **Save Video** is enabled. The full guide is
+It accepts an ONNX, OpenVINO, TensorRT, CoreML, CANN, or OpenCV artifact on a camera or video file (`animalpose-cli infer` also accepts stream URLs), and writes `engine/inference/records.json` (JSON-lines) plus `engine/inference/output.avi` when **Save Video** is enabled. The full guide is
 [Inferencer](../live/gui/index.md).
 
 ## The Pose Analysis Pipeline tab

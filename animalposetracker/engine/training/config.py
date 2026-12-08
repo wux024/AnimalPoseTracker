@@ -28,7 +28,7 @@ class TrainingConfig:
     model: Optional[PathLike] = None
     data: Optional[PathLike] = None
     pretrained_weights: Optional[PathLike] = None
-    output_dir: PathLike = Path("build/train")
+    output_dir: PathLike = Path("engine/train")
 
     epochs: int = 100
     time_hours: Optional[float] = None
@@ -243,7 +243,7 @@ class TrainingConfig:
         values = dict(values or {})
         root = Path(project_dir or values.get("project_dir") or ".").expanduser().resolve()
 
-        run_root = values.get("project", "build")
+        run_root = values.get("project", "engine")
         run_name = values.get("name", "train")
         output_dir = values.get("output_dir", values.get("save_dir"))
         if output_dir is None:

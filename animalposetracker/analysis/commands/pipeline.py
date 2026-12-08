@@ -31,7 +31,7 @@ def run(argv=None) -> int:
                         help="project directory or its project.yaml")
     parser.add_argument("--clips", nargs="+",
                         help="only these recordings, e.g. --clips hand_0 hand_1")
-    parser.add_argument("--weights", help="pose weights (default: build/train/weights/best.pt)")
+    parser.add_argument("--weights", help="pose weights (default: engine/train/weights/best.pt)")
     parser.add_argument("--detector-weights",
                         help="YOLO detector for a two-stage model; omit for a one-stage model")
     parser.add_argument("--no-vis", action="store_true", help="skip render-2d and render-3d")

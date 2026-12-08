@@ -879,7 +879,7 @@ class SimCCTrainingTests(unittest.TestCase):
                 classes=1,
             )
             project.create_analysis_project()
-            checkpoint = project.project_path / "build" / "train" / "weights" / "best.pt"
+            checkpoint = project.project_path / "engine" / "train" / "weights" / "best.pt"
             checkpoint.parent.mkdir(parents=True)
             checkpoint.touch()
 
@@ -896,9 +896,9 @@ class SimCCTrainingTests(unittest.TestCase):
             # the file it will write before it starts -- otherwise the metrics go unread.
             self.assertEqual(
                 project.training_event_path,
-                project.project_path / "build" / "val" / "training.jsonl",
+                project.project_path / "engine" / "val" / "training.jsonl",
             )
-            self.assertIn(str((project.project_path / "build" / "val").resolve()), command)
+            self.assertIn(str((project.project_path / "engine" / "val").resolve()), command)
 
             project.select_weights(str(checkpoint))
             with patch.object(project, "_execute_command") as execute:
@@ -941,7 +941,7 @@ class SimCCTrainingTests(unittest.TestCase):
                 classes=1,
             )
             project.create_analysis_project()
-            artifact = project.project_path / "build" / "export" / "pose_openvino_model"
+            artifact = project.project_path / "engine" / "export" / "pose_openvino_model"
             artifact.mkdir(parents=True)
             project.select_weights(str(artifact))
             self.assertEqual(project._resolve_project_prediction_model(), artifact.resolve())

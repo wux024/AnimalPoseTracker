@@ -50,13 +50,13 @@ animalpose-cli train --config configs/engine.yaml \
 
 Match the input size of the row you want to compare with — the published AnimalRTPose
 accuracy table is 640×640, the AnimalViTPose table is 256×256. Watch
-`build/train/training.jsonl`; `build/train/results.png` is written at the end.
+`engine/train/training.jsonl`; `engine/train/results.png` is written at the end.
 
 ### 4. Validate
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --output-dir build/val-bench
+    --weights engine/train/weights/best.pt --output-dir engine/val-bench
 ```
 
 `metrics.json` carries `COCO/AP` (or `YOLO/AP`), `COCO/AR`, `PCK`, `AUC`, and `EPE` with the per-keypoint

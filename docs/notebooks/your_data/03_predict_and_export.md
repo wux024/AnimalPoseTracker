@@ -12,13 +12,13 @@ animalpose-cli predict --config configs/engine.yaml \
     --source newfootage/ --conf 0.25
 ```
 
-`predict` loads `build/train/weights/best.pt` and writes `build/predict/coco.json` plus rendered drawings under `build/predict/images/`.
+`predict` loads `engine/train/weights/best.pt` and writes `engine/predict/coco.json` plus rendered drawings under `engine/predict/images/`.
 
 For project videos (in an `--analysis` project with videos placed under `sources/videos/`), use `pose2d`:
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt --conf 0.25 --render-2d
+    --weights engine/train/weights/best.pt --conf 0.25 --render-2d
 ```
 
 `pose2d` writes one CSV table per video to `analysis/pose2d/unfiltered/<video_stem>.csv` (and overlay videos under `analysis/pose2d/videos/` when `--render-2d` is set). Camera indices and stream URLs belong to `infer`.
@@ -44,10 +44,10 @@ the postures that fail. Those frames are what go back to
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx
+    --weights engine/train/weights/best.pt --format onnx
 ```
 
-`build/export/` gains `best.onnx` and `best.onnx.json` — the sidecar that records the head,
+`engine/export/` gains `best.onnx` and `best.onnx.json` — the sidecar that records the head,
 the input size, the keypoint layout, and the preprocessing the graph does not carry. ONNX is
 the hub format; OpenVINO, TensorRT, and the TensorFlow family are one flag away and are
 covered in the [export walkthrough](../extra/01_export_matrix.md).
@@ -55,7 +55,7 @@ covered in the [export walkthrough](../extra/01_export_matrix.md).
 ## Running the artifact with `infer`
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx \
+animalpose-cli infer --poser-weights engine/export/best.onnx \
     --source newfootage/clip.mp4 --records check.jsonl --output check.mp4
 ```
 

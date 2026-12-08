@@ -94,7 +94,7 @@ projects/demo-me-AnimalRTPose-N-demo/
 │   └── cameras.yaml              only in projects created with --analysis
 ├── datasets/                     links or copies of the descriptor's split folders
 ├── pretrained/                   cached pretrained checkpoints
-├── build/                        model side: train/, val/, predict/, export/
+├── engine/                        model side: train/, val/, predict/, export/
 └── analysis/                     analysis side: pose2d/, pose3d/ (analysis projects only)
 
 ```
@@ -297,7 +297,7 @@ kpt_oks_sigmas: [0.026, 0.025, 0.025, 0.035, 0.035, 0.035, 0.035, 0.035, 0.035, 
 ##### Overview
 
 `train` builds the model from `configs/model.yaml`, loads the splits from
-`configs/dataset.yaml`, and writes everything under `build/train/`.
+`configs/dataset.yaml`, and writes everything under `engine/train/`.
 
 The knobs that matter first:
 
@@ -330,23 +330,23 @@ animalpose-cli train --config configs/engine.yaml \
 Continue a run that was interrupted:
 
 ```bash
-animalpose-cli train --config configs/engine.yaml --resume build/train/weights/last.pt
+animalpose-cli train --config configs/engine.yaml --resume engine/train/weights/last.pt
 ```
 
 Start from a checkpoint with a frozen backbone:
 
 ```bash
 animalpose-cli train --config configs/engine.yaml \
-    --pretrained projects/old/build/train/weights/best.pt --freeze 10
+    --pretrained projects/old/engine/train/weights/best.pt --freeze 10
 ```
 
 ##### What it writes
 
-- `build/train/weights/best.pt` — the best validation checkpoint;
-- `build/train/weights/last.pt` — the latest completed epoch, for `--resume`;
-- `build/train/training.jsonl` and `build/train/training.csv` — per-epoch losses, learning rate, and metrics;
-- `build/train/results.png` — the same numbers plotted.
-- By default, `train`, `val`, and `export` reuse `build/<stage>/`; pass `--no-overwrite` to keep an existing directory and write to `train2`, `val2`, or `export2`.
+- `engine/train/weights/best.pt` — the best validation checkpoint;
+- `engine/train/weights/last.pt` — the latest completed epoch, for `--resume`;
+- `engine/train/training.jsonl` and `engine/train/training.csv` — per-epoch losses, learning rate, and metrics;
+- `engine/train/results.png` — the same numbers plotted.
+- By default, `train`, `val`, and `export` reuse `engine/<stage>/`; pass `--no-overwrite` to keep an existing directory and write to `train2`, `val2`, or `export2`.
 
 ##### Exit codes
 
@@ -386,12 +386,12 @@ it — expect higher numbers than the deployment path.
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --split test
+    --weights engine/train/weights/best.pt --split test
 ```
 
 ##### What it writes
 
-`build/val/metrics.json` — the aggregate metrics, the split they were computed on, the
+`engine/val/metrics.json` — the aggregate metrics, the split they were computed on, the
 per-keypoint breakdown where it applies, and the same decoder settings the prediction path
 uses.
 
@@ -426,7 +426,7 @@ forward pass.
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt \
+    --weights engine/train/weights/best.pt \
     --conf 0.25 --iou 0.7 --max-detections 300
 ```
 
@@ -437,10 +437,10 @@ animalpose-cli pose2d --config configs/analysis.yaml --clips hand_0 --video-batc
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --detector-weights build/detector/yolo26n.pt      # AnimalViTPose
+    --detector-weights engine/detector/yolo26n.pt      # AnimalViTPose
 ```
 
-(For loose images or dataset splits, run `animalpose-cli predict --config configs/engine.yaml --source images/` or `--split test`, which writes `build/predict/coco.json` and `build/predict/images/`.)
+(For loose images or dataset splits, run `animalpose-cli predict --config configs/engine.yaml --source images/` or `--split test`, which writes `engine/predict/coco.json` and `engine/predict/images/`.)
 
 ##### What it writes
 
@@ -452,7 +452,7 @@ animalpose-cli pose2d --config configs/analysis.yaml \
 ##### API Docs
 
 - `animalposetracker.analysis.commands.pose2d` — the command and its flags.
-- `animalposetracker.engine.commands.predict` — image and split prediction (`build/predict/`).
+- `animalposetracker.engine.commands.predict` — image and split prediction (`engine/predict/`).
 - `animalposetracker.engine.runner` — image to keypoints; `pose2d` and `predict` build on it.
 - `animalposetracker.sources` — how a source path is resolved.
 
@@ -491,8 +491,8 @@ animalpose-cli filter-3d --method savgol --window 5 --polyorder 2
 
 There is no separate 2D trajectory plotting tool. The summaries that ship are:
 
-- training curves — `build/train/results.png` (plus `training.csv`), written by `train`;
-- validation metrics — `build/val/metrics.json`, including the per-keypoint breakdown;
+- training curves — `engine/train/results.png` (plus `training.csv`), written by `train`;
+- validation metrics — `engine/val/metrics.json`, including the per-keypoint breakdown;
 - 3D trajectories — `animalpose-cli render-3d --plot <path.png>`, for projects with a camera rig.
 
 For anything else, the analysis outputs are plain CSV tables (and COCO JSON for `predict`); read them directly and plot with whatever
@@ -528,7 +528,7 @@ animalpose-cli render-3d --config configs/analysis.yaml --plot analysis/pose3d/t
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt --render-2d \
+    --weights engine/train/weights/best.pt --render-2d \
     --show-skeletons --show-keypoints --line-width 3 --point-radius 4
 # or render from existing 2D tables (unfiltered or filtered per common.filtered_2d):
 animalpose-cli render-2d --config configs/analysis.yaml
@@ -564,10 +564,10 @@ Extract or collect the frames those point to, and relabel them with `animalpose-
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --output-dir build/val-check
+    --weights engine/train/weights/best.pt --output-dir engine/val-check
 ```
 
-Then open `build/val-check/metrics.json` and sort the per-keypoint entries.
+Then open `engine/val-check/metrics.json` and sort the per-keypoint entries.
 
 ##### API Docs
 
@@ -593,8 +593,8 @@ split.
 
 ```bash
 animalpose-cli train --config configs/engine.yaml \
-    --pretrained build/train/weights/best.pt --freeze 10 --epochs 60
-animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt
+    --pretrained engine/train/weights/best.pt --freeze 10 --epochs 60
+animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt
 ```
 
 ##### API Docs
@@ -615,10 +615,10 @@ format; [Deployment formats](../recipes/DeploymentFormats.md) lists what each on
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
+    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
-`build/export/` holds the artifact and its `<artifact>.json` (or `<artifact_dir>/metadata.json`) sidecar. The sidecar carries what the graph
+`engine/export/` holds the artifact and its `<artifact>.json` (or `<artifact_dir>/metadata.json`) sidecar. The sidecar carries what the graph
 cannot: the head, the input size, the color order, the keypoint shape, and — for SimCC heads —
 the normalization and crop padding.
 
@@ -634,7 +634,7 @@ the normalization and crop padding.
 takes a camera index, a video file, or a stream URL, and `--records` writes per-frame JSON-lines (`{"frame": ..., "predictions": [...]}`) predictions and tracks.
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx --source 0 --records live.jsonl
+animalpose-cli infer --poser-weights engine/export/best.onnx --source 0 --records live.jsonl
 ```
 
 A SimCC artifact also needs `--detector-weights`; without it, the inferencer refuses the model.

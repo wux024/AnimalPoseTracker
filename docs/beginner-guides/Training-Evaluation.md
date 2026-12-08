@@ -25,9 +25,9 @@ The tree also exposes optimizer, learning rate, warmup, `amp`, loss weights, `ca
 While training runs (**Start Train** / **End Train** / **Resume Train**), the window streams progress from `training.jsonl` into the status bar. The
 same numbers are written to:
 
-- `build/train/training.jsonl` and `build/train/training.csv` — one record per epoch, machine-readable;
-- `build/train/results.png` — the curves, written at the end of the run;
-- `build/train/weights/best.pt` and `last.pt`.
+- `engine/train/training.jsonl` and `engine/train/training.csv` — one record per epoch, machine-readable;
+- `engine/train/results.png` — the curves, written at the end of the run;
+- `engine/train/weights/best.pt` and `last.pt`.
 
 Early stopping is a normal completion: the process exits 0 and `best.pt` is final. A run that
 stops early is not a failed run.
@@ -52,6 +52,6 @@ labels or the crop need attention.
 
 1. Look at the per-keypoint AP — a single bad landmark is usually a labeling problem.
 2. Render predictions for a few frames and watch where the skeleton slides off.
-3. Relabel those frames, then retrain with `--pretrained build/train/weights/best.pt` and `--freeze N` to freeze the early layers.
+3. Relabel those frames, then retrain with `--pretrained engine/train/weights/best.pt` and `--freeze N` to freeze the early layers.
 
 The full loop is Phase 5 of the [User guide](../main-workflows/user-guide.md).

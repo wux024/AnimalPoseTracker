@@ -26,7 +26,7 @@ survives), `--track-match-thresh` (association cost), `--track-new-track-thresh`
 ### 1. Track a video with `infer`
 
 ```bash
-animalpose-cli infer --poser-weights build/export/best.onnx \
+animalpose-cli infer --poser-weights engine/export/best.onnx \
     --source videos/camA.mp4 --tracker bytetrack \
     --records camA-tracked.jsonl --output camA-tracked.mp4
 ```
@@ -40,7 +40,7 @@ In an `--analysis` project with videos placed under `sources/videos/`:
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights build/train/weights/best.pt
+    --weights engine/train/weights/best.pt
 animalpose-cli filter-2d --config configs/analysis.yaml --method median --window 7
 ```
 

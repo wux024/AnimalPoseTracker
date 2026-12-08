@@ -47,9 +47,9 @@ fine-tuning is that you do not need thousands.
 ## Compare before and after
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights before.pt --output-dir build/val-before
-animalpose-cli val --config configs/engine.yaml --weights build/train/weights/best.pt \
-    --output-dir build/val-after
+animalpose-cli val --config configs/engine.yaml --weights before.pt --output-dir engine/val-before
+animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt \
+    --output-dir engine/val-after
 ```
 
 Same split, same sigmas, same decoder — so the difference is the fine-tuning, not the setup. If
@@ -60,7 +60,7 @@ breakdown before adding more epochs.
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights build/train/weights/best.pt --format onnx --dynamic --opset 17
+    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
 A fine-tuned checkpoint exports exactly like a from-scratch one; the sidecar records the

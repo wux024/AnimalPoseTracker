@@ -13,7 +13,7 @@ The deployment-side counterpart of `predict`:
 | needs PyTorch | yes | no |
 | needs a project | yes | no |
 | sources | images, folders, dataset splits | camera, video, stream URL |
-| output | `build/predict/coco.json` + `images/` | `--records` JSONL + `--output` video |
+| output | `engine/predict/coco.json` + `images/` | `--records` JSONL + `--output` video |
 
 `infer` refuses `.pt` checkpoints — export first. That keeps the deployment path free of the
 training stack, which is what makes an artifact portable.
@@ -75,7 +75,7 @@ The detector is an ONNX artifact that emits boxes; `OnnxDetectorAdapter` impleme
 ## Records and tracking
 
 Passing `--records <path>` (or setting `records:` in the YAML) writes per-frame JSON-lines (`{"frame": ..., "predictions": [...]}` — one object per line),
-with `track_id`, `age`, `hits`, `is_confirmed`, and `embedding` on each detection when tracking is enabled (`animalpose-inferencer` always writes `build/inference/records.json`).
+with `track_id`, `age`, `hits`, `is_confirmed`, and `embedding` on each detection when tracking is enabled (`animalpose-inferencer` always writes `engine/inference/records.json`).
 
 - **tracking** — `--tracker` selects among six algorithms (`bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`); boxes and trails
   are colored by identity, and `--trail-length N` draws the last `N` box centers per track.
