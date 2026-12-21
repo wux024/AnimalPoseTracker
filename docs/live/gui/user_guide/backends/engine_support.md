@@ -1,54 +1,26 @@
-# Inference engines
+# Inference engine support
 
-Six engines are supported. Only the one you deploy with has to be installed.
+Six runtime backends share the `InferenceEngine` interface. Select one explicitly with `--engine <name>` on the CLI or via the Engine dropdown in `animalpose-inferencer`.
 
-## Engine matrix
+| Engine | Artifacts accepted | Installation | Notes |
+|---|---|---|---|
+| [ONNX Runtime](onnx.md) | `.onnx` | `.[onnx-cpu]` or `.[onnx-gpu]` | Default cross-platform runtime; falls back to `CPUExecutionProvider` if requested EP is absent |
+| [OpenVINO](openvino.md) | `.xml` (+ `.bin`), `.onnx` | `.[export-openvino]` | Pass the `.xml` file inside `<stem>_openvino_model/`; Intel CPU/GPU/NPU target mapping |
+| [TensorRT](tensorrt.md) | `.engine`, `.onnx` | TensorRT + `cuda-python` (vendor) | Compiles `.onnx` plans on the fly when given `.onnx`; NVIDIA GPUs only |
+| [CoreML](coreml.md) | `.mlpackage`, `.mlmodel` | `.[export-coreml]` | macOS only; handles both `TensorType` and `ImageType` inputs |
+| CANN | `.om` | `ais_bench` + Ascend CANN toolkit | Ascend NPU; `.om` auto-selects `--engine cann` |
+| OpenCV DNN | `.onnx`, `.xml`+`.bin`, `.om` | Core `opencv-contrib-python` | No `onnxruntime` needed when sidecar metadata or `--imgsz` provides input size |
 
-| Engine | Artifact | Install | Devices | Notes |
-|---|---|---|---|---|
-| ONNX Runtime | `.onnx` | `onnxruntime` or `onnxruntime-gpu` | CPU, CUDA GPU, some NPUs | widest device range |
-| OpenVINO | `.xml` + `.bin` | `openvino` | Intel CPU, GPU, NPU | best on Intel hardware |
-| TensorRT | `.engine` | TensorRT Python API | NVIDIA GPU | fastest on NVIDIA, export is device-specific |
-| CoreML | `.mlpackage` | `coremltools` | Apple silicon, macOS | export needs a Mac |
-| CANN | `.om` | Ascend toolkit | Huawei Ascend | vendor toolchain |
-| OpenCV DNN | `.onnx`, `.xml` + `.bin`, `.om` | nothing (included) | CPU (GPU/NPU with matching OpenCV build) | always available, slowest |
+## Choosing a backend
 
-## Choosing an engine
+- **Cross-platform default**: ONNX Runtime (`onnx-cpu` or `onnx-gpu`).
+- **Intel CPU, integrated GPU, or NPU**: OpenVINO.
+- **NVIDIA discrete GPU or Jetson**: TensorRT (`.engine` exported for the target GPU).
+- **macOS (Apple Silicon / Intel Mac)**: CoreML.
+- **Huawei Ascend NPU**: CANN (`.om`).
+- **Minimal dependencies**: OpenCV DNN with an explicit `--imgsz` or exported sidecar JSON.
 
-| Situation | Engine |
-|---|---|
-| unknown deployment machine | ONNX Runtime (CPU) |
-| NVIDIA GPU, latency matters | TensorRT |
-| Intel CPU/GPU/NPU | OpenVINO |
-| Mac or iOS | CoreML |
-| Ascend accelerator | CANN |
-| nothing installed, just check the artifact | OpenCV DNN |
+## Related docs
 
-## How the engine is chosen
-
-Two places:
-
-- **`infer`** — the artifact's format implies the engine; `--engine` overrides it when a format
-  has more than one runtime.
-- **the inferencer GUI** — the engine list is filtered by the artifact's format and the devices
-  the runtime reports.
-
-## Two-stage artifacts
-
-A SimCC artifact (AnimalViTPose) runs through the same engines, but needs an ONNX detector (via `--detector-weights` on the CLI or **Mode: Two-stage** + **Select Detector** in `animalpose-inferencer`):
-
-```bash
-animalpose-cli infer --config infer.yaml --detector-weights detector.onnx
-```
-
-The detector is independent of the pose engine — an ONNX detector with a TensorRT pose model is
-a normal combination.
-
-## Where each engine is documented
-
-- [ONNX](onnx.md)
-- [OpenVINO](openvino.md)
-- [TensorRT](tensorrt.md)
-- [CoreML](coreml.md)
-
-CANN and OpenCV DNN follow the same pattern; their setup lives with the vendor toolchain.
+- [Installing AnimalPoseTracker](../../../../installation.md) for the full extras table.
+- [Device configuration](../device_config.md) for device aliases, hardware probing, and fallback behavior.

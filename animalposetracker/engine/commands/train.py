@@ -397,9 +397,6 @@ def _collect_cli_overrides(args):
     for field_name in _CLI_COMMAND_FIELDS:
         if hasattr(args, field_name):
             values[_CLI_FIELD_TO_KEY[field_name]] = getattr(args, field_name)
-    for key in ("project", "name", "exist_ok"):
-        if hasattr(args, key):
-            values[key] = getattr(args, key)
     if hasattr(args, "pretrained"):
         values["pretrained"] = getattr(args, "pretrained")
         if args.pretrained is False:
@@ -425,8 +422,13 @@ def _build_train_overrides(cli_values, model_type):
     targets = train_key_targets(model_type)
     overrides = {}
     for name, value in cli_values.items():
-        if name in ("device", "project", "name", "exist_ok"):
-            overrides[f"common.{name}"] = value
+        # The run-level keys (project / name / exist_ok) are not configuration keys:
+        # they decide where this run writes and are applied to the output directory
+        # directly, never persisted into configs/engine.yaml.
+        if name in ("project", "name", "exist_ok"):
+            continue
+        if name == "device":
+            overrides["common.device"] = value
             continue
         if value == "auto":
             # Probed later in the parent (single GPU) or before the launch (multi GPU);
@@ -537,7 +539,7 @@ def run(argv=None) -> int:
             **_inherited_override_paths(),
             **explicit_overrides,
         }
-        resolved = resolve_scopes(project_dir, ("common", "train"), overrides=overrides)
+        resolved = resolve_scopes(project_dir, ("common", "train", "metrics"), overrides=overrides)
         # Command-line values used to last one process: a run started with --imgsz 192
         # finished, then validation read the file's stale 640 and predicted at the wrong
         # scale. Recording what this run actually used keeps the configuration truthful.
@@ -547,6 +549,9 @@ def run(argv=None) -> int:
             skip=("common.device",),
         )
         values, _origins = flatten_train_values(resolved, model_type)
+        for key in ("project", "name", "exist_ok"):
+            if hasattr(args, key):
+                values[key] = getattr(args, key)
         if values.get("model") is None:
             values["model"] = str(project_dir / "configs" / "model.yaml")
         if values.get("data") is None:
@@ -907,16 +912,11 @@ def run(argv=None) -> int:
                     validation_dataset=validation_loader.dataset,
                     # Validation-only flip TTA, off by default so the reported metrics match what
                     # the shipped decoder (decode_simcc) actually produces. Opt in with
-                    # `validation.flip_tta: true` in the model preset.
-                    flip_tta=bool(validation_config.get("flip_tta", False)),
-                    coco_max_detections=int(values.get(
-                        "coco_max_detections",
-                        validation_config.get("coco_max_detections", 20),
-                    )),
-                    oks_nms_threshold=float(validation_config.get("oks_nms_threshold", 0.9)),
-                    keypoint_score_threshold=float(
-                        validation_config.get("keypoint_score_threshold", 0.2)
-                    ),
+                    # `metrics.flip_tta: true` in configs/engine.yaml.
+                    flip_tta=bool(values.get("flip_tta", False)),
+                    coco_max_detections=int(values.get("coco_max_detections", 20)),
+                    oks_nms_threshold=float(values.get("oks_nms_threshold", 0.9)),
+                    keypoint_score_threshold=float(values.get("keypoint_score_threshold", 0.2)),
                     pck_threshold=float(values.get(
                         "pck_threshold", KEYPOINT_METRICS.get("pck_threshold", 0.05)
                     )),

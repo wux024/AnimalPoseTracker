@@ -1,80 +1,61 @@
-# Training on a public benchmark
+# Public benchmark
 
-Take a public-benchmark descriptor (AP-10K here), train a scale, and produce a number you
-can line up with the published table. The point of this walkthrough is not the training
-loop — it is knowing exactly which choices decide whether your number is comparable.
+Train and evaluate on a packaged public dataset descriptor (`ap10k`) with reproducible evaluation settings.
 
-## What "comparable" means
+Three settings determine whether reported AP values are comparable across runs:
 
-A validation number is only comparable when three things match the published row:
+- **Dataset split**: official train/val/test partitions.
+- **OKS sigmas (`kpt_oks_sigmas`)**: per-keypoint tolerance constants.
+- **Evaluator and metric key**: `YOLO/AP` (`oks_area_mode: bbox`, default) vs. `COCO/AP` (`oks_area_mode: annotation`).
 
-1. **the split** — `val` scores the configured validation split; `--split` names another one,
-   so keep it identical across runs and the published row;
-2. **the OKS sigmas** — one tolerance per keypoint, from the dataset descriptor;
-3. **the decoder** — the shipped decoder, not a separate evaluation harness.
-
-Change any of the three and the gap you measure is the harness, not the model.
+Changing any of the three alters the reported score even for the exact same weights.
 
 ## Steps
 
-### 1. Create from the descriptor
+### 1. Create the project
+
+`animalposetracker/cfg/datasets/` contains 27 registered descriptors (`ap10k`, `animalpose`, `apt36k`, `horse10`, `trimouse`, and others). Each file includes the dataset source URL, keypoint layout, skeleton, and license note where explicit. `create` does not download images.
 
 ```bash
-animalpose-cli create --dataset ap10k --dataset-root /path/to/ap10k \
-    --workspace projects --name bench --worker me \
-    --model AnimalRTPose --scale N --date bench
-cd projects/bench-me-AnimalRTPose-N-bench
+animalpose-cli create --dataset ap10k --workspace projects \
+    --name ap10k --worker me --model AnimalRTPose --scale S --date bench
+cd projects/ap10k-me-AnimalRTPose-S-bench
 ```
 
-`animalposetracker/cfg/datasets/` carries 27 descriptors — AP-10K, APT-36K, Animal Kingdom,
-Horse-10, StanfordExtra and others. Each one opens with its source and download link, and
-fixes the keypoint list, the skeleton, the class names and the split layout. The images
-themselves are yours to download from the benchmark's authors; `create` never fetches data.
+Point `path:` in `configs/dataset.yaml` at your local copy of AP10K (or copy the split directories into `datasets/`).
 
-### 2. Check the OKS sigmas
+### 2. Verify `kpt_oks_sigmas`
 
-```bash
-grep -A20 kpt_oks_sigmas configs/dataset.yaml
-```
+`ap10k.yaml` includes official per-keypoint `kpt_oks_sigmas`, which `create` copies into `configs/dataset.yaml`. For custom 17-keypoint (`[17, 3]`) datasets where `kpt_oks_sigmas` is omitted, the loader silently falls back to COCO person sigmas; other keypoint counts log a warning and use uniform `1/K`.
 
-AP-10K ships per-keypoint sigmas, and the descriptor carries them into the project. If a
-descriptor omits `kpt_oks_sigmas`, the trainer warns and falls back to a uniform `1 / K` —
-AP stays computable but is no longer comparable with published numbers.
+### 3. Train
 
-### 3. Train at the benchmark's input size
+Use `640` for `AnimalRTPose` or `256` for `AnimalViTPose`:
 
 ```bash
 animalpose-cli train --config configs/engine.yaml \
-    --epochs 300 --batch-size 96 --image-size 640 --device 0
+    --epochs 300 --batch-size 16 --image-size 640 --device 0 --no-pretrained
 ```
 
-Match the input size of the row you want to compare with — the published AnimalRTPose
-accuracy table is 640×640, the AnimalViTPose table is 256×256. Watch
-`engine/train/training.jsonl`; `engine/train/results.png` is written at the end.
+(Or place `pretrained/animalrtpose-s.pt` locally and omit `--no-pretrained`.)
 
-### 4. Validate
+### 4. Evaluate into a dedicated output folder
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
     --weights engine/train/weights/best.pt --output-dir engine/val-bench
 ```
 
-`metrics.json` carries `COCO/AP` (or `YOLO/AP`), `COCO/AR`, `PCK`, `AUC`, and `EPE` with the per-keypoint
-breakdown. AP is the headline number to line up with the table.
+`engine/val-bench/metrics.json` records aggregate scalar metrics:
 
-### 5. Read it against the published row
+- Default (`best_metric: YOLO/AP`): `YOLO/AP`, `YOLO/AP50`, `YOLO/AP75`, `YOLO/P`, `YOLO/R`.
+- With `best_metric: COCO/AP`: `COCO/AP`, `COCO/AP50`, `COCO/AP75`, `COCO/AR`.
+- Keypoint errors: `PCK`, `AUC`, `EPE`, `RMSE`, and percentiles `EPE-p50` to `EPE-p99`.
 
-The README's model tables were measured once, on fixed hardware, with this toolbox's own
-decoder. If your split, sigmas, input size and decoder match, your AP should land near the
-published row; a large gap means one of the four drifted. Check in that order: split →
-sigmas → image size → decoder.
+No per-keypoint AP breakdown is written to `metrics.json`.
 
-Numbers from other frameworks (mmpose, ultralytics) are scored by *their* harnesses on
-*their* splits — they are context, not a regression target. The only fair comparison inside
-this toolbox is two `val` runs on the same project.
+### 5. Compare with published tables
 
-## Where to go next
+Compare runs only when input resolution, split, `kpt_oks_sigmas`, and `oks_area_mode` match. Treat the AnimalPose and AP10K numbers in the README as published reference values from the original papers.
 
-- [Benchmarking and evaluation](../../pytorch/benchmarking.md) — metric definitions and the
-  latency side.
-- [Pretrained weights and datasets](../../ModelZoo.md) — scales, variants and what ships.
+See [Benchmarking and evaluation](../../pytorch/benchmarking.md) and [Pretrained weights and benchmarks](../../ModelZoo.md) for metric definitions and dataset descriptors.

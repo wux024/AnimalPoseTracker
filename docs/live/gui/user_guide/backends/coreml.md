@@ -1,32 +1,19 @@
-# CoreML engine
+# CoreML backend
 
-Runs `.mlpackage` artifacts through the CoreML runtime.
+- **Artifact**: `.mlpackage` or `.mlmodel` (sidecar `<stem>.mlpackage.json` written next to the bundle)
+- **Install**: `pip install -e ".[export-coreml]"` (`coremltools>=8.0`, macOS)
 
-## Artifact
-
-| Property | Value |
-|---|---|
-| Format | `.mlpackage` / `.mlmodel` |
-| Install | `pip install coremltools>=8.0` |
-| Devices | Apple Silicon (`Metal`), macOS |
-
-## When to use it
-
-Pick this engine when deploying on Apple Silicon / macOS and the
-artifact was exported for CoreML. The engine is implied by the artifact's extension;
-`--engine coreml` overrides the choice when a format has several runtimes.
-
-## Limits
-
-- export requires a Mac with `coremltools`
-- compute units: CPU, GPU, Neural Engine, or all
-- the package bundles the preprocessing it was exported with
-
-## Checks
+## Usage
 
 ```bash
-animalpose-cli infer --config infer.yaml
+animalpose-cli export --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --format coreml --bits FP16
+animalpose-cli infer --poser-weights engine/export/best.mlpackage --source video.mp4
 ```
 
-The first frames report the engine and device in use; a mismatch between the artifact
-and the runtime fails there rather than mid-stream.
+## Behavior and limits
+
+- **Input contract**: `animalpose-cli export --format coreml` exports a `ct.TensorType` (`multiArrayType`, NCHW float32) model. At load time, the backend inspects the protobuf input specification with `HasField("imageType")` and `HasField("multiArrayType")`: `TensorType` models receive NCHW float tensors, while external `ImageType` CoreML models automatically receive `PIL.Image` inputs.
+- **Compute units**: the backend calls `ct.models.MLModel(path)` without overriding `compute_units`, so CoreML selects compute units automatically using its default policy.
+- **Platform**: CoreML execution is supported on macOS only.
+- **Precision**: precision (`fp32` or `fp16`) is determined at export time; `--bits` is ignored at inference time.

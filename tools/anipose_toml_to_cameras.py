@@ -9,8 +9,8 @@ Two things differ beyond the file format:
 Example:
 
     python tools/anipose_toml_to_cameras.py \
-        --toml /root/wux024/datasets/KoiPose/reference/cameras.toml \
-        --out /root/wux024/projects/KoiPose-user-AnimalRTPose-s-20261202/configs/cameras.yaml \
+        --toml /path/to/datasets/KoiPose/reference/cameras.toml \
+        --out /path/to/projects/KoiPose-user-AnimalRTPose-s-20261202/configs/cameras.yaml \
         --image-size 1280x1024 --names camA,camB,camC
 """
 

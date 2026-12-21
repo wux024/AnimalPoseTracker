@@ -1,84 +1,67 @@
-# Tracking and filtering a recorded sequence
+# Tracking and filtering
 
-Take a recorded video sequence, attach identities
-across frames with the live tracker, or smooth offline 2D keypoint tables. Tracking and filtering operate on saved predictions,
-so changing the tracker or filter does not require retraining or re-exporting.
+Online tracking associates detections across frames during live inference; offline temporal filtering smooths 2D or 3D CSV keypoint tables after prediction.
 
-## The six trackers
+## Online trackers
 
-`animalpose-cli infer --tracker` (and `create_tracker()` in Python) accepts six algorithms, all reading per-frame detections:
+Six algorithms are available via `--tracker <name>` on `animalpose-cli infer` and through `animalposetracker.inference.tracking`:
 
-| Tracker | Behavior | When it helps |
-|---|---|---|
-| `bytetrack` | IoU association with a motion model | the default; fast and predictable |
-| `botsort` | IoU plus appearance features | animals that cross or stop |
-| `ocsort` | observation-centric association | long occlusions |
-| `deepocsort` | OCSort with appearance | crowded scenes |
-| `fasttrack` | lightweight IoU association | many short tracks |
-| `tracktrack` | tracking-through-time association | dense, continuous motion |
+- `bytetrack`
+- `botsort` (supports optional ReID via `--track-with-reid --track-model`)
+- `ocsort`
+- `deepocsort` (supports optional ReID via `--track-with-reid --track-model`)
+- `fasttrack`
+- `tracktrack`
 
-Core tuning flags are shared across trackers: `--track-track-buffer` (frames a lost track
-survives), `--track-match-thresh` (association cost), `--track-new-track-thresh` (birth), and
-`--track-min-track-len` (pruning).
+Shared CLI tuning flags: `--track-track-buffer`, `--track-match-thresh`, `--track-new-track-thresh`, and `--track-min-track-len`.
 
 ## Steps
 
-### 1. Track a video with `infer`
+### 1. Run live inference with tracking
 
 ```bash
 animalpose-cli infer --poser-weights engine/export/best.onnx \
-    --source videos/camA.mp4 --tracker bytetrack \
-    --records camA-tracked.jsonl --output camA-tracked.mp4
+    --source path/to/video.mp4 \
+    --tracker bytetrack --trail-length 30 \
+    --output tracked.mp4 --records tracked.jsonl
 ```
 
-Each run gets a fresh tracker instance, so track IDs are local to that video — ID 3 in one
-file is not ID 3 in another. Every line in `camA-tracked.jsonl` is a JSON object `{"frame": N, "predictions": [...]}` whose detections carry `bbox_xyxy`, `score`, `class_id`, `class_name`, `keypoints`, and `track_id` (plus `age`, `hits`, `is_confirmed`, `embedding`).
+Each line in `tracked.jsonl` is a JSON object containing `frame` and `predictions`. Tracked detections include `bbox_xyxy`, `score`, `class_id`, `class_name`, `keypoints`, `track_id`, `age`, `hits`, `is_confirmed`, and (when ReID is enabled) `embedding`.
 
-### 2. Predict and filter offline tables (`pose2d` + `filter-2d`)
+### 2. Replay another tracker from Python
 
-In an `--analysis` project with videos placed under `sources/videos/`:
-
-```bash
-animalpose-cli pose2d --config configs/analysis.yaml \
-    --weights engine/train/weights/best.pt
-animalpose-cli filter-2d --config configs/analysis.yaml --method median --window 7
-```
-
-| File | Contents |
-|---|---|
-| `analysis/pose2d/unfiltered/<clip>_<cam>.csv` | raw per-frame, per-instance keypoints and scores |
-| `analysis/pose2d/filtered/<clip>_<cam>.csv` | temporally smoothed sequence written by `filter-2d` |
-
-`median` is robust to single-frame outliers; `savgol` is smoother but can overshoot sharp
-turns. The filter operates along time per `(source, instance)` trajectory and only
-smooths detections that exist — it does not invent poses for missed frames.
-
-### 3. Replay saved records with another tracker
-
-Because records are plain data, you can re-associate a saved JSONL sequence (or a `pose2d` CSV table loaded with `read_prediction_table`) without
-re-running the network:
+Because tracking operates on detection records rather than image frames, you can test another tracker without re-running the pose model:
 
 ```python
 import json
+from pathlib import Path
 from animalposetracker.inference.tracking import create_tracker
 from animalposetracker.inference.workflows import track_frame_predictions
 
-with open("camA-tracked.jsonl", encoding="utf-8") as handle:
-    records = [json.loads(line) for line in handle if line.strip()]
-
 tracker = create_tracker("ocsort")
-tracked = [
-    {"frame": entry["frame"],
-     "predictions": track_frame_predictions(entry["predictions"], tracker, entry["frame"])}
-    for entry in records
-]
+for line in Path("tracked.jsonl").read_text(encoding="utf-8").splitlines():
+    entry = json.loads(line)
+    updated = track_frame_predictions(entry["predictions"], tracker, entry["frame"])
+    # `updated` contains detections annotated with the new track_id values
 ```
 
-This is the same tracking code path `infer` uses; only the tracker changes. Try `ocsort` when
-`bytetrack` loses an animal across an occlusion, or `botsort` when two animals cross.
+### 3. Smooth offline 2D CSV tables
 
-## Where to go next
+In an `--analysis` project, `filter-2d` smooths `analysis/pose2d/unfiltered/<clip>_<cam>.csv` and writes `analysis/pose2d/filtered/<clip>_<cam>.csv` without altering the unfiltered file or filling missing detections:
 
-- [Multi-camera tracking](../../main-workflows/multi-camera-tracking.md) — carrying these
-  identities into the 3D stage.
-- [Pose analysis workflow](../../recipes/post.md) — the same chain from Python.
+```bash
+animalpose-cli pose2d --config configs/analysis.yaml --weights engine/train/weights/best.pt
+animalpose-cli filter-2d --config configs/analysis.yaml --method savgol --window 5 --polyorder 2
+```
+
+To read a `pose2d` CSV table back into per-frame Python dictionaries, import `read_prediction_table`:
+
+```python
+from animalposetracker.postprocessing.prediction_table import read_prediction_table
+
+records = read_prediction_table("analysis/pose2d/filtered/hand_0_camA.csv")
+```
+
+Set `common.filtered_2d: true` in `configs/analysis.yaml` so `pose3d` and `render-2d` read the filtered tables.
+
+Further reading: [Multi-camera tracking](../../main-workflows/multi-camera-tracking.md) and [Pose analysis workflow](../../recipes/post.md).

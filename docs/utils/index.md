@@ -1,27 +1,25 @@
 # Utility scripts
 
-`tools/` holds ten maintainer scripts that support dataset conversion, calibration import, legacy migration, evaluation, ReID export, and documentation assets rather than the main user workflow.
+`tools/` contains 15 standalone helper scripts for dataset conversion, calibration import, legacy layout migration, evaluation, ReID export, result archiving, and documentation assets. They are not part of the installed `animalposetracker` package.
 
-## What ships in `tools/`
+## Scripts in `tools/`
 
-| Script | Does |
+| Script | Purpose |
 |---|---|
-| `anipose_toml_to_cameras.py` | converts an Anipose `calibration.toml` into `cameras.yaml` |
-| `chimpact_tracking_eval.py` | scores ChimpACT tracking video by video (CLEAR-MOT MOTA/MOTP and IDF1) |
-| `convert_coco_to_yolo_det.py` | converts a COCO keypoint dataset into a single-class YOLO detection dataset for top-down detectors |
-| `convert_dlc_to_dataset.py` | converts a DeepLabCut project into AnimalPoseTracker's COCO pose dataset layout |
-| `convert_legacy_checkpoint.py` | converts older checkpoint formats to the current `weights_only=True` format |
-| `demo_clips.py` | renders stacked 2D/3D demonstration GIFs from source footage |
-| `dlc_benchmark.py` | turns a JSON predictions file into a DeepLabCut benchmark submission payload |
-| `migrate_legacy_configs.py` | splits a legacy `configs/runtime.yaml` into `configs/engine.yaml` and `configs/analysis.yaml` |
-| `reid_export.py` | wraps torchvision/torch.hub backbones into `(N, D)` ONNX ReID encoders |
-| `screenshots.py` | renders offscreen window screenshots into `docs/assets/screenshots/` |
+| `anipose_toml_to_cameras.py` | Converts an Anipose `calibration.toml` into `cameras.yaml` |
+| `archive_results.py` | Builds a symlink index (`INDEX.md`) over historical experiment folders |
+| `chimpact_tracking_eval.py` | Evaluates ChimpACT tracking (CLEAR-MOT MOTA/MOTP and IDF1) |
+| `collect_deliverables.py` | Organizes rendered analysis videos by project, type, and filter state using symlinks |
+| `convert_coco_to_yolo_det.py` | Converts a COCO keypoint dataset into a single-class YOLO detection dataset |
+| `convert_dlc_to_dataset.py` | Converts a DeepLabCut project into AnimalPoseTracker's COCO pose layout |
+| `convert_legacy_checkpoint.py` | Converts legacy serialized `.pt` checkpoints to `weights_only=True` format |
+| `demo_clips.py` | Renders stacked 2D/3D demo GIFs from local source footage |
+| `dlc_benchmark.py` | Converts `engine/predict/coco.json` (or legacy `predictions.json`) into a DeepLabCut benchmark submission JSON |
+| `migrate_build_to_engine.py` | Renames legacy `build/` directories to `engine/` and removes empty `results/` folders |
+| `migrate_legacy_configs.py` | Splits a legacy `configs/runtime.yaml` into `configs/engine.yaml` and `configs/analysis.yaml` |
+| `migrate_results_layout.py` | Moves legacy `results/` folders into `build/` and `analysis/` |
+| `reid_export.py` | Wraps `torchvision`/`torch.hub` backbones into `(N, D)` ONNX ReID encoders |
+| `render_all_states.py` | Batch-renders all four `(filtered_2d, filtered_3d)` analysis states |
+| `screenshots.py` | Renders offscreen workspace screenshots into `docs/assets/screenshots/` |
 
-## When to use them
-
-- importing existing Anipose calibrations or DeepLabCut / COCO datasets;
-- converting legacy checkpoints after a format change rather than retraining;
-- regenerating demo clips or documentation screenshots when the UI changes;
-- exporting ONNX ReID models or evaluating tracking / DeepLabCut benchmarks.
-
-See [tools reference](tools.md) for the flags.
+See [tools/ reference](tools.md) for usage examples and flags.

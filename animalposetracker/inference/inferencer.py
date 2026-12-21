@@ -41,6 +41,7 @@ class InferenceEngine:
                  show_postprocess_time: bool = True,
                  font_scale: float = 1.0,
                  output_names: Optional[Sequence[str]] = None,
+                 input_size_explicit: Optional[bool] = None,
                  ):
         self.model = None
         self._weights_path = weights_path
@@ -50,6 +51,7 @@ class InferenceEngine:
         self._coreml = False
         self._input_width = input_width
         self._input_height = input_height
+        self._input_size_explicit = bool(input_size_explicit) if input_size_explicit is not None else False
         self._configured_output_names = tuple(output_names or ())
         self._runtime_output_names = ()
         self._runtime_output_shapes = {}
@@ -113,6 +115,7 @@ class InferenceEngine:
     @input_width.setter
     def input_width(self, input_width):
         self._input_width = input_width
+        self._input_size_explicit = True
 
     @property
     def input_height(self):
@@ -121,6 +124,7 @@ class InferenceEngine:
     @input_height.setter
     def input_height(self, input_height):
         self._input_height = input_height
+        self._input_size_explicit = True
 
     @property
     def weights_path(self):
@@ -181,6 +185,7 @@ class InferenceEngine:
         self._runtime_output_names = ()
         self._runtime_output_shapes = {}
         self._coreml = self._engine == "CoreML"
+        self._coreml_expects_image = False
         self.print_config()
         backend_for(self._engine).load(self)
 
@@ -192,11 +197,13 @@ class InferenceEngine:
         """
         from animalposetracker.preprocessing.live import preprocess_live_frame
 
+        # Only a CoreML model exported with an image input wants a PIL image; the
+        # TensorType exports take the same NCHW float tensor as every other backend.
         return preprocess_live_frame(
             input_image,
             self._input_width,
             self._input_height,
-            coreml=self._coreml,
+            coreml=self._coreml and bool(getattr(self, "_coreml_expects_image", False)),
         )
 
     def inference_named_outputs(self, img, output_names=None):

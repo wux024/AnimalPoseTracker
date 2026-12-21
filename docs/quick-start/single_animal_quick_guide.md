@@ -1,20 +1,19 @@
-# Single-animal at a glance
+# Single-animal quick guide
 
-The shortest path from a dataset to a trained one-stage model. Every command assumes the
-install is done ([Installing AnimalPoseTracker](../installation.md)) and runs from the
-project directory. The full explanation of each step is in the
-[User guide](../main-workflows/user-guide.md).
+Shortest path from a dataset or video folder to a trained single-stage (`AnimalRTPose`) model. All commands assume [installation](../installation.md) is complete. See the [User guide](../main-workflows/user-guide.md) for full details.
 
-## Start the environment
+## Activate the environment
 
 ```bash
 conda activate animalposetracker
 animalpose-cli --version
 ```
 
-## Workflow
+## Path A: Benchmark or pre-split image dataset
 
-### 1. Create a project
+Use this path when you already have split images and labels (YOLO-Pose TXT or COCO JSON). Packaged descriptors such as `trimouse` supply the keypoint schema and split names only; place the images and annotations in `datasets/` before training.
+
+### 1. Create the project
 
 ```bash
 animalpose-cli create --dataset trimouse --workspace projects --name demo --worker me \
@@ -22,12 +21,11 @@ animalpose-cli create --dataset trimouse --workspace projects --name demo --work
 cd projects/demo-me-AnimalRTPose-N-demo
 ```
 
-`--dataset` takes a packaged name (`animalposetracker/cfg/datasets/`) or a path to your own
-descriptor. The project directory is `name-worker-model-scale-date`.
+The generated folder name follows `name-worker-model-scale-date`.
 
-### 2. Configure the project
+### 2. Review configuration
 
-Defaults are already usable. Change what matters for your data in `configs/engine.yaml`:
+Adjust training parameters in `configs/engine.yaml` if needed:
 
 ```yaml
 train:
@@ -37,123 +35,95 @@ train:
     image_size: 640
 ```
 
-`configs/dataset.yaml` already carries the keypoint names, the skeleton, and the split
-folders; edit it only when bringing your own dataset.
+`configs/dataset.yaml` holds `names`, `kpt_shape`, `skeleton`, `flip_idx`, `kpt_oks_sigmas`, and split paths.
 
-### 3. Extract frames
-
-For custom video projects (created with `--analysis` or **Create Analysis Project** in the GUI), frame extraction runs from the desktop workspace's **Extract and Label Frames** tab:
-
-```bash
-animalposetracker
-```
-
-Automatic extraction samples the video — `kmeans` clustering by default (one representative per
-appearance cluster) or `uniform` spacing — and writes frames into `sources/extracted/`. The CLI has no `extract` subcommand; copy frames into
-`datasets/images/<split>/` directly if you prefer the terminal.
-
-### 4. Label frames
-
-```bash
-animalpose-annotator
-```
-
-Open `configs/dataset.yaml` (or `project.yaml`) and the extracted image folder, draw a box per animal, and place the keypoints. Save per-image annotations, then export YOLO-Pose TXT or COCO JSON from the **Export** menu (or split directly into `datasets/` via **Start Create Datasets** in `animalposetracker`).
-
-### 5. Check labels
+### 3. Validate YAML configuration
 
 ```bash
 animalpose-cli load .
 ```
 
-`load` prints the keypoint count, the class list, the instances per split, and the annotation
-format it detected. A label file whose keypoint count disagrees with `kpt_shape` fails here
-rather than during training.
+`load` validates `project.yaml` and `configs/{dataset,model,engine}.yaml` and prints project paths, class count, `kpt_shape`, and non-default settings. It does not inspect image or label files. For YOLO datasets, use **Check Datasets** in `animalposetracker` to verify image/label pairing.
 
-### 6. Review the training inputs
+### 4. Train
 
-There is no separate "build dataset" command: the dataloader reads the split folders on every
-run. What you can check up front:
-
-- every image has a label (or is deliberately unlabeled);
-- `kpt_shape`, `flip_idx`, and `kpt_oks_sigmas` describe your landmark set;
-- the class names match what the annotator wrote.
-
-### 7. Train the network
+On CLI `train`, `AnimalRTPose` expects a local pretrained checkpoint at `pretrained/animalrtpose-n.pt` (or an explicit `--pretrained /path/to/weights.pt`). Pass `--no-pretrained` to train from scratch:
 
 ```bash
 animalpose-cli train --config configs/engine.yaml \
-    --epochs 100 --batch-size 8 --device 0
+    --epochs 100 --batch-size 8 --device 0 --no-pretrained
 ```
 
-Watch `engine/train/training.jsonl` while it runs; `engine/train/training.csv` and `engine/train/results.png` are written at
-the end. Early stopping can end the run before `--epochs`, which is a normal completion.
+Progress is logged to `engine/train/training.jsonl`, and `engine/train/training.csv` plus `engine/train/results.png` are written when training finishes. Early stopping exits cleanly with code `0`.
 
-### 8. Evaluate the trained network
+### 5. Evaluate
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
     --weights engine/train/weights/best.pt
 ```
 
-`engine/val/metrics.json` holds AP, AR, PCK, AUC, and EPE, with the per-keypoint breakdown
-where applicable.
+`engine/val/metrics.json` records aggregate metrics (`YOLO/AP`, `AP50`, `AP75`, `P`, `R` by default, or `COCO/AP`/`AR` when `best_metric: COCO/AP`, plus `PCK`, `AUC`, `EPE`, `RMSE`, and EPE percentiles `p50` to `p99`).
 
-### 9. Predict on images or videos
-
-For images or a dataset split (works on any project, including benchmark projects):
+### 6. Predict on images or a split
 
 ```bash
-animalpose-cli predict --config configs/engine.yaml --split test --conf 0.25
+animalpose-cli predict --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --split test --conf 0.25
 ```
 
-`engine/predict/coco.json` records the predicted keypoints in COCO format, and rendered images are written to `engine/predict/images/`.
+Outputs are `engine/predict/coco.json` and rendered images under `engine/predict/images/`.
 
-For project videos (in an `--analysis` project with videos placed under `sources/videos/`):
+### 7. Export and run live inference (optional)
+
+```bash
+animalpose-cli export --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --format onnx --opset 17
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --source path/to/video.mp4 --output out.mp4 --records out.jsonl
+```
+
+## Path B: Custom video project (`--analysis`)
+
+Public-benchmark projects (`--dataset trimouse`) have `analysis: false` and cannot run `pose2d`, `filter-2d`, or `render-2d`. For video analysis, create a custom project with `--analysis`:
+
+```bash
+animalpose-cli create --keypoints 12 --classes 1 --class-names mouse \
+    --workspace projects --name video-demo --worker me \
+    --model AnimalRTPose --scale N --date demo --analysis
+cd projects/video-demo-me-AnimalRTPose-N-demo
+```
+
+1. **Extract frames**: place videos in `sources/videos/`, launch `animalposetracker`, and extract frames on the **Extract and Label Frames** tab (`auto` clustering/uniform, `manual`, or `all`) into `sources/extracted/`.
+2. **Label and split**: run `animalpose-annotator` to draw boxes, keypoints, and skeleton links, then export labels or build `datasets/` splits via **Start Create Datasets**.
+3. **Train and evaluate**: run Steps 4 and 5 from Path A.
+4. **Predict 2D keypoints on project videos**:
 
 ```bash
 animalpose-cli pose2d --config configs/analysis.yaml \
     --weights engine/train/weights/best.pt --conf 0.25
 ```
 
-`analysis/pose2d/unfiltered/<video_stem>.csv` records the per-frame keypoints.
+Outputs are written to `analysis/pose2d/unfiltered/<video_stem>.csv`.
 
-### 10. Smooth the video predictions
-
-In an `--analysis` project:
+5. **Filter 2D tables**:
 
 ```bash
 animalpose-cli filter-2d --config configs/analysis.yaml --method median --window 7
 ```
 
-`filter-2d` reads `analysis/pose2d/unfiltered/<video_stem>.csv`, writes the smoothed
-`analysis/pose2d/filtered/<video_stem>.csv`, and leaves the raw table untouched.
+This writes `analysis/pose2d/filtered/<video_stem>.csv` while leaving the unfiltered table unchanged.
 
-### 11. Summarize results
-
-The built-in summaries are the training curves (`engine/train/results.png`), the validation metrics (`engine/val/metrics.json`), and — for 3D
-projects — a trajectory plot:
+6. **Render overlay videos**:
 
 ```bash
-animalpose-cli render-3d --config configs/analysis.yaml --plot analysis/pose3d/trajectory.png
-```
-
-For a 2D sequence there is no dedicated plotting command; read the CSV tables or COCO output and plot them
-with your own tools.
-
-### 12. Create labeled videos
-
-In an `--analysis` project, pass `--render-2d` to `pose2d` (writing to `analysis/pose2d/videos/`) or run `render-2d` on existing 2D tables:
-
-```bash
+# Directly after pose2d (writes to analysis/pose2d/videos/):
 animalpose-cli pose2d --config configs/analysis.yaml \
     --weights engine/train/weights/best.pt --render-2d \
     --show-skeletons --show-keypoints --line-width 3
-# or replay existing 2D tables without re-running the network:
+
+# Or replay existing CSV tables (writes to analysis/pose2d/<state>/videos/):
 animalpose-cli render-2d --config configs/analysis.yaml
 ```
 
-`render-2d` writes overlay videos into `analysis/pose2d/<state>/videos/`.
-
-That is the full 2D loop. The refinement loop — add frames, retrain from `best.pt`, compare
-on the same split — is Phase 5 of the [User guide](../main-workflows/user-guide.md).
+For multi-camera calibration and 3D reconstruction, continue to [Multi-camera 3D](../Overviewof3D.md). For iterative refinement, see Phase 5 of the [User guide](../main-workflows/user-guide.md).

@@ -17,9 +17,6 @@ pose2d:
   line_width: 2
   point_radius: 4
   video_batch: 8
-  oks_nms_threshold: 0.9
-  keypoint_score_threshold: 0.2
-  flip_tta: false
 pose3d:
   association: index
   max_sampson: 25.0

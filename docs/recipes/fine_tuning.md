@@ -1,67 +1,32 @@
-# Fine-tuning a pretrained checkpoint
+# Fine-tuning
 
-Fine-tuning is the normal way to start a project: the model already knows what an animal looks
-like, and your labels only have to teach it the landmarks.
+Adapt a trained checkpoint or pretrained weights to a new dataset, viewpoint, or species without training from scratch.
 
-## Start from pretrained
+## Fine-tuning from a checkpoint
+
+For `AnimalRTPose`:
 
 ```bash
 animalpose-cli train --config configs/engine.yaml \
-    --pretrained pretrained/best.pt --epochs 60 --freeze 10
+    --pretrained pretrained/best.pt --freeze 10 --epochs 60 --learning-rate 0.001
 ```
 
-Three things differ from a from-scratch run:
-
-| Setting | From scratch | Fine-tune |
-|---|---|---|
-| `--pretrained` | `--no-pretrained` (or `pretrained: false` in the config) | a checkpoint path |
-| `--freeze` | omitted / `null` | `5`–`10` (layer count or comma-separated layer indices) |
-| `--learning-rate` | profile default | roughly a tenth of it |
-
-The learning rate matters most: a full-rate schedule on a pretrained backbone destroys what it
-learned in the first epoch.
-
-## Freeze layers
-
-`--freeze N` freezes the first `N` graph layers (or explicit indices such as `--freeze 0,1,2`) for the entire training run. What it
-buys:
-
-- the head adapts to your keypoint layout without disturbing early backbone features;
-- a small dataset trains without overfitting the backbone;
-- a short run finishes sooner.
-
-What it costs: if your species looks nothing like the pretraining data, frozen backbone layers cap
-accuracy — freeze fewer layers, start a second fine-tuning pass from `best.pt` without `--freeze`, or train from scratch.
-
-## Small-data settings
-
-| Symptom | Setting |
-|---|---|
-| overfitting after a few epochs | more augmentation, lower learning rate, freeze more early layers |
-| validation loss flat | raise the learning rate, freeze fewer layers (or run a second unfrozen stage) |
-| good train, bad val | split leakage: verify that `val` frames come from different videos |
-
-A few hundred labeled frames per behavior is a realistic starting point; the point of
-fine-tuning is that you do not need thousands.
-
-## Compare before and after
+For `AnimalViTPose` (which has only 2 graph layers: `0=ViT`, `1=SimCCHead`), pass `--freeze 1` to freeze the ViT backbone while training the head:
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights before.pt --output-dir engine/val-before
-animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt \
-    --output-dir engine/val-after
+animalpose-cli train --config configs/engine.yaml \
+    --pretrained pretrained/best.pt --freeze 1 --epochs 60 --learning-rate 0.0005
 ```
 
-Same split, same sigmas, same decoder — so the difference is the fine-tuning, not the setup. If
-the number did not move, the labels did not teach anything new: look at the per-keypoint
-breakdown before adding more epochs.
+Passing `--freeze 10` on `AnimalViTPose` raises a `ValueError` because the model has 2 layers.
 
-## Export
+To train from scratch, pass `--no-pretrained` (or set `train.run.pretrained: false` in `configs/engine.yaml`).
 
-```bash
-animalpose-cli export --config configs/engine.yaml \
-    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
-```
+## Choosing `--freeze`
 
-A fine-tuned checkpoint exports exactly like a from-scratch one; the sidecar records the
-preprocessing and the class/keypoint contract either way.
+- **`--freeze 5` to `10` (`AnimalRTPose`)** / **`--freeze 1` (`AnimalViTPose`)**: freezes early backbone layers to reduce overfitting on small datasets (fewer than ~200 images).
+- **No `--freeze` (full fine-tuning)**: trains all parameters; preferred when the new species, lighting, or camera geometry differs substantially from the source checkpoint.
+
+## Comparing runs
+
+Keep the validation split, `kpt_oks_sigmas`, and `metrics.oks_area_mode` fixed. Save each fine-tuning run to its own directory with `--output-dir engine/train_ft` (or `--no-overwrite`), then compare `metrics.json` and inspect visual overlays in `engine/predict/images/` along with `EPE-p50` to `EPE-p99` percentiles before adding more epochs.

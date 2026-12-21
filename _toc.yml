@@ -33,7 +33,7 @@ parts:
           - file: docs/gui/annotator/advanced_usage
           - file: docs/gui/annotator/review_and_export
 
-  - caption: Notebooks & Demos
+  - caption: Walkthroughs & Demos
     chapters:
       - file: docs/notebooks/your_data
         sections:

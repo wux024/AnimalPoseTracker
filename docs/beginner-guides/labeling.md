@@ -1,42 +1,29 @@
 # Labeling poses
 
-Labels decide what the model can learn. This page is the short version; the
-[Annotator GUI](../gui/annotator_GUI.md) covers the window in detail.
+This page summarizes labeling essentials for the desktop workspace. For full UI controls, see [Annotator GUI](../gui/annotator_GUI.md).
 
-## The three things a label carries
+## Annotation components
 
-- **A box** — one per instance, per frame. It is the instance boundary the top-down family
-  crops from, and a training target for the one-stage family.
-- **A class** — which kind of animal this box is. One class is enough for a single-species
-  project.
-- **Keypoints** — the landmarks, placed inside the box, in the order `configs/dataset.yaml`
-  declares.
+Each labeled instance stores:
 
-The skeleton is not drawn per label: it comes from the dataset descriptor and is shared by
-every instance of that class.
+- **Bounding box**: tight rectangle around one animal (`x1, y1, x2, y2`).
+- **Class**: species or individual identity index matching `configs/dataset.yaml`.
+- **Keypoints**: ordered landmarks `(x, y, v)` matching `kpt_shape`.
 
-## Consistency beats precision
+## Launch and label
 
-The model learns the labeling convention you use, not the convention you intended:
+1. Click the annotator button in `animalposetracker` or run `animalpose-annotator`.
+2. Open `configs/dataset.yaml` and the extracted image directory (`sources/extracted/`).
+3. Draw a tight box around each animal (padding is applied during training).
+4. Place each keypoint consistently across frames:
+   - Mark **Visible** (`v=2`) when clearly seen.
+   - Mark **Occluded** (`v=1`) when hidden but estimable (coordinates are still scored).
+   - Mark **Invisible** (`v=0`) when absent or out of frame (records `[0, 0, 0]` and is excluded from scoring).
+5. Click **SaveLabel** after each image (or **NoLabel** for empty frames).
 
-- place a keypoint on the same physical landmark every time;
-- if it is occluded or absent, mark its visibility (`Occluded` or `Invisible`) rather than guessing a position;
-- keep the box tight; padding is added at training time, not at label time.
+Keep landmark definitions consistent across annotators and frames. Mixed definitions increase localization noise.
 
-Inconsistent keypoints across frames teach the model an average of your habits, and no
-amount of training fixes it.
+## Verifying configuration and splits
 
-## Saving and exporting
-
-`animalpose-annotator` saves `<image_stem>.json` per image as you work, and exports either training format (or both, via **Start Create Datasets** in `animalposetracker`):
-
-- **YOLO-Pose TXT** — one `.txt` file per image under `labels/<split>/`;
-- **COCO Keypoints JSON** — one JSON file per split under `annotations/`.
-
-Both formats are read directly by the trainer.
-
-## Checking your work
-
-`animalpose-cli load .` prints the keypoint count and the instances per split. It catches the
-mistakes that matter — a wrong `kpt_shape`, a label in the wrong folder, an annotation format
-the project cannot read — before a training run wastes an hour on them.
+- Run `animalpose-cli load .` to validate `project.yaml` and `configs/{dataset,model,engine}.yaml` (checks YAML structure, class count, and `kpt_shape`; does not inspect label files).
+- Click **Check Datasets** in `animalposetracker` after splitting to check YOLO `.txt` label files under `datasets/labels/{train,val,test}/`.

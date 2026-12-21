@@ -1,46 +1,26 @@
-# Device and precision
+# Device configuration
 
-The inferencer picks a device from the runtime it finds, and a precision from the artifact. Both
-can be overridden, and knowing which is which avoids the common "it runs but slowly" case.
+Device selection depends on the chosen runtime engine and available hardware.
 
-## Device strings
+## Supported devices by runtime
 
-Live inference (`animalpose-cli infer --device` and the **Inference Device** dropdown) uses platform- and backend-keyed device names (`animalposetracker/inference/device_resolution.py`):
+| Device class | Typical runtime |
+|---|---|
+| CPU (`Intel CPU`, `AMD CPU`, `ARM CPU`, `CPU`) | ONNX Runtime, OpenVINO (Intel), OpenCV DNN |
+| NVIDIA GPU (`NVIDIA GPU`, `NVIDIA GPU TensorRT`) | ONNX Runtime (`onnx-gpu`), TensorRT (`tensorrt` + `cuda-python`) |
+| Intel GPU / Intel NPU | OpenVINO, ONNX Runtime (DirectML/OpenVINO EP), OpenCV DNN |
+| AMD GPU | ONNX Runtime (ROCm/MIGraphX EP on Linux builds) |
+| Apple Silicon (`Metal`) | CoreML (macOS), ONNX Runtime (CoreML EP) |
+| Ascend NPU | CANN (`ais_bench`), ONNX Runtime (CANN EP) |
 
-| String | Means | Available when |
-|---|---|---|
-| *(omitted)* | first device the selected engine offers on the detected CPU platform | always |
-| `CPU` | generic alias resolved to `Intel CPU`, `AMD CPU`, or `ARM CPU` | always |
-| `Intel CPU` / `AMD CPU` / `ARM CPU` | explicit CPU execution | matching host platform |
-| `NVIDIA GPU` / `NVIDIA GPU TensorRT` | CUDA or TensorRT execution | NVIDIA GPU + matching runtime (`onnxruntime-gpu`, `tensorrt`, or CUDA OpenCV) |
-| `Intel GPU` / `Intel NPU` / `AMD GPU` | integrated/discrete GPU or Intel NPU | OpenVINO, ONNX Runtime, or matching OpenCV build |
-| `Metal` | Apple Silicon GPU / CoreML | macOS on ARM (`CoreML`, `ONNX`, `OpenCV`) |
-| `Ascend NPU` | Huawei Ascend accelerator | ARM Linux with CANN (`CANN`, `ONNX`, `OpenCV`) |
+On the CLI, `--device` also accepts lowercase aliases `auto`, `cpu`, `cuda`, `cuda:0`, and `gpu`, mapping them to the matching backend table keys.
 
-The GUI lists only the devices detected for the installed runtime and host hardware.
+## GUI device list
 
-## Precision
+The GUI populates the device dropdown by probing host hardware (plus `import tensorrt` when selecting TensorRT). It does not probe which ONNX Runtime execution providers are installed inside the Python package.
 
-| Setting | Effect | Where it helps |
-|---|---|---|
-| `FP32` | full precision (default) | correctness checks, CPU |
-| `FP16` | half precision | GPU and NPU, usually with minimal accuracy cost |
-| `INT8` | quantized | edge devices; requires a calibrated artifact |
+## Fallback and precision behavior
 
-Precision is a property of the **artifact**, not only of the runtime: an FP32 ONNX file will not
-run as INT8 just because `--bits INT8` was passed. Export with the precision you intend to deploy.
-
-## Fallbacks
-
-When the requested device or precision is unavailable, the run does not silently downgrade:
-
-- an unavailable device fails at startup with an error naming the unsupported selection;
-- an artifact whose precision the runtime cannot execute fails before the first frame.
-
-That is deliberate — a run that silently falls back to the CPU is worse than one that says it
-cannot use the GPU, because the first looks like it works.
-
-## Checking what a run uses
-
-The inferencer logs the selected engine, device, and execution provider at startup (and displays timing overlays in the GUI). If they
-are not what you expected, check the engine/device selection rather than the model weights.
+- **ONNX Runtime**: every device entry in `ENGINEtoBackend["ONNX"]` appends `CPUExecutionProvider` as a fallback. If the requested GPU provider is unavailable (for example, `onnxruntime` CPU-only is installed while `NVIDIA GPU` is selected), execution silently falls back to CPU. Check the startup message `ONNX session successfully initialized with provider: ...` to verify the active provider.
+- **OpenCV DNN**: when OpenVINO targets are unavailable for `Intel GPU`, OpenCV falls back to `DNN_BACKEND_OPENCV` with OpenCL (`FP16` when `--bits FP16`, else standard OpenCL).
+- **Precision (`--bits` / `Model Bits`)**: runtime precision is determined by the exported artifact itself. Only OpenCV OpenCL inspects `FP16`; ONNX, OpenVINO, TensorRT, CoreML, and CANN ignore `--bits` at inference time.

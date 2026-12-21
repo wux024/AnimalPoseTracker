@@ -1,84 +1,69 @@
-# 2. Train and validate from Python
+# 2. Train and validate
 
-Drive a short training run from a notebook or a script: open the project, train, read the
-records it writes, validate. The project is the one you labelled in
-[the previous page](01_annotate_and_export.md).
+Run a short training and validation cycle from a Python script using `AnimalPoseTrackerProject`. Everything written under `projects/mice-me-AnimalRTPose-N-demo/` matches the CLI layout.
 
-## Opening the project
+## Load the project and configure a run
+
+Run from the workspace directory containing `projects/`:
 
 ```python
 from animalposetracker.project.api import AnimalPoseTrackerProject
 
 project = AnimalPoseTrackerProject()
 project.load_project_config("projects/mice-me-AnimalRTPose-N-demo/project.yaml")
+
+project.set_runtime_value("train.training.epochs", 20)
+project.set_runtime_value("train.training.batch_size", 8)
+project.set_runtime_value("train.run.pretrained", False)  # or place pretrained weights in pretrained/
+project.save_configs("runtime")
 ```
 
-Everything the run needs is already in the project: the keypoints and classes from the
-dataset descriptor, the model family from `project.yaml`, the epochs and batch size from
-`configs/engine.yaml`.
+Note that `project.train()` automatically downloads missing pretrained checkpoints when `train.run.pretrained` is `True`. Setting it to `False` trains from scratch for offline runs.
 
-## A short run
+## Start training
+
+`project.train()` spawns a training subprocess and returns immediately. Wait for completion with `project.process.wait()`:
 
 ```python
 project.train()
-project.process.wait()   # train() launches a subprocess; wait for it to finish
+exit_code = project.process.wait()
+print("Training exited with code:", exit_code)
 ```
 
-`train()` spawns the same worker process as
-`animalpose-cli train`, so a script and a terminal produce identical runs. For a
-first pass on your own labels, set a small budget in `configs/engine.yaml` first:
+Exit code `0` indicates normal completion, including early stopping when `early_stopping_patience` is reached. Training events are appended to `engine/train/training.jsonl` (including `started`, `optimizer`, `batch`, `validation`, `epoch_end`, and `finished`).
 
-```yaml
-train:
-  training:
-    epochs: 30
-    batch_size: 8
-```
-
-Early stopping can end the run before the epoch budget; that is a normal, successful exit
-(exit code 0), not a crash. `early_stopping_patience: 0` disables it.
-
-## Reading `training.jsonl`
-
-One `epoch_end` event per epoch lands in `engine/train/training.jsonl` — losses, learning rate,
-and validation metrics (and `training.csv` summarizes them at exit). Reading it while the run is alive is the intended way to watch:
+## Inspect epoch metrics
 
 ```python
 import json
+from pathlib import Path
 
-with open("projects/mice-me-AnimalRTPose-N-demo/engine/train/training.jsonl", encoding="utf-8") as handle:
-    for line in handle:
-        record = json.loads(line)
-        if record["event"] == "epoch_end":
-            print(record["epoch"], record["metrics"])
+log_path = Path("projects/mice-me-AnimalRTPose-N-demo/engine/train/training.jsonl")
+for line in log_path.read_text(encoding="utf-8").splitlines():
+    event = json.loads(line)
+    if event.get("event") == "epoch_end":
+        print(event["epoch"], event.get("metrics"))
 ```
 
-Each line is a structured event — `event`, `epoch`, `metrics`, and related fields — so filter on
-`event` before reading the numbers. The same metrics are plotted at the end in `engine/train/results.png`. What to look for:
-the box/keypoint losses falling and flattening, and the validation metric no longer
-improving for `early_stopping_patience` epochs before stopping.
+Check that losses trend downward and validation metrics improve before scaling up epochs. Summary tables and plots are written to `engine/train/training.csv` and `engine/train/results.png`.
 
-## Validating
+## Validate `best.pt`
 
 ```python
 project.evaluate()
 project.process.wait()
+
+metrics_path = Path("projects/mice-me-AnimalRTPose-N-demo/engine/val/metrics.json")
+print(metrics_path.read_text(encoding="utf-8"))
 ```
 
-This validates `engine/train/weights/best.pt` — the best checkpoint, not the last epoch —
-and writes `engine/val/metrics.json`: AP, AR, PCK, AUC, and EPE, with the per-keypoint
-breakdown. With a handful of labeled frames, the absolute number means little; what matters
-is whether it moves when you add labels. That loop — label more of what fails, retrain from
-`best.pt`, re-validate on the same split — is the refinement cycle, and it is the whole
-point of doing this from Python: the calls above in a loop are the workflow.
+`metrics.json` records aggregate scalar metrics for `best.pt` (`YOLO/AP`, `AP50`, `AP75`, `P`, `R` by default, or `COCO/AP`/`AR` when `best_metric: COCO/AP`, plus `PCK`, `AUC`, `EPE`, `RMSE`, and EPE percentiles `p50` to `p99`). No per-keypoint breakdown is emitted.
+
+## Resume from a checkpoint
 
 ```python
-project.resume("engine/train/weights/last.pt")  # pass "" to fall back to engine/train/weights/last.pt
+project.resume("engine/train/weights/last.pt")  # resolved relative to project_path
 project.process.wait()
 ```
 
-## Where to go next
-
-- [3. Predict and export](03_predict_and_export.md) — the trained model on new material.
-- [Training with PyTorch](../../pytorch/user_guide.md) — the training configuration keys in
-  detail.
+After evaluating your initial model, continue to [3. Predict and export](03_predict_and_export.md), or add labeled failure frames and retrain following Phase 5 of the [User guide](../../main-workflows/user-guide.md).

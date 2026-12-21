@@ -3,7 +3,7 @@
 This module is the single place where a configuration key is *defined* -- its
 canonical name, which scope and group it lives in, its type, when it takes
 effect and whether the GUI shows it. Default *values* live in the defaults
-files (``cfg/training.yaml``, ``cfg/runtime_defaults.yaml``); this registry
+files under ``cfg/defaults/`` (``engine.yaml``, ``analysis.yaml``); this registry
 describes the keys those files and the project's ``engine.yaml`` / ``analysis.yaml`` may carry.
 
 The registry is data, not code: the resolver, the CLI builders, the GUI and
@@ -13,15 +13,16 @@ others (a key renamed here is renamed everywhere).
 Terminology (mirrors the W0 concept dictionary, 2026-10-14):
 
 - ``scope``: which flow group the key belongs to -- ``train`` (training and
-  its validation mode), ``common`` (shared across flows), ``predict``,
-  ``export``, ``metrics`` (scoring conventions, used by evaluate and predict
-  alike). The ``infer`` pipeline deliberately has no scope: it reads no
-  project files (see the refactor plan, section 2.3).
+  its validation mode), ``common`` (shared across flows), ``metrics``
+  (scoring conventions, used by evaluate and predict alike), ``export``,
+  and the analysis scopes in ``analysis.yaml`` (``pose2d``, ``pose3d``,
+  ``calibrate``, ``render``, ``filter_2d``, ``filter_3d``, ``angles``,
+  ``pipeline``). The ``infer`` pipeline deliberately has no scope: it reads
+  no project files (see the refactor plan, section 2.3).
 - ``group``: the sub-section inside a scope. Train keys live under
-  ``run`` / ``schedule`` / ``training`` / ``loss`` /
-  ``models.augmentation``; the ``models.*`` groups nest under the active
-  model's profile. Predict keys mostly sit at the top of the section;
-  ``render.*`` and ``tracking.*`` are mapping blocks.
+  ``run`` / ``schedule`` / ``training`` / ``loss`` / ``augmentation`` (the
+  project stores them flat; the bundled recipe keeps the per-model profiles).
+  Other scopes mostly sit at the top of their section.
 - ``apply``: when a change takes effect for a live run -- ``build`` (session
   must be rebuilt), ``live`` (read fresh every frame), ``run_end`` (applied
   when the run finishes).
@@ -176,12 +177,12 @@ FIELDS: Tuple[Field, ...] = (
     _f("warmup_start_factor", "train", "training", float, "Warmup start learning-rate factor", visibility="advanced"),
     _f("warmup_momentum", "train", "training", float, "Warmup start momentum", visibility="advanced", views=("train",)),
     _f("warmup_bias_lr", "train", "training", float, "Warmup learning rate for the bias group", visibility="advanced", views=("train",)),
-    _f("nominal_batch_size", "train", "training", int, "Nominal batch size (used to scale the learning rate)", visibility="advanced", views=("train",)),
+    _f("nominal_batch_size", "train", "training", int, "Nominal batch size; scales gradient accumulation and weight decay", visibility="advanced", views=("train",)),
     _f("cosine_schedule", "train", "training", bool, "Cosine learning-rate schedule", visibility="form", views=("train",)),
     _f("amp", "train", "training", (bool, str), "Mixed-precision training: false, true, or a precision name (fp16/bf16/fp32). 'true' probes fp16 -> bf16 -> fp32 with a synthetic forward at startup and takes the first that stays finite; falling back to fp32 halves the batch and doubles the gradient accumulation", visibility="form", views=("train",)),
     _f("ema", "train", "training", bool, "Exponential moving average", visibility="form"),
     _f("close_mosaic", "train", "training", int, "Disable mosaic for the last N epochs", visibility="form", views=("train",)),
-    _f("layer_decay_rate", "train", "training", float, "ViT layer decay rate", visibility="advanced"),
+    _f("layer_decay_rate", "train", "training", float, "ViT layer decay rate (ViTPose defaults by scale: small 0.8, base 0.75, large 0.8, huge 0.85 via layer_decay_rate_by_scale)", visibility="advanced"),
 
     # train -- models.loss
     _f("box_loss_weight", "train", "loss", float, "Box regression loss weight", visibility="form", views=("train",)),
@@ -217,10 +218,6 @@ FIELDS: Tuple[Field, ...] = (
     _f("bbox_rotation_probability", "train", "augmentation", float, "Box rotation probability", visibility="advanced"),
     _f("bbox_rotation_factor", "train", "augmentation", float, "Box rotation factor (degrees)", visibility="advanced"),
 
-    # predict -- pose NMS and TTA (moved here from the per-model validation block)
-    _f("oks_nms_threshold", "pose2d", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
-    _f("keypoint_score_threshold", "pose2d", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
-    _f("flip_tta", "pose2d", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
 
     # pipeline -- which optional stages `pipeline` runs
     _f("angles", "pipeline", "", bool,
@@ -232,6 +229,9 @@ FIELDS: Tuple[Field, ...] = (
     _f("auc_norm_factor", "metrics", "", float, "AUC normalization factor", visibility="advanced"),
     _f("auc_thresholds", "metrics", "", int, "AUC threshold sample count", visibility="advanced"),
     _f("coco_max_detections", "metrics", "", int, "COCO evaluation max detections per image", visibility="advanced"),
+    _f("oks_nms_threshold", "metrics", "", float, "OKS-NMS threshold for pose NMS", visibility="advanced"),
+    _f("keypoint_score_threshold", "metrics", "", float, "AnimalViTPose validation keypoint filter threshold", visibility="advanced"),
+    _f("flip_tta", "metrics", "", bool, "AnimalViTPose validation flip TTA", visibility="advanced"),
 
     # ------------------------------------------------------------------
     # common
@@ -267,7 +267,7 @@ FIELDS: Tuple[Field, ...] = (
     # ------------------------------------------------------------------
     _f("format", "export", "", str, "Export format (onnx / engine / rknn / ...)", visibility="form", views=("export",)),    _f("bits", "export", "", str, "Export precision: fp32 / fp16 / int8", visibility="form", views=("export",)),
     _f("dynamic", "export", "", bool, "Dynamic axes / dynamic batch", visibility="advanced", views=("export",)),
-    _f("simplify", "export", "", bool, "ONNX graph simplification (onnxslim)", visibility="advanced", views=("export",)),
+    _f("simplify", "export", "", bool, "ONNX graph simplification (onnxsim)", visibility="advanced", views=("export",)),
     _f("opset", "export", "", int, "ONNX opset version", visibility="advanced", views=("export",)),
     _f("workspace", "export", "", float, "TensorRT workspace (GiB)", visibility="advanced", views=("export",)),
     _f("rknn_target", "export", "", str, "Rockchip NPU target (e.g. rk3588)", visibility="advanced"),
@@ -312,11 +312,11 @@ ANALYSIS_STAGE_FIELDS: Tuple[Field, ...] = (
     _f("method", "filter_2d", "", str, "Smoothing method: median or savgol"),
     _f("window", "filter_2d", "", int, "Smoothing window length"),
     _f("polyorder", "filter_2d", "", int, "Savitzky-Golay polynomial order"),
-    _f("workers", "filter_2d", "", int, "Worker processes; 0 = serial"),
+    _f("workers", "filter_2d", "", int, "Worker processes; 0 = one per table up to the CPU count, 1 = single process"),
     _f("method", "filter_3d", "", str, "Smoothing method: median or savgol"),
     _f("window", "filter_3d", "", int, "Smoothing window length"),
     _f("polyorder", "filter_3d", "", int, "Savitzky-Golay polynomial order"),
-    _f("workers", "filter_3d", "", int, "Worker processes; 0 = serial"),
+    _f("workers", "filter_3d", "", int, "Worker processes; 0 = one per table up to the CPU count, 1 = single process"),
 
     # angles -- which triples to measure; an empty list means the stage has nothing to do
     _f("joints", "angles", "", list, "Angle triples: [[a, b, c], ...], names or indices"),

@@ -119,7 +119,7 @@ class ProjectJobsMixin:
         self._execute_command(cmd)
 
     def predict(self, source: Union[str, Path] = None, split: str = None) -> Path:
-        """Predict keypoints on images; writes results/predict/coco.json plus drawings.
+        """Predict keypoints on images; writes engine/predict/coco.json plus drawings.
 
         Images and dataset splits belong to `predict`; the project videos belong to
         `pose2d`, which the offline chain drives on its own.
@@ -164,7 +164,12 @@ class ProjectJobsMixin:
         """Resume an AnimalPoseTracker training checkpoint."""
         if not resume_path:
             resume_path = str(self.project_path / "engine" / "train" / "weights" / "last.pt")
-        checkpoint_path = Path(resume_path).expanduser().resolve()
+        checkpoint_path = Path(resume_path).expanduser()
+        if not checkpoint_path.is_absolute():
+            # A relative path is relative to the project, not to whatever directory the
+            # caller happens to be in.
+            checkpoint_path = self._project_path / checkpoint_path
+        checkpoint_path = checkpoint_path.resolve()
         self._update_and_save_config("train", pretrained=False)
         self.training_event_path = checkpoint_path.parent.parent / "training.jsonl"
         self._training_event_offset = (
@@ -187,7 +192,7 @@ class ProjectJobsMixin:
     def export(self, format: Optional[str] = None) -> None:
         """Export a project checkpoint to an explicitly selected deployment format."""
         # Same reason as predict: the export CLI reads the file, so persist the form's
-        # format/opset/int8 edits before it starts.
+        # format / opset / bits edits before it starts.
         self.save_configs("runtime")
         weights_path = self._resolve_project_weights()
         cmd = [
@@ -199,7 +204,7 @@ class ProjectJobsMixin:
             "--weights",
             str(weights_path),
             "--output-dir",
-            "results/export",
+            "engine/export",
         ]
         if format is not None:
             cmd.extend(["--format", str(format)])

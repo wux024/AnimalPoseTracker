@@ -118,6 +118,9 @@ metrics:
   auc_norm_factor: 30.0
   auc_thresholds: 20
   coco_max_detections: 20
+  oks_nms_threshold: 0.9
+  keypoint_score_threshold: 0.2
+  flip_tta: false
 export:
   format: null
   bits: fp32

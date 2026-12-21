@@ -1,86 +1,68 @@
-# Top-down walkthrough with AnimalViTPose
+# Top-down AnimalViTPose
 
-The same Tri-Mouse data through the second model family: boxes come from the labels, each
-instance is cropped, and a ViT decodes keypoints with SimCC heads. The point of this
-walkthrough is to see where the box enters every stage — and what that buys you.
+Run the two-stage top-down family (`AnimalViTPose`) using bounding-box crops and a SimCC head.
 
-## Why boxes matter
-
-AnimalRTPose separates instances and regresses keypoints in one pass over the full frame.
-AnimalViTPose never sees the full frame: it receives one padded crop per box, so two
-overlapping animals never compete for the same pixels. The trade-off is that something else must
-supply the box — during training, validation, and dataset-split prediction (`predict --split`), boxes come from the annotations; during project video analysis (`pose2d`) and live inference (`infer`), they come from a detector you attach via `--detector-weights`.
+Unlike `AnimalRTPose`, which processes full frames in one pass, `AnimalViTPose` crops each instance from its bounding box before running a Vision Transformer (`ViT`) and decoding 1D coordinate distributions (`SimCCHead`).
 
 ## Steps
 
-### 1. Create the project with the second family
+### 1. Create the project
 
 ```bash
-animalpose-cli create --dataset trimouse --dataset-root /path/to/trimouse \
-    --workspace projects --name vit --worker me \
-    --model AnimalViTPose --scale B --date demo
-cd projects/vit-me-AnimalViTPose-B-demo
+animalpose-cli create --dataset trimouse --workspace projects \
+    --name vit --worker me --model AnimalViTPose --scale S --date demo
+cd projects/vit-me-AnimalViTPose-S-demo
 ```
 
-The family is written into `project.yaml` at creation. Scales run Small / Base / Large /
-Huge (`S` / `B` / `L` / `H`).
+Available scales are `S` (Small), `B` (Base), `L` (Large), and `H` (Huge). Place the Tri-Mouse images and COCO annotations inside `datasets/` before training.
 
-### 2. Check the boxes before training
+### 2. Review top-down settings
 
-```bash
-animalpose-cli load .
-```
-
-For this family, an unlabeled animal is not "learned as background" — an image with no box
-is skipped entirely. The crop is built from `configs/model.yaml`:
-
-| Setting | Meaning | Lives in |
+| Parameter | Default | File |
 |---|---|---|
-| `preprocessing.bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
-| `train.training.image_size` | the square the crop is resized to | `configs/engine.yaml` |
-| `simcc.split_ratio` | SimCC binning granularity (default 2.0) | `configs/model.yaml` |
+| `preprocessing.bbox_padding` | `1.25` | `configs/model.yaml` |
+| `simcc.split_ratio` | `2.0` | `configs/model.yaml` |
+| `train.training.image_size` | `256` | `configs/engine.yaml` |
+| `train.training.optimizer` | `AdamW` | `configs/engine.yaml` |
+
+Note that `train.py` reads the SimCC split ratio from the `SimCCHead` constructor entry in `configs/model.yaml` (synced with `simcc.split_ratio` by default).
 
 ### 3. Train
 
 ```bash
-animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 --device 0
+animalpose-cli train --config configs/engine.yaml --epochs 50 --batch-size 16 --device 0
 ```
 
-Training crops with the same padding and normalization the deployment path uses, so what
-you validate is what you serve. The profile defaults to `AdamW` (`auto` also selects `AdamW` for this family).
+`AnimalViTPose` downloads its MAE ViT backbone weights automatically when `train.run.pretrained: true` and no local weights path is specified. Images without bounding boxes are skipped during training.
 
-### 4. Validate — and know what flip TTA does
+### 4. Validate and flip TTA
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
     --weights engine/train/weights/best.pt
 ```
 
-`engine/val/metrics.json` reports AP, AR, PCK, AUC, and EPE. Flip test-time augmentation is
-off by default, so the number you see matches the shipped SimCC decoder. Setting
-`pose2d.flip_tta: true` in `configs/analysis.yaml` (when present) averages each crop with its mirror and usually raises AP — but
-the deployment path does not do this, so the TTA number is not what your exported model
-produces.
+Flip test-time augmentation is disabled by default so validation matches single-pass SimCC decoding. To enable it during validation, set `metrics.flip_tta: true` in `configs/engine.yaml`.
 
 ### 5. Predict on a split
 
 ```bash
-animalpose-cli predict --config configs/engine.yaml --split test
+animalpose-cli predict --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --split test
 ```
 
-`predict` loads `engine/train/weights/best.pt`, takes each instance box from the split's COCO annotations, crops it, runs the ViT, and
-maps the SimCC coordinates back into the source frame, writing `engine/predict/coco.json` and rendered images under `engine/predict/images/`. It never loads a detector implicitly.
+`predict --split` reads instance bounding boxes from COCO JSON split annotations. For unannotated videos (`pose2d`) or live streams (`infer`), supply a detector explicitly with `--detector-weights`.
 
-### 6. Compare with the one-stage family
+### 6. Export and run live inference
 
-Train AnimalRTPose on the same descriptor and split (walkthrough
-[01](01_quickstart_cli.md)), then put the two `metrics.json` files side by side. Same split,
-same OKS sigmas, same evaluation code — the only difference is the box source. On clean
-annotated boxes the top-down family usually wins on accuracy; on deployment data without
-boxes, the one-stage family is the only one that runs unaided.
+```bash
+animalpose-cli export --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --format onnx --bits FP32 --opset 17
 
-## Where to go next
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --detector-weights yolo26n.onnx --source path/to/video.mp4 \
+    --detector-box-format xyxy --detector-coord-mode pixels \
+    --detector-preprocess-mode letterbox
+```
 
-- [Top-down at a glance](../../quick-start/topdown_quick_guide.md) — the short version.
-- [Live inference](../extra/02_live_stream.md) — attaching a detector so this family runs on
-  a stream.
+See [Top-down quick guide](../../quick-start/topdown_quick_guide.md) and [Live stream inference](../extra/02_live_stream.md) for RT-DETR and YOLO detector settings.

@@ -1,14 +1,7 @@
-/* custom.css — mirrors the approach in DeepLabCut's docs/_static/custom.css.
-
-   That sheet is deliberately small: a handful of colour variables, the sidebar surface,
-   the header strip, and a signature at the end of the navigation. Everything else —
-   column widths, type scale, tables, code blocks — is left to the theme. Re-implementing
-   the layout here is what produced the grey margins and the card in earlier revisions;
-   this file no longer does that. */
+/* Custom theme overrides for the AnimalPoseTracker documentation site. */
 
 html[data-theme="light"] {
-  /* sampled from the same blue as the header, so the column and the bar read as one
-     surface instead of grey next to blue */
+  --apt-blue: #0f7fbf;
   --sidebar-bg-color: rgba(15, 127, 191, 0.14);
   --sidebar-text-color: #16232e;
   --sidebar-highlight-color: #0a5f91;
@@ -19,6 +12,7 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
+  --apt-blue: #7cc4ea;
   --sidebar-bg-color: #2c3b4a;
   --sidebar-text-color: #ffffff;
   --sidebar-highlight-color: #7cc4ea;
@@ -28,15 +22,11 @@ html[data-theme="dark"] {
   --footer-text-color: #b9c6d2;
 }
 
-/* Long section titles used to wrap onto a second line; a slightly smaller H1 keeps
-   "Documentation: The AnimalPoseTracker Process" on one row. */
 article.bd-article h1 {
   font-size: 2.05rem;
   line-height: 1.25;
 }
 
-/* A heading that is also a link keeps the heading colour; it only shows the link on
-   hover, the way the reference site renders "# [Code demo](...)". */
 article.bd-article h1 a,
 article.bd-article h2 a {
   color: inherit;
@@ -63,11 +53,6 @@ article.bd-article h2 a:hover {
   color: var(--sidebar-hover-text-color);
 }
 
-/* Logo at the top of the sidebar. The theme pins the brand link to
-   --pst-header-height and the image to `height: 100%`; overriding either, or painting the
-   mark on the column behind it, still gets the top cropped by that band. The mark is
-   therefore kept inside the slot and capped by height instead of filling the column —
-   the standing mark is portrait, so a full-width fill would overflow the slot anyway. */
 .bd-sidebar-primary .navbar-brand {
   height: auto !important;
   max-height: 176px !important;
@@ -79,11 +64,7 @@ article.bd-article h2 a:hover {
   max-width: 100%;
 }
 
-/* The three landing demos sit side by side in three equal slots. The GIFs do not share
-   an aspect ratio (460x384, 460x315, 460x345), so the box size is fixed and the frame is
-   scaled inside it with `contain`: the slots line up, the pictures keep their proportions
-   and any leftover space becomes an even margin. Sphinx copies the frames to _images/,
-   so they are matched by file name rather than by source folder. */
+/* Three landing-page demo GIFs arranged in equal slots with preserved aspect ratio. */
 article.bd-article p > img[src$="hand.gif"],
 article.bd-article p > img[src$="koi.gif"],
 article.bd-article p > img[src$="animals.gif"] {
@@ -99,16 +80,21 @@ article.bd-article p > img[src$="animals.gif"] {
   object-position: center center;
 }
 
-/* Current page in the navigation */
-.toctree-l1.current.active {
-  color: var(--sidebar-highlight-color);
+@media (max-width: 720px) {
+  article.bd-article p > img[src$="hand.gif"],
+  article.bd-article p > img[src$="koi.gif"],
+  article.bd-article p > img[src$="animals.gif"] {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 240px;
+    margin: 0.4rem 0;
+  }
 }
 
-/* Step tables read badly when the number and the name wrap onto separate lines */
-article.bd-article table td:first-child,
-article.bd-article table th:first-child,
-article.bd-article table td:nth-child(2) code {
-  white-space: nowrap;
+/* Current page highlight in the sidebar navigation */
+.toctree-l1.current.active {
+  color: var(--sidebar-highlight-color);
 }
 
 .toctree-l1.current.active * {
@@ -127,7 +113,7 @@ article.bd-article table td:nth-child(2) code {
   padding-top: 2rem;
 }
 
-/* Header strip — the visible bar is `.bd-header-article`, not `.bd-header` */
+/* Header bar */
 .bd-header-article {
   background-color: var(--header-bg-color);
   backdrop-filter: blur(2px);
@@ -135,7 +121,6 @@ article.bd-article table td:nth-child(2) code {
   z-index: 1000;
 }
 
-/* Header buttons */
 .article-header-buttons .btn {
   color: var(--button-color);
   z-index: 1;

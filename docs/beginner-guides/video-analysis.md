@@ -1,47 +1,30 @@
 # Video analysis and export
 
-The last three tabs: **Inference Source**, **Export Model**, and — for analysis projects — **Pose Analysis Pipeline**.
+## Inference Source (prediction)
 
-## Inference Source (`predict`)
+Open **Inference Source**, click **Selection Source** to pick images or a split, adjust thresholds (`confidence`, `iou`, `max_det`), and click **Start Inference**.
 
-Choose an image file or image directory with **Selection Source** (or leave it unset to evaluate the `test` split), then click **Start Inference**: it runs `animalpose-cli predict` with `engine/train/weights/best.pt` and writes:
-
-- `engine/predict/coco.json` — predicted keypoints and scores in COCO format;
-- `engine/predict/images/<stem>.jpg` — one rendered drawing per image.
-
-For project videos under `sources/videos/`, run **2D** on the **Pose Analysis Pipeline** tab (or `animalpose-cli pose2d`), which writes:
-
-- `analysis/pose2d/unfiltered/<clip>_<cam>.csv` — per-frame keypoints and scores;
-- rendered overlay videos, when `--render-2d` (or `render-2d`) is enabled;
-- a `filtered/` sibling table, when `filter-2d` (or `common.filtered_2d: true`) runs.
-
-Both stages show how the model behaves on unseen material, while `val` computes benchmark metrics against a labeled split.
+For images and dataset splits, `predict` writes `engine/predict/coco.json` and rendered images under `engine/predict/images/`. For project videos in an analysis project (`analysis: true`), run `pose2d` from the **Pose Analysis Pipeline** tab (or CLI) to generate `analysis/pose2d/unfiltered/<clip>_<cam>.csv`.
 
 ## Export Model
 
-Pick the format and weights (**Selection model weights**), then click **Start Export** to invoke the same exporter the CLI uses. Each artifact is written alongside a
-`.json` (or `metadata.json`) sidecar that records the preprocessing, NMS, and class contract.
+Open **Export Model**, click **Selection model weights** (typically `engine/train/weights/best.pt`), choose the target `format` and `bits` (`fp32`, `fp16`, or `int8`), and click **Start Export**.
 
-![Export configuration](../assets/screenshots/export.png)
+Export runs the same exporter as `animalpose-cli export` and writes the artifact and sidecar metadata into `engine/export/`. Supported precision options depend on the target format; unsupported combinations fail with an error. See [Deployment formats](../recipes/DeploymentFormats.md) for the full table.
 
-The format list matches the [deployment matrix](../recipes/DeploymentFormats.md); only the format you choose needs
-its extra installed.
+![Export Model tab](../assets/screenshots/export.png)
 
-## The inferencer
+## Live inferencer
 
-For a deployed artifact, `animalpose-inferencer` runs it without a project:
+Launch the standalone inferencer window:
 
 ```bash
+conda activate animalposetracker
 animalpose-inferencer
 ```
 
-It accepts an ONNX, OpenVINO, TensorRT, CoreML, CANN, or OpenCV artifact on a camera or video file (`animalpose-cli infer` also accepts stream URLs), and writes `engine/inference/records.json` (JSON-lines) plus `engine/inference/output.avi` when **Save Video** is enabled. The full guide is
-[Inferencer](../live/gui/index.md).
+Load an exported artifact (`.onnx`, `.engine`, `.mlpackage`, OpenVINO `.xml`, or CANN `.om`) and its configuration YAML (`configs/dataset.yaml` or a custom inference YAML), select the runtime engine (ONNX Runtime, OpenVINO, TensorRT, CoreML, CANN, or OpenCV DNN) and device, and open a camera or video file. Recorded runs write `engine/inference/records.json` (JSONL) and `engine/inference/output.avi` relative to the current working directory. See [Inferencer GUI](../live/gui/index.md).
 
-## The Pose Analysis Pipeline tab
+## Pose Analysis Pipeline (analysis projects)
 
-The tab appears for projects with `analysis: true`. Each row in the camera table represents one view; double-click
-a cell to pick that camera's calibration folder or video and its 2D predictions file. Five stage buttons drive the offline analysis pipeline — **Run calibration** (`calibrate`), **2D** (`pose2d`), **Run 3D reconstruction** (`pose3d`), **Render** (`render-3d`, or right-click to choose `2d`, `3d`, `combined`, or `all`), and **Run** (`pipeline`) — with right-click option dialogs on each button and live log output on the page.
-
-The commands it runs are the CLI's own — the tab simply collects paths and parameters. What each
-stage does, and how to check the result, is covered in [3D AnimalPoseTracker](../Overviewof3D.md).
+For projects with `analysis: true`, the **Pose Analysis Pipeline** tab displays the camera table (double-click column 1 to pick a calibration image directory or video, and column 2 to pick a 2D prediction `.csv` or `.json` file) and five action buttons: **Run calibration**, **2D**, **Run 3D reconstruction**, **Render**, and **Run** (full `pipeline`). Right-click any button to adjust its stage options. All buttons invoke the corresponding `animalpose-cli` commands and stream logs in place.

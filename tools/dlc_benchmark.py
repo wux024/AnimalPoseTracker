@@ -11,7 +11,7 @@ This script writes the data half of that: one JSON object keyed by image name, w
 list of instances per image.  The loader class itself belongs in the benchmark repo,
 not here.
 
-    python tools/dlc_benchmark.py --predictions results/predict/predictions.json \
+    python tools/dlc_benchmark.py --predictions engine/predict/coco.json \
         --dataset-yaml configs/dataset.yaml --output trimouse-predictions.json
 
 Image names default to ``<folder>_<file>`` because DeepLabCut stores its test frames as
@@ -55,6 +55,34 @@ def _image_key(source: str, keep_basename: bool) -> str:
     if path.parent.name:
         return f"{path.parent.name}_{path.name}"
     return path.name
+
+
+def _records_from_coco(document: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Image-level records from a COCO keypoints document (``predict``'s coco.json)."""
+    images = {entry.get("id"): entry for entry in document.get("images", [])}
+    grouped: Dict[str, List[Dict[str, Any]]] = {}
+    for entry in document.get("images", []):
+        source = entry.get("source") or entry.get("file_name")
+        if source is not None:
+            grouped.setdefault(str(source), [])
+    for annotation in document.get("annotations", []):
+        image = images.get(annotation.get("image_id"))
+        if image is None:
+            continue
+        source = image.get("source") or image.get("file_name")
+        flat = [value for value in annotation.get("keypoints") or []]
+        points = [
+            [float(flat[index]), float(flat[index + 1]), float(flat[index + 2] or 0.0)]
+            for index in range(0, len(flat) - 2, 3)
+        ]
+        grouped.setdefault(str(source), []).append({
+            "score": annotation.get("score", 1.0),
+            "keypoints": points,
+        })
+    return [
+        {"source": source, "predictions": predictions}
+        for source, predictions in grouped.items()
+    ]
 
 
 def _prediction_records(payload: Any) -> List[Dict[str, Any]]:
@@ -117,7 +145,7 @@ def build_payload(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--predictions", type=Path, required=True,
-                        help="predictions.json written by `animalpose-cli predict`")
+                        help="coco.json (current) or predictions.json (legacy) written by predict")
     parser.add_argument("--output", type=Path, required=True,
                         help="where to write the benchmark payload")
     parser.add_argument("--dataset-yaml", type=Path, default=None,
@@ -131,7 +159,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     payload = json.loads(args.predictions.read_text(encoding="utf-8"))
-    records = _prediction_records(payload)
+    coco_categories: List[Any] = []
+    if isinstance(payload, dict) and "images" in payload and "annotations" in payload:
+        records = _records_from_coco(payload)
+        coco_categories = list(((payload.get("categories") or [{}])[0]).get("keypoints") or [])
+    else:
+        records = _prediction_records(payload)
     if not records:
         raise SystemExit(f"no image-level predictions in {args.predictions}")
 
@@ -142,6 +175,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise SystemExit(
                 f"--keypoint-names lists {len(names)} entries but the predictions carry {count}"
             )
+    elif args.dataset_yaml is None and len(coco_categories) == count:
+        names = [str(name) for name in coco_categories]
     else:
         names = _keypoint_names(args.dataset_yaml, count) if count else []
 

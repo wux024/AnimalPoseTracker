@@ -1,28 +1,28 @@
 # model.yaml breakdown
 
-## Top-level keys
+Reference for keys inside `configs/model.yaml`.
 
-- `nc` — class count the head is built with
-- `kpt_shape` — `[K, D]`, keypoints and channels
-- `scales` — compound scaling per named size (`AnimalRTPose`)
-- `pretrained_urls` — one checkpoint URL per scale (`AnimalRTPose`)
+## Shared top-level keys
+
+- `nc`: class count (`1` for class-agnostic `AnimalViTPose`).
+- `kpt_shape`: `[K, D]`, keypoint count and channel count (`2` or `3`).
+- `backbone`: ordered list of `[from, repeats, module, args]` layer rows.
+- `head`: ordered list of layer rows ending in `YOLOPoseHead` or `SimCCHead`.
 
 ## AnimalRTPose keys
 
-- `backbone` — CSPNeXt stack, stride per stage
-- `head` — three-level pose head with upsampling, concatenation, and `YOLOPoseHead`
-- `pretrained_urls` — full pose checkpoints, not backbone-only
+- `scales`: compound scaling constants `[depth, width, max_channels]` for `n`, `s`, `m`, `l`, and `x`.
+- `pretrained_urls`: full pose checkpoint URLs per scale.
 
 ## AnimalViTPose keys
 
-- `backbone` — one positional `ViT` row
-- `head` — `SimCCHead`, with the input grid and binning ratio derived from `image_size`
-- `model_variants` — per-variant shape (`small`, `base`, `large`, `huge`) and MAE pretraining URL
-- `simcc` — SimCC `split_ratio` (default `2.0`)
-- `preprocessing` — `pixel_mean`, `pixel_std`, and `bbox_padding` (default `1.25`)
+- `model_variants`: per-variant dimensions (`embed_dims`, `num_layers`, `num_heads`, `feedforward_channels`, `drop_path_rate`) and MAE backbone `pretrained_url` for `small`, `base`, `large`, and `huge`.
+- `simcc`: `split_ratio` (default `2.0`).
+- `preprocessing`: `pixel_mean`, `pixel_std`, and `bbox_padding` (default `1.25`).
+- Input resolution and feature-map grid (`image_size // patch_size`) in `SimCCHead` are derived from `image_size` at build time.
 
 ## Editing safely
 
-- change a scale block before changing the graph
-- run `create` on a scratch project to validate the file without training
-- a reordered positional row is a different model, not an error
+- Adjust `scales` or `model_variants` before editing graph rows.
+- Validate edits without PyTorch using `python -m animalposetracker.engine.nn configs/model.yaml -s n`.
+- Positional arguments are order-sensitive; reordering rows changes the constructed architecture.

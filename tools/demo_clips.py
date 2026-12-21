@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import shutil
 import subprocess
 import tempfile
@@ -29,8 +30,8 @@ import matplotlib.patheffects as patheffects
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-SOURCE = Path("C:/Users/wux024/project/AdamPosePlug")
-OUTPUT = Path("C:/Users/wux024/project/AnimalPoseTrackerProject/demos")
+SOURCE = Path(os.environ.get("DEMO_SOURCE", "path/to/AdamPosePlug"))
+OUTPUT = Path(os.environ.get("DEMO_OUTPUT", "path/to/demos"))
 
 SPECS: dict[str, dict] = {
     "hand": {

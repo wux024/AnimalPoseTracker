@@ -1,28 +1,16 @@
-# Demo walkthroughs
+# Main demos
 
-Four runs on packaged datasets. Each one is short enough to follow in a session and covers a
-different part of the toolbox.
+Four CLI walkthroughs illustrating the core workflows on packaged benchmark descriptors.
 
-## What is here
-
-| Walkthrough | Dataset | What it shows |
-|---|---|---|
-| [Quickstart on Tri-Mouse](main_demos/01_quickstart_cli.md) | Tri-Mouse | the full 2D loop, create to export |
-| [Top-down with AnimalViTPose](main_demos/02_topdown_vitpose.md) | Tri-Mouse | boxes, crops, SimCC decoding |
-| [Public benchmark](main_demos/03_public_benchmark.md) | AP-10K-style | training and reading the published metric |
-| [Tracking and filtering](main_demos/04_tracking_and_filtering.md) | any sequence | identities across frames, smoothing |
-
-## Which demo to pick
-
-- **New to the toolbox** — start with the quickstart. It writes every file the later stages
-  expect, so it doubles as a reference for what a project should look like.
-- **Overlapping instances** — the top-down walkthrough, because boxes are the whole point of
-  that family.
-- **Comparing with a paper** — the benchmark walkthrough; it is explicit about which choices
-  make a number comparable.
+| Guide | Covers |
+|---|---|
+| [Quickstart CLI](main_demos/01_quickstart_cli.md) | `create`, `train`, `val`, `predict`, and `export` with `AnimalRTPose` |
+| [Top-down AnimalViTPose](main_demos/02_topdown_vitpose.md) | Bounding-box cropping, `SimCCHead`, `metrics.flip_tta`, and detector pairing |
+| [Public benchmark](main_demos/03_public_benchmark.md) | Reproducible evaluation on `ap10k` and comparison conditions |
+| [Tracking and filtering](main_demos/04_tracking_and_filtering.md) | Six online trackers, JSONL record format, and offline CSV smoothing |
 
 ## Before you start
 
-The packaged descriptors carry the keypoints, skeleton and class names — not the images.
-Have a local copy of the dataset and point `--dataset-root` at it; `create` never downloads
-data.
+- Activate the environment and verify `animalpose-cli --version`.
+- Install `.[training]` (plus `.[export]` and `.[onnx-cpu]`/`[onnx-gpu]` for export and inference).
+- Packaged descriptors under `animalposetracker/cfg/datasets/` define schemas and split names only; download images separately and pass `--dataset-root` or place them inside `datasets/`.

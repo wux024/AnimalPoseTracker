@@ -1,57 +1,38 @@
 # Training and evaluation
 
-The **Training Configure** and **Evaluate Model** tabs are the desktop equivalents of `animalpose-cli train` and
-`animalpose-cli val`.
+## Training Configure
 
-## The training form
+The **Training Configure** tab renders parameter trees from the same schema (`animalposetracker/config/schema.py`) as the CLI and writes changes back to `configs/engine.yaml`.
 
-| Field | Meaning |
-|---|---|
-| `model` / `data` | derived from the project layout; shown read-only |
-| `epochs` | upper bound — early stopping can end the run sooner |
-| `batch_size` | per-device batch; lower it when the GPU runs out of memory |
-| `image_size` | square input; smaller is faster and less accurate |
-| `device` | `auto`, `0`, `0,1` for multi-GPU, or `cpu` |
-| `num_workers` | dataloader processes |
-| `early_stopping_patience` | epochs without validation improvement before stopping (`0` disables) |
+Key fields:
 
-The tree also exposes optimizer, learning rate, warmup, `amp`, loss weights, `cache`, and `pretrained` (click **Edit training parameters** to unlock editing, then **Save Training Parameters**). Advanced keys such as `freeze` (freezing the first N layers or explicit layer indices) live in
-`configs/engine.yaml`. Every workflow tab saves its edited values to `configs/engine.yaml` (and `configs/analysis.yaml` where applicable) so the window and the run never disagree.
+- `epochs`: total training epochs.
+- `batch_size`: global batch size across all selected devices (must be divisible by the number of GPUs).
+- `image_size`: square input resolution (`640` default for `AnimalRTPose`; configured crop size for `AnimalViTPose`).
+- `device`: `auto`, `cpu`, `0`, or `0,1` for multi-GPU DDP.
+- `optimizer`: `auto` (for `AnimalRTPose`, `MuSGD` above 10,000 iterations and `AdamW` otherwise) or an explicit optimizer name.
+- `pretrained`: when enabled, `animalposetracker` automatically downloads `AnimalRTPose` or `AnimalViTPose` pretrained checkpoints into `pretrained/` if missing.
+- `model` and `data`: derived automatically from the project layout and displayed read-only.
 
-![Training configuration](../assets/screenshots/training.png)
+Click **Save training Parameters** after editing values, then click **Start Training**.
 
-## Curves and logs
+![Training Configure tab](../assets/screenshots/training.png)
 
-While training runs (**Start Train** / **End Train** / **Resume Train**), the window streams progress from `training.jsonl` into the status bar. The
-same numbers are written to:
+While training runs, the GUI polls `engine/train/training.jsonl` and updates the status bar. Outputs are saved under `engine/train/` (`weights/best.pt`, `weights/last.pt`, `training.jsonl`, `training.csv`, and `results.png`).
 
-- `engine/train/training.jsonl` and `engine/train/training.csv` — one record per epoch, machine-readable;
-- `engine/train/results.png` — the curves, written at the end of the run;
-- `engine/train/weights/best.pt` and `last.pt`.
+Early stopping ends training cleanly with exit code `0` once `early_stopping_patience` epochs pass without improvement on `best_metric`.
 
-Early stopping is a normal completion: the process exits 0 and `best.pt` is final. A run that
-stops early is not a failed run.
+## Evaluate Model
 
-## Validation metrics
+Open **Evaluate Model**, select a checkpoint (typically `engine/train/weights/best.pt`), review evaluation settings, and click **Start Evaluation**.
 
-The **Evaluate Model** tab loads a checkpoint and reports on the validation split:
+Results are written to `engine/val/metrics.json` as aggregate scalar metrics:
 
-| Metric | Reading |
-|---|---|
-| AP / AR | keypoint average precision and recall over OKS thresholds |
-| PCK | correct keypoints within a fraction of the instance scale |
-| AUC | area under the PCK curve |
-| EPE | end-point error in pixels |
+- Default (`best_metric: YOLO/AP`): `YOLO/AP`, `YOLO/AP50`, `YOLO/AP75`, `YOLO/P`, `YOLO/R`.
+- With `best_metric: COCO/AP`: `COCO/AP`, `COCO/AP50`, `COCO/AP75`, `COCO/AR`.
+- Keypoint metrics: `PCK`, `AUC`, `EPE`, `RMSE`, and percentiles `EPE-p50` through `EPE-p99`.
+- Dataset counts and timing: `images`, `instances`, `speed/preprocess_ms`, `speed/inference_ms`, `speed/postprocess_ms` (plus `speed/loss_ms` for `AnimalRTPose`).
 
-The per-keypoint breakdown is the useful part: one landmark with a much lower AP is where the
-labels or the crop need attention.
+![Evaluate Model configuration tab](../assets/screenshots/evaluate.png)
 
-![Evaluation results](../assets/screenshots/evaluate.png)
-
-## What to do with a weak metric
-
-1. Look at the per-keypoint AP — a single bad landmark is usually a labeling problem.
-2. Render predictions for a few frames and watch where the skeleton slides off.
-3. Relabel those frames, then retrain with `--pretrained engine/train/weights/best.pt` and `--freeze N` to freeze the early layers.
-
-The full loop is Phase 5 of the [User guide](../main-workflows/user-guide.md).
+Note: `metrics.json` reports aggregate metrics across the split only (no per-keypoint breakdown). To inspect individual failure frames, run prediction on the validation split and review `engine/predict/images/`.

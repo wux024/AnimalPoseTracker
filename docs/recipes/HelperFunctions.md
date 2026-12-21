@@ -1,11 +1,10 @@
 # Public API map
 
-Where each capability lives, for people driving the toolbox from Python rather than the CLI.
-Every name below exists in the installed package; the signatures are the ones the CLI calls.
+Primary Python entry points exposed by the installed `animalposetracker` package.
 
 ## Project API
 
-`animalposetracker.project.api.AnimalPoseTrackerProject` is the entry point:
+`animalposetracker.project.api.AnimalPoseTrackerProject`:
 
 ```python
 from animalposetracker.project.api import AnimalPoseTrackerProject
@@ -14,89 +13,77 @@ project = AnimalPoseTrackerProject()
 project.load_project_config("projects/demo-me-AnimalRTPose-N-demo/project.yaml")
 ```
 
-| Call | Does |
+| Method | Behavior |
 |---|---|
-| `create_model_only_project()` | create a model-only project (`analysis: false`, no `configs/analysis.yaml` or `cameras.yaml`) |
-| `create_analysis_project()` | create an analysis project (`analysis: true`, with `sources/`, `analysis/`, `configs/analysis.yaml`, and `configs/cameras.yaml`) |
-| `create_from_public_dataset(name)` | create a model-only project from a packaged benchmark descriptor |
-| `load_project_config(path)` | read `project.yaml` and its `configs/` companions |
-| `train()` | launch a training subprocess configured by `configs/engine.yaml` (wait via `project.process.wait()`) |
-| `evaluate()` | launch validation on the configured split, writing `engine/val/metrics.json` |
-| `predict(source=None, split=None)` | launch image/split prediction, returning `engine/predict/` |
-| `resume(resume_path)` | launch training resumed from `resume_path` (or `engine/train/weights/last.pt` if empty) |
-| `export(format=None)` | launch export of the current checkpoint |
-| `triangulate(predictions_by_camera, cameras, identity_map=None, source_by_camera=None)` | run multi-view 3D triangulation in memory |
-| `enable_analysis()` | add `analysis: true`, `configs/analysis.yaml`, `configs/cameras.yaml`, and `sources/`/`analysis/` to an existing custom project |
-| `get_runtime_value(...)` / `set_runtime_value(...)` | read or set one runtime key |
-| `request_training_stop()` | ask a running training subprocess to save and stop safely |
+| `create_model_only_project()` | Creates a model-only project (`analysis: false`, no `analysis.yaml` or `cameras.yaml`) |
+| `create_analysis_project()` | Creates an analysis project (`analysis: true`, with `sources/`, `analysis/`, `configs/analysis.yaml`, and `configs/cameras.yaml`) |
+| `create_from_public_dataset(name)` | Creates a model-only project from a packaged benchmark descriptor |
+| `load_project_config(path)` | Loads `project.yaml` and companion files in `configs/` |
+| `train()` | Spawns a training subprocess using `configs/engine.yaml` (wait with `project.process.wait()`) |
+| `evaluate()` | Spawns validation, writing `engine/val/metrics.json` |
+| `predict(source=None, split=None)` | Spawns image/split prediction, returning `engine/predict/` |
+| `resume(resume_path)` | Spawns resumed training; pass `""` for `engine/train/weights/last.pt` (relative paths resolve against `project_path`) |
+| `export(format=None)` | Spawns export writing artifacts to `engine/export/` |
+| `triangulate(predictions_by_camera, cameras, identity_map=None, source_by_camera=None)` | Runs multi-view 3D triangulation on JSON record paths or frame-record lists |
+| `enable_analysis()` | Enables `analysis: true` and creates `configs/analysis.yaml`, `configs/cameras.yaml`, `sources/`, and `analysis/` |
+| `get_runtime_value(path)` / `set_runtime_value(path, value)` | Reads or updates a dotted runtime key |
+| `request_training_stop()` | Signals a running training subprocess to save and exit cleanly |
 
-`train()`, `evaluate()`, `predict()`, `resume()`, and `export()` spawn worker subprocesses (`project.process`); set durable options in
-`configs/engine.yaml` (or use the CLI) before launching.
+`train()`, `evaluate()`, `predict()`, `resume()`, and `export()` execute asynchronously via `project.process`.
 
 ## Tracking API
 
 `animalposetracker.inference.tracking` and `animalposetracker.inference.workflows`:
 
-| Name | Does |
+| Import | Behavior |
 |---|---|
-| `create_tracker(config=None, **overrides)` | build one of the six trackers |
-| `ALGORITHMS` | the names `--tracker` accepts (`bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`) |
-| `TrackerConfig` | per-tracker settings (`track_buffer`, `match_thresh`, …) |
-| `track_frame_predictions(detections, tracker, frame_index, frame=None, class_names=None)` | run one frame through a tracker (`animalposetracker.inference.workflows`), returning detections with `track_id` |
+| `tracking.create_tracker(config=None, **overrides)` | Constructs one of the six trackers |
+| `tracking.ALGORITHMS` | Tuple of valid `--tracker` names |
+| `tracking.TrackerConfig` | Configuration dataclass (`track_buffer`, `match_thresh`, etc.) |
+| `workflows.track_frame_predictions(detections, tracker, frame_index, frame=None, class_names=None)` | Runs one frame of detection dicts through a tracker and attaches `track_id` |
 
-`create_tracker("bytetrack")` and `create_tracker({"algorithm": "ocsort", "track_buffer": 45})`
-both work; keyword overrides win over the mapping.
+Both `create_tracker("bytetrack")` and `create_tracker({"algorithm": "ocsort", "track_buffer": 45})` are supported.
 
 ## Post-processing API
 
-`animalposetracker.postprocessing`:
+Submodules under `animalposetracker.postprocessing` (import submodules directly):
 
-| Name | Does |
+| Import | Behavior |
 |---|---|
-| `decode_pose_outputs(...)` | deployment decoder; validation and inference share `simcc_argmax` for the SimCC argmax step |
-| `table_filter.filter_table(input_path, output_path, method="savgol", window=5, polyorder=2)` | temporally smooth a 2D or 3D CSV keypoint table |
-| `prediction_table.read_prediction_table(path)` | read a `pose2d` CSV table into per-frame record dicts |
+| `animalposetracker.postprocessing.output_decoders.decode_pose_outputs` | NumPy deployment decoder used by torch-free live inference |
+| `animalposetracker.postprocessing.simcc_decode.simcc_argmax` | PyTorch SimCC argmax decoder shared by `AnimalViTPose` validation and offline prediction |
+| `animalposetracker.postprocessing.table_filter.filter_table` | Temporally smooths a 2D or 3D CSV keypoint table (`method="savgol"`, `window=5`, `polyorder=2`) |
+| `animalposetracker.postprocessing.prediction_table.read_prediction_table` | Loads a `pose2d` CSV table into per-frame record dicts |
 
-`decode_pose_outputs` is the contract that keeps metrics honest: a number produced by a
-separate decoder no longer describes what ships.
-
-## Pose3d API
+## Pose3D API
 
 `animalposetracker.analysis.pose3d`:
 
-| Name | Does |
+| Name | Behavior |
 |---|---|
-| `CameraCalibration` / `CameraRig` | one camera, or the whole rig; `CameraCalibration.from_mapping(...)` reads a calibration mapping |
-| `load_camera_rig(path)` | read `configs/cameras.yaml` |
-| `associate_instances(...)` | match instances across cameras (`index` or `epipolar`) |
-| `triangulate_keypoints(...)` | triangulate one frame, one keypoint set |
-| `triangulate_groups(groups, cameras, ...)` | batched triangulation called by `pose3d` |
-| `triangulate_sequence(...)` | triangulate an entire sequence |
-| `reconstruct_project(project_dir, ...)` | scan 2D CSV tables → triangulate → write 3D CSV and report |
+| `CameraCalibration` / `CameraRig` | Camera model and rig containers (`CameraCalibration.from_mapping(...)`) |
+| `load_camera_rig(path)` | Loads `configs/cameras.yaml` |
+| `associate_instances(...)` | Matches detections across views (`index` or `epipolar`) |
+| `triangulate_keypoints(...)` | Triangulates one keypoint set for one frame |
+| `triangulate_groups(groups, cameras, ...)` | Batched triangulation used by `pose3d` |
+| `triangulate_sequence(...)` | Triangulates a full sequence |
+| `reconstruct_project(project_dir, ...)` | Scans 2D CSV tables, triangulates, writes 3D CSV and report, and returns `report` |
 
 ## Inference API
 
-`animalposetracker.inference`:
+Torch-free deployment API (import submodules directly for `detector_adapter` and `session`):
 
-| Name | Does |
+| Import | Behavior |
 |---|---|
-| `InferenceEngine(config=..., weights_path=...)` | load an exported artifact and its sidecar |
-| `StreamInferencePipeline` | the camera/video loop behind `infer` and `animalpose-inferencer` |
-| `DetectorProvider` / `DetectorBox` | protocol and box type for two-stage SimCC inference |
-| `detector_adapter.OnnxDetectorAdapter` | adapt an ONNX detector to `DetectorProvider` |
-| `session.build_inference_session(...)` | assemble engine, schema, and input/output configs |
-
-The inferencer has no dependency on the training stack: an artifact plus this module runs on a
-machine without PyTorch.
+| `animalposetracker.inference.InferenceEngine` | Loads an exported artifact and sidecar metadata |
+| `animalposetracker.inference.StreamInferencePipeline` | Stream loop used by `infer` and `animalpose-inferencer` |
+| `animalposetracker.inference.DetectorProvider` / `DetectorBox` | Protocol and box type for two-stage SimCC inference |
+| `animalposetracker.inference.detector_adapter.OnnxDetectorAdapter` | Adapts an ONNX NMS-free detector to `DetectorProvider` |
+| `animalposetracker.inference.session.build_inference_session` | Builds engine, schema, and input/output configs |
 
 ## Export API
 
-`animalposetracker.engine.commands.export` and `animalposetracker.engine.export`:
+- `animalposetracker.engine.commands.export.run(argv)`: CLI entry point for exporting a `.pt` checkpoint.
+- `animalposetracker.engine.export.export_with_backend(export_format, *, onnx_path, torchscript_path, adapter, dummy, output_path, metadata, values, context)`: backend converter invoked by `export.run`.
 
-| Name | Does |
-|---|---|
-| `engine.commands.export.run(argv)` | CLI entry point for exporting a `.pt` checkpoint to any target format |
-| `engine.export.export_with_backend(export_format, *, onnx_path, torchscript_path, adapter, dummy, output_path, metadata, values, context)` | low-level backend converter invoked by `export.run` |
-
-Formats load lazily, so the import cost is paid only for the format you use. The format list is
-the [deployment matrix](DeploymentFormats.md).
+Backend libraries are imported lazily inside each exporter. See [Export formats and the inference runtime](DeploymentFormats.md).

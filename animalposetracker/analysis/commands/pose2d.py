@@ -724,7 +724,17 @@ def run(argv=None, box_provider: InstanceBoxProvider = None) -> int:
         skeleton = load_skeleton(project_dir)
         video_dir = output_dir / "videos"
         for table in sorted(pose2d_dir(project_dir).glob("*.csv")):
-            target = render_2d(table, video_dir, skeleton)
+            target = render_2d(
+                table, video_dir, skeleton,
+                show_boxes=bool(settings["show_boxes"]),
+                show_labels=bool(settings["show_labels"]),
+                show_confidence=bool(settings["show_confidence"]),
+                show_keypoints=bool(settings["show_keypoints"]),
+                show_skeletons=bool(settings["show_skeletons"]),
+                line_width=int(settings["line_width"]),
+                point_radius=int(settings["point_radius"]),
+                keypoint_confidence=float(settings["keypoint_confidence"]),
+            )
             print(f"wrote {target}")
 
     video_frames = sum(int(result.get("frames", 0)) for result in results)

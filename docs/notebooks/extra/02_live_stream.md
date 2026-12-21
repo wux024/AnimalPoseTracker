@@ -1,90 +1,66 @@
-# Live inference on a camera or stream
+# Live stream inference
 
-Run the exported artifact from the [export walkthrough](01_export_matrix.md) on a live
-source and keep the per-frame records. `infer` is a standalone command: it reads no project
-configuration — the artifact, its sidecar, and one optional config file are all it sees.
+Run an exported artifact on a webcam, video file, or RTSP/HTTP stream using `animalpose-cli infer`. This path does not depend on PyTorch or project configuration files.
 
-## The infer config file
+## Steps
+
+### 1. Generate a standalone config template (optional)
 
 ```bash
 animalpose-cli infer --write-template infer.yaml
 ```
 
-The template lists every key with its default, commented out. Uncomment what you change;
-command-line flags win over the file. Two keys matter most:
+Uncomment only the keys you want to override (`poser_weights`, `source`, `device`, `conf`, `iou`, and detector settings). Command-line flags override values in `infer.yaml`.
 
-```yaml
-poser_weights: engine/export/best.onnx   # the exported pose artifact
-source: 0                                  # camera index, video file, or stream URL
-```
-
-## Camera vs video vs stream
-
-`--source` accepts three kinds of input:
-
-- a **camera index** (`0`, `1`, ...) — opens the local device;
-- a **video file** — runs at read speed, useful for validating a deployment offline;
-- a **stream URL** — RTSP or HTTP, for a remote camera.
-
-Smoke-test any source without committing to a full run:
+### 2. Run a quick smoke test
 
 ```bash
 animalpose-cli infer --poser-weights engine/export/best.onnx \
-    --source 0 --max-frames 30 --records smoke.json
+    --source path/to/video.mp4 --max-frames 30 \
+    --output smoke.mp4 --records smoke.jsonl
 ```
 
-## Tracking live
+Accepted `--source` values:
+
+- Integer index (`0`, `1`, ...) for a local camera.
+- Video file path (`video.mp4`).
+- Stream URL (`rtsp://...`, `http://...`).
+
+Pass `--show` to display a live preview window (press `q` to close).
+
+### 3. Enable tracking
 
 ```bash
-animalpose-cli infer --poser-weights engine/export/best.onnx --source 0 \
-    --tracker bytetrack --records live.jsonl
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --source path/to/video.mp4 --tracker bytetrack --trail-length 30 \
+    --output tracked.mp4 --records live.jsonl
 ```
 
-Tracking attaches a `track_id` per detection while the stream runs. Boxes and trails are
-colored by identity, so one animal keeps one color. `--trail-length N` draws the last `N`
-box centers of each tracked identity as a trail under the box (`0`, the default, draws
-nothing; the flag requires `--tracker`).
+Supported trackers: `bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`.
 
-Smoothing belongs to the offline tables (`filter-2d`), which read a CSV written by `pose2d`;
-the live engine does not filter its own output.
+### 4. Inspect timing and records
 
-## Stage timings
-
-The pipeline times preprocess, inference, and postprocess itself for every frame, and `infer`
-prints the per-stage averages plus total and FPS at the end of a run:
+The pipeline runs one warmup pass before frame timing begins. At completion, it prints:
 
 ```text
-Stage averages: preprocess 1.234 ms | inference 5.678 ms | postprocess 0.901 ms | total 7.813 ms (128.0 fps)
+Stage averages: preprocess X.XXX ms | inference X.XXX ms | postprocess X.XXX ms | total X.XXX ms (XX.X fps)
 ```
 
-Before timing starts, the pipeline warms up — a few dummy forwards plus detector and NMS
-passes — so the first real frame does not pay CUDA context and kernel-compile costs. Warmup
-runs never enter the averages. The GUI's overlay shows the same engine timings.
+Two-stage runs include a `detector` timing field before `preprocess`.
 
-## The records file
+`--records live.jsonl` is written at the end of the run as JSON Lines (NDJSON), one frame object per line containing `frame` and `predictions`.
 
-`--records` writes **JSON Lines (NDJSON)**: one `{"frame": N, "predictions": [...]}` object per line, where each
-prediction carries `bbox_xyxy`, `score`, `class_id`, `class_name`, `keypoints`, and — when tracking is enabled — `track_id`, `age`, `hits`, `is_confirmed`, and `embedding`. Live records can be replayed with another tracker (`track_frame_predictions`) or triangulated in Python (`triangulate_multiview_predictions`).
+### 5. Run a top-down SimCC export
 
-Rendering is independent of recording: `--output live.mp4` writes the rendered stream,
-`--show` opens a preview window (press `q` to quit), and both work with or without `--records`.
-
-## The two-stage stream
-
-For a SimCC (top-down) artifact, attach a detector or the inferencer refuses the model:
+Top-down `SimCCHead` artifacts require an ONNX NMS-free detector producing `(1, N, 6)` outputs:
 
 ```bash
-animalpose-cli infer --poser-weights vitpose.onnx --detector-weights rtdetr.onnx \
-    --source 0 --records live.json
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --detector-weights yolo26n.onnx --source path/to/video.mp4 \
+    --detector-box-format xyxy --detector-coord-mode pixels \
+    --detector-preprocess-mode letterbox --records live.jsonl
 ```
 
-The stream becomes detector → box → crop → ViT → points mapped back. The detector is any
-NMS-free artifact that emits boxes; `--detector-box-format`, `--detector-coord-mode` and
-`--detector-preprocess-mode` cover the two common conventions (the defaults match RT-DETR;
-YOLO exports use `xyxy` + `pixels` + `letterbox`).
+Omit `--detector-box-format`, `--detector-coord-mode`, and `--detector-preprocess-mode` for RT-DETR detectors (default: `cxcywh`, `normalized`, `stretch`).
 
-## Where to go next
-
-- [Live inference overview](../../live/index.md) — engines, devices and the GUI front-ends.
-- [Tracking and filtering](../main_demos/04_tracking_and_filtering.md) — the tracker and
-  filter choices in detail.
+More details: [Live inference](../../live/index.md) and [Records format](../../live/gui/user_guide/misc/records_format.md).

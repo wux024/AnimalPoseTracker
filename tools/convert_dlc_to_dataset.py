@@ -20,8 +20,8 @@ horizontal-flip augmentation usable.
 Example:
 
     python tools/convert_dlc_to_dataset.py \
-        --project /root/wux024/datasets/KoiPose0512/KoiPose-Adam-2021-05-09 \
-        --out /root/wux024/datasets/KoiPose_std --class-name koi \
+        --project /path/to/datasets/KoiPose0512/KoiPose-Adam-2021-05-09 \
+        --out /path/to/datasets/KoiPose_std --class-name koi \
         --flip 5-6,7-12,8-13,9-14,10-15,11-16
 """
 

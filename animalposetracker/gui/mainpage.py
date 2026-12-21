@@ -677,18 +677,34 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
                 self.ConfigureFilePathDisplay.setText(file_path)
                 
 
+    # Configuration documents whose stem names them: the three single-purpose files plus
+    # the two halves of the runtime configuration and the calibration template.
+    _CONFIG_DOCUMENTS = ("engine", "analysis", "cameras")
+
     def onEditConfigureFile(self):
         """Slot for file"""
         yaml_file = self.ConfigureFilePathDisplay.text()
         config_type = Path(yaml_file).stem.lower()
-        if config_type not in self.project.CONFIG_TYPES:
+        if config_type in self._CONFIG_DOCUMENTS:
+            try:
+                # The runtime files are edited as documents: the model and analysis halves
+                # each own their file, so a save here never rewrites the other one.
+                self.config_data = self.project.read_config_document(config_type)
+            except (OSError, ValueError) as error:
+                QMessageBox.warning(self, "Invalid Configuration File", str(error))
+                return
+            self.config_type = config_type
+            self.DisplayConfigureFile()
+            return
+        if config_type not in self.project.CONFIG_TYPES or config_type == "runtime":
             # Returns rather than falling through: `config_data` used to stay at its previous
             # value (or `{}`), the tree was filled from it anyway, and Save then asked for a
             # `<type>_config` attribute that does not exist.
             QMessageBox.warning(
-                self, 
-                "Invalid Configuration Type", 
-                "Please select a valid configuration type (project, dataset, model or runtime)"
+                self,
+                "Invalid Configuration Type",
+                "Please select a valid configuration type "
+                "(project, dataset, model, engine, analysis or cameras)"
             )
             return
         self.config_type = config_type
@@ -752,6 +768,9 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
 
     def onSaveConfigureFile(self):
         """Slot for saving configure file"""
+        if getattr(self, "config_type", None) in self._CONFIG_DOCUMENTS:
+            self.project.write_config_document(self.config_type, self.config_data)
+            return
         self.project._save_config(self.config_type)
 
     def onCancelConfigureFile(self):
@@ -1651,7 +1670,7 @@ class AnimalPoseTrackerPage(QMainWindow, Ui_AnimalPoseTracker):
                     self._setCameraCell(row, 1, path)
         elif column == 2:
             path, _ = QFileDialog.getOpenFileName(
-                self, "Select 2D predictions", "", "Predictions (*.json)"
+                self, "Select 2D predictions", "", "Predictions (*.csv *.json);;All Files (*)"
             )
             if path:
                 self._setCameraCell(row, 2, path)

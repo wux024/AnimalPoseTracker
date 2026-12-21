@@ -1,101 +1,93 @@
 # Multi-camera tracking and identity association
 
-The 3D stage does not track by itself: it consumes the 2D records, associates one instance per
-camera, and triangulates. This page covers the two places identity can be lost — across frames
-and across cameras — and what the toolbox does about each.
+Offline 3D reconstruction consumes per-camera 2D CSV tables, associates detections across views, and triangulates 3D keypoints. Identity consistency can be maintained across frames (online tracking during live inference) and across cameras (cross-view association during `pose3d`).
 
-## Pose records as the tracking input
+## Pose records
 
-Everything starts from one table per camera, named after the video:
+`pose2d` generates one CSV table per camera video under `analysis/pose2d/unfiltered/`:
 
 ```bash
-animalpose-cli pose2d                  # every video under sources/videos
-animalpose-cli pose2d --clips hand_0   # one recording only
-animalpose-cli pose2d --video-batch 8  # frames per forward pass (default 8)
-animalpose-cli pose2d --render-2d      # also draw the keypoints back onto the source
+animalpose-cli pose2d --config configs/analysis.yaml
+animalpose-cli pose2d --config configs/analysis.yaml --clips hand_0
+animalpose-cli pose2d --config configs/analysis.yaml --video-batch 8
+animalpose-cli pose2d --config configs/analysis.yaml --render-2d
 ```
 
-One table comes out of a prediction run: `analysis/pose2d/unfiltered/hand_0_camA.csv`, with per-frame and
-per-instance keypoints and scores. Smoothing is a separate step that writes a sibling
-`analysis/pose2d/filtered/hand_0_camA.csv`; with `common.filtered_2d: true` in
-`configs/analysis.yaml`, `pose3d` reads those instead of the raw tables.
+For example, `hand_0_camA.mp4` produces `analysis/pose2d/unfiltered/hand_0_camA.csv`. Running `filter-2d` writes a smoothed copy to `analysis/pose2d/filtered/hand_0_camA.csv`. Setting `common.filtered_2d: true` in `configs/analysis.yaml` configures `pose3d` to consume the filtered tables.
 
-## Trackers
+## Online trackers
 
-Six trackers ship for live stream inference (`animalpose-cli infer --tracker <name>`) and Python post-processing (`animalposetracker.inference.workflows.track_frame_predictions`):
+Six online trackers are available for `animalpose-cli infer --tracker <name>` and Python post-processing (`animalposetracker.inference.workflows.track_frame_predictions`):
 
-| Tracker | Behavior | When it helps |
+| Tracker | Approach | Typical use case |
 |---|---|---|
-| `bytetrack` | IoU association with a motion model | the default; fast and predictable |
-| `botsort` | IoU plus appearance features | animals that cross or stop |
-| `ocsort` | observation-centric association | long occlusions |
-| `deepocsort` | OCSort with appearance | crowded scenes |
-| `fasttrack` | lightweight IoU association | many short tracks |
-| `tracktrack` | tracking-through-time association | dense, continuous motion |
+| `bytetrack` | IoU association with Kalman motion model | Default, fast general tracking |
+| `botsort` | IoU association with optional appearance ReID | Animals that pause or cross |
+| `ocsort` | Observation-centric motion association | Brief occlusions |
+| `deepocsort` | OC-SORT with optional appearance ReID | Crowded multi-animal scenes |
+| `fasttrack` | Occlusion rollback and reappearance matching | Heavy overlap and frequent occlusions |
+| `tracktrack` | Multi-frame confirmation and strict thresholds | Continuous motion minimizing ID switches |
 
-The core tuning flags in `animalpose-cli infer` are shared across trackers:
-`--track-track-buffer` (frames a lost track survives), `--track-match-thresh` (association
-cost), `--track-new-track-thresh` (birth), and `--track-min-track-len` (pruning).
+`botsort` and `deepocsort` run with `with_reid=False` by default. To enable appearance features, pass `--track-with-reid --track-model <reid.onnx>`.
 
-## Association across cameras
+Shared tuning flags on `animalpose-cli infer`:
 
-Triangulation needs to know which detection in camera A is the same animal as which in camera
-B. `pose3d --association` chooses how:
+- `--track-track-buffer`: frames a lost track is retained.
+- `--track-match-thresh`: association cost threshold.
+- `--track-new-track-thresh`: score threshold for starting a new track.
+- `--track-min-track-len`: minimum track length before confirmation/pruning.
 
-- **`index`** (default) pairs the n-th instance of every camera. It is only correct with one
-  animal per frame, and it silently produces wrong 3D points when that assumption breaks.
-- **`epipolar`** matches by the epipolar constraint: for a point in camera A, the candidate in
-  camera B must lie near the corresponding epipolar line. Cost is the Sampson distance, capped
-  by `--max-sampson` (default 25 px).
+## Cross-camera association
+
+`pose3d --association` selects how instances are paired across cameras before triangulation:
+
+- **`index` (default)**: pairs the *n*-th detection of every camera. Use only when a single animal appears in each frame.
+- **`epipolar`**: pairs detections across views using the epipolar constraint and Sampson distance, capped by `--max-sampson` (default `25.0` px).
 
 ```bash
 animalpose-cli pose3d --config configs/analysis.yaml --association epipolar
 ```
 
-`epipolar` is what keeps identities stable when detection order changes, a detection drops in
-one view, or two animals cross. It needs a calibrated rig; with a bad calibration the epipolar
-lines point at the wrong place and every match fails.
+`epipolar` association handles detection reordering, dropped detections in one view, and crossing animals. It requires accurate camera calibration.
 
-## Identity in the output
+## Reconstruction report
 
-In the `reconstruct_project()` result payload, each instance records `view_indices` — the instance index chosen in each
-camera — while `<clip>.csv` writes `frame`, `instance`, and per-keypoint `x`/`y`/`z`/`err`/`conf` columns.
+`reconstruct_project()` writes one 3D CSV table (`<clip>.csv` with `frame`, `instance`, and per-keypoint `x`, `y`, `z`, `err`, `conf` columns) plus `<clip>-report.json`, and returns the `report` dictionary (it does not return per-frame `view_indices`).
 
-`<clip>-report.json` records the association statistics under `association_stats`: how many frames
-were solved with how many views, and how many candidates were rejected. A sudden drop in the
-average view count means the association started failing, not that the animals moved.
+In `<clip>-report.json`:
 
-## Sync and failure modes
+- `association_stats` is `null` in `index` mode, and stores clip-wide totals (`max_sampson_px`, `matched_instances`, and `unmatched_instances`) in `epipolar` mode.
+- `summary` records aggregate reprojection error statistics, dropped ratio, and `instances_per_camera`.
 
-`--check-sync` estimates inter-camera frame offsets using epipolar Sampson residuals over time across views. A non-zero offset indicates that the
-cameras are out of sync; persistently high residuals indicate that one view is miscalibrated.
+## Synchronization and troubleshooting
+
+Passing `--check-sync` estimates inter-camera frame offsets from epipolar Sampson residuals over time. When a confident non-zero offset is detected, `pose3d` raises an error and stops triangulation, instructing you to record `sync.offsets.<camera>` in `configs/cameras.yaml`.
 
 | Symptom | Likely cause |
 |---|---|
-| 3D skeleton jitters along one axis | that camera's extrinsics are off |
-| identity swaps when two animals cross | `index` association, or a weak tracker |
-| average view count drops mid-sequence | a detection disappeared and `epipolar` rejected the wrong match |
-| 3D points look mirrored | world-axis convention differs between the calibration and the renderer |
+| 3D skeleton jitters along one axis | Extrinsics error on one camera |
+| Identity swaps when animals cross | Using `index` association instead of `epipolar` |
+| High `unmatched_instances` in `epipolar` mode | Calibration drift or `--max-sampson` set too low |
+| Mirrored 3D coordinates | World-axis convention mismatch relative to anchor camera |
 
-Side-by-side rendering (`render-2d`, `render-3d`, and `render-combined`) is the fastest way to inspect whether the 2D detections and reconstructed 3D pose agree across views.
+Note that the offline `pose2d` -> `pose3d` pipeline does not run a temporal tracker.
 
-## Putting it together
+## Example pipeline
 
 ```bash
-# 1. predict every camera; one table per clip and camera
-animalpose-cli pose2d
+# 1. Predict 2D keypoints for every camera video
+animalpose-cli pose2d --config configs/analysis.yaml
 
-# 2. optional: smooth the 2D tables (set common.filtered_2d: true in configs/analysis.yaml to consume them)
-animalpose-cli filter-2d --method savgol --window 5
+# 2. Optional: smooth 2D tables (set common.filtered_2d: true in analysis.yaml to read them)
+animalpose-cli filter-2d --config configs/analysis.yaml --method savgol --window 5
 
-# 3. associate and triangulate
-animalpose-cli pose3d --association epipolar --check-sync
+# 3. Associate across views and triangulate
+animalpose-cli pose3d --config configs/analysis.yaml --association epipolar --check-sync
 
-# 4. render and inspect
+# 4. Render 2D overlays, 3D view, and stacked combined video
 animalpose-cli render-2d --config configs/analysis.yaml
 animalpose-cli render-3d --config configs/analysis.yaml
 animalpose-cli render-combined --config configs/analysis.yaml
 ```
 
-Step 4 is the visual check that matters: if the 2D skeletons and 3D reconstruction align across views, the
-records, the association, and the calibration all agree.
+Inspect the rendered videos (`render-combined` stacks the camera views above the 3D view) to confirm geometric alignment across views.

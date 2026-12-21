@@ -1,22 +1,17 @@
-# Top-down AnimalViTPose at a glance
+# Top-down AnimalViTPose quick guide
 
-The second model family crops each instance from a box, so overlapping animals stop
-competing for the same pixels. This page is the shortest path through it; the shared parts of
-the workflow are in the [User guide](../main-workflows/user-guide.md).
+`AnimalViTPose` crops each detected instance from a bounding box before predicting keypoints with a Vision Transformer and SimCC head. This guide covers the differences from the single-stage workflow; shared steps are in the [User guide](../main-workflows/user-guide.md).
 
-## When to use the top-down family
+## Comparison with AnimalRTPose
 
 | | AnimalRTPose | AnimalViTPose |
 |---|---|---|
-| Stage | one | two (box, then crop) |
-| Needs a detector | no | for unannotated videos (`pose2d`) and live inference (`infer`) |
-| Boxes at train/val/`predict --split` | predicted internally | read from the split's annotations |
-| Scales | N / S / M / L / X | Small / Base / Large / Huge (`S` / `B` / `L` / `H`) |
-| Input | the full frame | one padded crop per instance |
-| Best at | real-time, separated animals | overlapping instances, box-accurate data |
-
-Choose top-down when you already trust your boxes: the model then spends its capacity on
-keypoints inside a tight crop rather than on separating instances.
+| Stages | One | Two (box, then crop) |
+| External detector | None | Required for `pose2d` (videos) and `infer` (live streams) |
+| Boxes during train / val / `predict --split` | Predicted internally | Read from split annotations (COCO JSON for `predict --split`) |
+| Scales | `N` / `S` / `M` / `L` / `X` | `S` / `B` / `L` / `H` (Small / Base / Large / Huge) |
+| Input | Full frame | Padded crop per instance |
+| Primary strength | Real-time single-pass inference | High localization accuracy when boxes are reliable |
 
 ## Workflow
 
@@ -28,27 +23,23 @@ animalpose-cli create --dataset trimouse --workspace projects --name vit --worke
 cd projects/vit-me-AnimalViTPose-B-demo
 ```
 
-The model family is written into `project.yaml` at creation; it flattens the matching profile from
-`cfg/defaults/engine.yaml` into `configs/engine.yaml` and cannot be changed by editing a runtime key.
+The model family is fixed in `project.yaml`, and `configs/engine.yaml` is initialized from the `AnimalViTPose` profile in `animalposetracker/cfg/defaults/engine.yaml`. Place the dataset images and COCO annotations inside `datasets/` (or update `path` in `configs/dataset.yaml`) before training.
 
-### 2. Check the boxes
-
-Training, validation, and split prediction read boxes from the split annotations:
+### 2. Inspect configuration and crop settings
 
 ```bash
 animalpose-cli load .
 ```
 
-The summary reports the instances per split. An image with no box is invisible to training —
-for this family, an unlabeled animal is not "learned as background"; it is simply skipped.
+`load` checks `project.yaml` and `configs/{dataset,model,engine}.yaml` and prints project paths, class count, and `kpt_shape`. Images without bounding boxes are skipped by the top-down dataset loader during training.
 
-How the crop is built, and where to tune it:
+Key top-down parameters:
 
-| Setting | Meaning | Lives in |
+| Setting | Meaning | File |
 |---|---|---|
-| `preprocessing.bbox_padding` | padding around the box before resizing (default 1.25) | `configs/model.yaml` |
-| `image_size` | the square the crop is resized to | `configs/engine.yaml` (`train.training`) |
-| `simcc.split_ratio` | SimCC binning granularity (default 2.0) | `configs/model.yaml` |
+| `preprocessing.bbox_padding` | Padding factor around each box before resizing (default `1.25`) | `configs/model.yaml` |
+| `image_size` | Square crop size (`256` default) | `configs/engine.yaml` (`train.training`) |
+| `simcc.split_ratio` | SimCC coordinate binning factor (default `2.0`) | `configs/model.yaml` |
 
 ### 3. Train
 
@@ -56,58 +47,62 @@ How the crop is built, and where to tune it:
 animalpose-cli train --config configs/engine.yaml --epochs 100 --batch-size 16 --device 0
 ```
 
-The profile defaults to `AdamW` (`auto` also selects `AdamW` for this family). Training reads the boxes from the labels and applies the
-same crop-and-normalize path that deployment uses, so what you validate is what you serve.
+`AnimalViTPose` defaults to `AdamW` and automatically downloads the MAE ViT backbone weights on first run (if `train.run.pretrained: true` and no local file is set).
 
-### 4. Validate
+### 4. Evaluate
 
 ```bash
 animalpose-cli val --config configs/engine.yaml \
     --weights engine/train/weights/best.pt
 ```
 
-Flip test-time augmentation is **off** by default here, so the reported AP matches the
-shipped SimCC decoder. Set `pose2d.flip_tta: true` in `configs/analysis.yaml` (in analysis projects) to enable it and expect higher numbers
-than the deployment path produces.
+Flip test-time augmentation is off by default so reported metrics match single-pass SimCC decoding. Set `metrics.flip_tta: true` in `configs/engine.yaml` to enable flip TTA during validation.
 
 ### 5. Predict
 
-```bash
-animalpose-cli predict --config configs/engine.yaml --split test
-```
-
-Split prediction takes each instance box from the selected split's COCO annotations, crops it, runs the ViT, and
-maps the SimCC points back to the source frame, writing `engine/predict/coco.json` and rendered images under `engine/predict/images/`. (For project videos in an `--analysis` project, run `animalpose-cli pose2d --detector-weights <detector.pt>`.)
-
-### 6. Compare with the one-stage family
-
-Run both families on the same dataset descriptor and split, then compare `metrics.json`:
+For a COCO-annotated dataset split:
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt
+animalpose-cli predict --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --split test
 ```
 
-The numbers are directly comparable: same split, same OKS sigmas, same evaluation code. What
-differs is the box source — AnimalRTPose predicts its own, AnimalViTPose is handed the
-annotated ones. On clean boxes the top-down family usually wins on accuracy; on deployment
-data without boxes, the one-stage family is the only one that runs unaided.
+`predict` reads boxes from the split's COCO annotations, runs the model on each crop, maps keypoints back to image coordinates, and writes `engine/predict/coco.json` plus rendered images in `engine/predict/images/`.
 
-### 7. Deploy with a detector
-
-Live inference is the one place the top-down family needs boxes it does not have:
+For project videos in an `--analysis` project, pass an Ultralytics YOLO detector checkpoint:
 
 ```bash
-animalpose-cli infer --config infer.yaml --detector-weights detector.onnx
+animalpose-cli pose2d --config configs/analysis.yaml \
+    --weights engine/train/weights/best.pt --detector-weights detector.pt
 ```
 
-Without `--detector-weights`, the inferencer refuses a SimCC artifact and names the flag. With
-it, the stream becomes: detector → box → crop → ViT → points mapped back.
+### 6. Compare with AnimalRTPose
 
-Export the pose model first; the detector is any artifact that emits boxes:
+Train both families on the same dataset descriptor and split, then compare `engine/val/metrics.json`. Both use the same split, OKS sigmas, and metric definitions. Note that `AnimalViTPose` receives ground-truth boxes during evaluation, whereas `AnimalRTPose` predicts its own boxes.
+
+### 7. Export and run live inference
+
+First export the pose checkpoint:
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
     --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
 ```
 
-The sidecar records the SimCC head, so the inferencer knows which decoder to apply.
+The sidecar JSON records the `SimCCHead` contract (`pixel_mean`, `pixel_std`, `bbox_padding`, `simcc_split_ratio`).
+
+Then run `infer` with an **ONNX** detector emitting `(1, N, 6)` NMS-free boxes (such as RT-DETR, YOLOv10, or YOLO26 exported with `nms=False`):
+
+```bash
+# RT-DETR style (default: cxcywh, normalized, stretch)
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --detector-weights rtdetr.onnx --source video.mp4
+
+# YOLO NMS-free style (xyxy, pixels, letterbox)
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --detector-weights yolo26n.onnx --source video.mp4 \
+    --detector-box-format xyxy --detector-coord-mode pixels \
+    --detector-preprocess-mode letterbox
+```
+
+Omitting `--detector-weights` with a SimCC artifact fails at startup with an explicit error.

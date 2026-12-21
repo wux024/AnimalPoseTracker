@@ -1,84 +1,72 @@
 # Pose analysis workflow
 
-Prediction, smoothing and 3D reconstruction are separate stages, and each one reads what the
-previous one wrote. That is what lets a re-filter happen without touching the weights, and a
-re-triangulation happen without re-decoding the videos.
+Offline pose analysis stores predictions, filtered tables, triangulated 3D poses, and joint angles as plain CSV files, allowing you to re-filter or re-triangulate without re-running model inference.
 
-## Videos: pose2d → filter-2d → pose3d
+## Table format
 
-```bash
-animalpose-cli pose2d              # every video under sources/videos
-animalpose-cli filter-2d           # optional smoothing
-animalpose-cli pose3d              # smoothed input: common.filtered_2d in configs/analysis.yaml
-```
+`pose2d` writes one CSV per camera video (`analysis/pose2d/unfiltered/<clip>_<cam>.csv`) with columns:
 
-`pose2d` writes one row per frame and instance: `source, frame, instance, bbox_*, score,
-kp{i}_x/y/conf`. A frame without a detection keeps a placeholder row (`instance = -1`), so
-frame numbers stay addressable and the table never shifts against the video.
+`source, frame, instance, bbox_x1, bbox_y1, bbox_x2, bbox_y2, score, kp0_x, kp0_y, kp0_conf, ...`
 
-`filter-2d` smooths each trajectory — the `(source, instance)` pair — along time, with
-`median` for spikes or `savgol` for drift, and writes a sibling table instead of overwriting:
-`analysis/pose2d/unfiltered/<clip>_<cam>.csv` becomes `analysis/pose2d/filtered/<clip>_<cam>.csv`. Setting `common.filtered_2d: true` in `configs/analysis.yaml` tells `pose3d` to
-read the smoothed 2D state into `analysis/pose3d/2d-filtered/3d-unfiltered/`; with `false` (default) it reads the unfiltered state into `2d-unfiltered/3d-unfiltered/`, so the two triangulations
-never collide.
+Frames with no detections retain a placeholder row (`instance = -1`) so frame indices remain aligned across camera views.
 
-Tables are independent work, so `filter-2d` and `filter-3d` run one worker process per table
-and smooth the cameras of a recording concurrently (`--workers 0` default). `--workers 1` keeps everything in one
-process.
-
-## Images and dataset splits
-
-`predict` owns those — it accepts either an image/directory/glob via `--source` or a dataset split via `--split` (mutually exclusive) and writes COCO output:
-
-```bash
-animalpose-cli predict --source photos/
-# or:
-animalpose-cli predict --split test
-```
-
-It loads `engine/train/weights/best.pt` and writes `engine/predict/images/` and `engine/predict/coco.json`. It takes no tracker and
-no filter: smoothing belongs to the table chain above.
-
-## Tracking while running
-
-Tracking lives in the live engine (`animalpose-cli infer --tracker bytetrack` or `animalpose-inferencer`), applied to the stream rather than to an offline table, with an optional `infer.yaml` supplying defaults.
-Configuring it there does not affect the offline tables, and vice versa.
-
-## Synchronized multi-camera 3D
-
-With one table per synchronized camera, load the calibrations as `CameraCalibration` objects
-or mappings and hand the tables to `project.triangulate()`:
+## Temporal filtering
 
 ```python
-from animalposetracker.analysis.pose3d import CameraCalibration
+from animalposetracker.postprocessing.table_filter import filter_table
 
-cameras = {
-    "left": CameraCalibration.from_mapping(left_calibration),
-    "right": CameraCalibration.from_mapping(right_calibration),
-    "top": CameraCalibration.from_mapping(top_calibration),
-}
-
-results_3d = project.triangulate(
-    predictions_by_camera={
-        "left": "analysis/pose2d/unfiltered/hand_0_camA.csv",
-        "right": "analysis/pose2d/unfiltered/hand_0_camB.csv",
-        "top": "analysis/pose2d/unfiltered/hand_0_camC.csv",
-    },
-    cameras=cameras,
-    source_by_camera={
-        "left": "videos/hand_0_camA.mp4",
-        "right": "videos/hand_0_camB.mp4",
-        "top": "videos/hand_0_camC.mp4",
-    },
+filter_table(
+    "analysis/pose2d/unfiltered/hand_0_camA.csv",
+    "analysis/pose2d/filtered/hand_0_camA.csv",
+    method="savgol",
+    window=5,
+    polyorder=2,
 )
 ```
 
-Each entry may be a table path or a list of prediction records. The API requires matching
-frame indices and camera IDs. With one animal per camera it assigns the shared identity
-`animal_0`; for several animals pass an explicit `identity_map`, for example
-`{"left": {1: "mouse_a"}, "right": {4: "mouse_a"}}`, to map camera-local instance indices onto
-the same animal. The result holds one `TriangulationSequence` per identity: XYZ coordinates,
-confidence, reprojection error, view counts and inlier cameras.
+On the CLI, `filter-2d` and `filter-3d` accept `--workers` (`0` = parallel processes up to CPU count; `1` = single process).
 
-The stage assumes camera synchronization, calibration and cross-camera identity
-correspondence are already available; it does not estimate them.
+## Multi-camera triangulation from CSV tables
+
+For CSV tables generated by `pose2d`, use `reconstruct_project()`:
+
+```python
+from animalposetracker.analysis.pose3d import reconstruct_project
+
+report = reconstruct_project(
+    "projects/demo3d-me-AnimalRTPose-N-demo",
+    association="epipolar",
+)
+print(report["summary"])
+```
+
+## In-memory triangulation from JSON records
+
+`project.triangulate()` (wrapping `animalposetracker.analysis.pose3d.bridge.triangulate_multiview_predictions`) consumes tracked **JSON record paths** or in-memory frame-record lists, **not** CSV file paths. Passing `.csv` paths raises `json.JSONDecodeError`.
+
+For multi-animal frames, detections must include `track_id`, and `identity_map` maps each camera's local `track_id` string to a shared global identity label:
+
+```python
+from animalposetracker.project.api import AnimalPoseTrackerProject
+
+project = AnimalPoseTrackerProject()
+project.load_project_config("projects/demo3d-me-AnimalRTPose-N-demo/project.yaml")
+
+results_3d = project.triangulate(
+    predictions_by_camera={
+        "camA": "tracked_camA.json",
+        "camB": "tracked_camB.json",
+    },
+    cameras=camera_rig_dict,
+    identity_map={
+        "camA": {"1": "mouse_A"},
+        "camB": {"2": "mouse_A"},
+    },
+)
+
+entry = results_3d["mouse_A"]
+frame_indices = entry["frame_indices"]
+sequence = entry["sequence"]  # TriangulationSequence
+```
+
+For single-animal `pose2d` CSV tables, you can first convert them with `animalposetracker.postprocessing.prediction_table.read_prediction_table`.

@@ -80,29 +80,43 @@ def probe_output_shapes(engine) -> Dict[str, Tuple[int, ...]]:
 
 
 def _apply_input_size(engine) -> None:
-    """Read the input size off the graph when the file format exposes it."""
+    """Resolve the graph's input size.
+
+    A size chosen by the caller (``--imgsz`` or the sidecar metadata) wins and needs no
+    extra package; only an unknown ONNX input size falls back to probing the file with
+    onnxruntime, because OpenCV's own ONNX reader cannot report it.
+    """
     weights_path = Path(engine._weights_path)
+    explicit = bool(getattr(engine, "_input_size_explicit", False))
+    has_size = bool(engine._input_width) and bool(engine._input_height)
     if weights_path.suffix == ".onnx":
+        if explicit and has_size:
+            return
         try:
             import onnxruntime as ort
 
             model = ort.InferenceSession(str(engine._weights_path))
             input_shape = model.get_inputs()[0].shape
-            if isinstance(input_shape[2], int) and isinstance(input_shape[3], int):
-                engine._input_width = input_shape[2]
-                engine._input_height = input_shape[3]
-        except ImportError:
-            raise ImportError("Please install onnxruntime to use ONNX engine.")
+        except ImportError as exc:
+            if has_size:
+                return
+            raise ImportError(
+                "Cannot read the input size of this ONNX model without onnxruntime; "
+                "install onnxruntime or pass the input size with --imgsz."
+            ) from exc
+        if isinstance(input_shape[2], int) and isinstance(input_shape[3], int):
+            engine._input_width = input_shape[2]
+            engine._input_height = input_shape[3]
     elif (
         weights_path.suffix == ".xml"
         and weights_path.with_suffix(".bin").exists()
         and engine._device in ["Intel GPU", "Intel NPU"]
     ):
-        for input_layer in engine.model.inputs:
-            input_shape = input_layer.shape
-            if len(input_shape) >= 4 and isinstance(input_shape[2], int) and isinstance(input_shape[3], int):
-                engine._input_width = input_shape[2]
-                engine._input_height = input_shape[3]
+        if not has_size:
+            raise ValueError(
+                "OpenCV XML+BIN models need an explicit input size; pass --imgsz or "
+                "set input_width / input_height in the inference config."
+            )
     elif weights_path.suffix == ".om":
         pass
     else:

@@ -1,73 +1,36 @@
 # Inferencer GUI
 
-`animalpose-inferencer` runs an exported artifact — no project, no checkpoint — on a camera or a
-video file (use `animalpose-cli infer --source <url>` for RTSP/HTTP streams). It is the deployment window: what it loads is what you ship.
-
-## What the window is for
-
-- Read an ONNX, OpenVINO, TensorRT, CoreML, CANN, or OpenCV artifact.
-- Run either one-stage models or two-stage SimCC models paired with an ONNX detector.
-- Preview a camera or video file before starting.
-- Draw and track poses live (including optional ONNX ReID).
-- Write per-frame JSON-lines records and an optional rendered video.
-
-It does not train or evaluate; the workspace does that.
-
-## Launch and load
+`animalpose-inferencer` is the standalone PySide6 window for running exported pose models on local cameras or video files without PyTorch or a project directory.
 
 ```bash
+conda activate animalposetracker
 animalpose-inferencer
 ```
 
-Pick the configuration file and the poser weights. The available engines and devices appear
-automatically, filtered by what the artifact can run on.
+## Guides
 
-https://github.com/user-attachments/assets/db726dd8-a092-40e3-94ea-e3d423973a03
-
-The configuration file describes the classes and keypoints. Either style is accepted: a
-project YAML (`classes_name` / `keypoint_names` / `skeleton`) or a dataset YAML (`names` /
-`kpt_shape` / `skeleton`). These keys are not only labels — their counts tell the decoder how
-the output tensor is laid out, so a configuration that disagrees with the artifact shifts the
-keypoint block and decodes nonsense.
-
-## Choosing a source
-
-- **Use Video** — pick any video file OpenCV can decode.
-- **Use Camera** — select a detected camera; set Width, Height, and FPS before starting, and make sure the
-  camera supports them.
-- *(For RTSP or HTTP stream URLs, use `animalpose-cli infer --source <url>`.)*
-
-https://github.com/user-attachments/assets/007caeb6-b5b2-48a8-9873-58ff9db002b7
-
-## Engine and device
-
-The engine is implied by the artifact format; the device list comes from the runtime. A CPU
-device always works, a GPU device needs the matching build (CUDA for ONNX Runtime GPU and
-TensorRT, the Intel runtime for OpenVINO, and so on).
-
-The full matrix, with the extra each engine needs, is in
-[Installing AnimalPoseTracker](../../installation.md).
-
-## Starting a run
-
-Set the thresholds, then click **Start**:
-
-| Control | Effect |
+| Page | Covers |
 |---|---|
-| **Poser Conf** / **Detector Conf** | pose confidence threshold (one-stage) or detector confidence threshold (two-stage) |
-| **NMS IoU** | overlap threshold for suppression (one-stage) |
-| **Track** / **ReID** | enables multi-object tracking (`bytetrack`, `botsort`, `ocsort`, `deepocsort`, `fasttrack`, `tracktrack`) and optional ONNX appearance ReID |
-| visualization toggles | boxes, keypoints, skeleton, class labels, background mode, and timing overlays |
+| [Install](quickstart/install.md) | Runtime extras and toolchain setup |
+| [Overview](user_guide/overview.md) | Loading models, running cameras/videos, outputs |
+| [Engine support](user_guide/backends/engine_support.md) | Six runtime backends and supported artifact formats |
+| [Device config](user_guide/device_config.md) | Hardware selection, fallbacks, and `--bits` behavior |
+| [Records format](user_guide/misc/records_format.md) | JSONL schema written by GUI and CLI |
 
-https://github.com/user-attachments/assets/0b57bba6-9ed6-47b1-9f4f-1d449762c784
+## Video demos
 
-## Records and output
+### Launching and loading a configuration
 
-Every run writes `engine/inference/records.json` as JSON-lines (one `{"frame": ..., "predictions": [...]}` object per line, matching `animalpose-cli infer --records`), with `track_id` on every
-detection when **Track** is enabled. There is no switch for it: the records are always written when frames are processed.
+Select a dataset YAML defining `names`, `kpt_shape`, and `skeleton` (such as `configs/dataset.yaml` or a custom inference YAML; current `project.yaml` files do not contain those fields).
 
-**Save Video** writes the rendered frames to `engine/inference/output.avi`.
+<video controls width="100%" src="https://github.com/user-attachments/assets/f680f9b6-1635-4d9f-b400-0102057dc750"><a href="https://github.com/user-attachments/assets/f680f9b6-1635-4d9f-b400-0102057dc750">Watch demo video: Launch inferencer and load config</a></video>
 
-## Two-stage artifacts
+### Selecting an artifact, engine, and device
 
-To run a SimCC artifact (`AnimalViTPose`), switch the mode button to **Mode: Two-stage**, select an ONNX detector with **Select Detector**, and select the SimCC poser artifact with **Select Poser** (or run `animalpose-cli infer --detector-weights <detector.onnx>` from the terminal). One-stage mode accepts one-stage layouts only.
+The engine dropdown offers backends compatible with the artifact extension (for `.onnx`: ONNX, OpenVINO, TensorRT, OpenCV). The device list probes host hardware (plus `import tensorrt` for TensorRT). See [Engine support](user_guide/backends/engine_support.md) and [Installing AnimalPoseTracker](../../installation.md) for package dependencies.
+
+<video controls width="100%" src="https://github.com/user-attachments/assets/32433f8e-64c0-4a09-8499-e3079789cfad"><a href="https://github.com/user-attachments/assets/32433f8e-64c0-4a09-8499-e3079789cfad">Watch demo video: Select artifact, engine, and device</a></video>
+
+### Running live inference and saving outputs
+
+<video controls width="100%" src="https://github.com/user-attachments/assets/05675e78-69ad-412b-aa08-69373f0f8572"><a href="https://github.com/user-attachments/assets/05675e78-69ad-412b-aa08-69373f0f8572">Watch demo video: Run live inference and save outputs</a></video>

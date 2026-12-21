@@ -1,20 +1,24 @@
 # Editing model graphs
 
-## The row grammar
+Model architectures are defined in `configs/model.yaml` as ordered lists of `[from, repeats, module, args]` rows under `backbone` and `head`.
 
-- every row is `[from, repeats, module, args]`
-- `from` is an index, `-1`, or a list of indices to concatenate
-- `module` is a name the registry resolves
-- `args` are positional; keyword options go in a trailing dict
+## Row format
 
-## Scale variants
+- `from`: previous layer (`-1`), layer index, or list of layer indices (for `Concat` or multi-input heads).
+- `repeats`: integer repeat count (`1` for single modules).
+- `module`: registered class name in `animalposetracker/engine/nn/registry.py`.
+- `args`: positional argument list processed by the module's registry rule. Only `ViT` accepts trailing keyword configuration dicts (`patch_cfg`, `vit_options`).
 
-- the `scales` block holds `[depth, width, max_channels]` per named size
-- the trainer maps `--scale` onto the block; the graph stays one file
-- `model_variants` in the YAML carries architecture choices per variant
+## Changing model scale
 
-## What the parser and builder do
+For `AnimalRTPose`, compound scaling constants (`[depth, width, max_channels]`) are stored under `scales:`. For `AnimalViTPose`, variants (`small`, `base`, `large`, `huge`) are stored under `model_variants:`. Choose the scale at project creation with `animalpose-cli create --scale <scale>` (stored in `project.yaml:model_scale`).
 
-- `animalposetracker.engine.nn.spec.parse` infers channel counts and spatial strides statically without importing PyTorch, so bad `from` indices and channel mismatches fail before any model is allocated
-- validation works on machines without PyTorch installed
-- unregistered module names are rejected outright
+## Dry-run validation without PyTorch
+
+`animalposetracker/engine/nn/spec.py` parses a model YAML and infers channel counts and per-layer spatial ratios without importing PyTorch (`builder.py` computes actual head strides with a dummy forward pass). Validate edits before training with:
+
+```bash
+python -m animalposetracker.engine.nn configs/model.yaml -s n
+```
+
+Note that `animalpose-cli create` does not invoke `spec.parse`.

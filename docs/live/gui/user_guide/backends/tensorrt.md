@@ -1,32 +1,22 @@
-# TensorRT engine
+# TensorRT backend
 
-Runs `.engine` artifacts through the TensorRT runtime.
+- **Artifact**: serialized TensorRT plan `.engine` (or `.onnx` built into a plan at load time)
+- **Install**: TensorRT Python API, CUDA runtime, and `cuda-python` (installed separately from NVIDIA / PyPI)
 
-## Artifact
+## Usage
 
-| Property | Value |
-|---|---|
-| Format | `.engine` |
-| Install | TensorRT Python API + CUDA (from NVIDIA) |
-| Devices | NVIDIA GPU (`NVIDIA GPU TensorRT`) |
-
-## When to use it
-
-Pick this engine when deploying on an NVIDIA GPU where minimum latency matters and the
-artifact was built for that card. The engine is implied by the `.engine` extension;
-`--engine tensorrt` overrides the choice when a format has several runtimes.
-
-## Limits
-
-- the engine is built for one GPU architecture and TensorRT version
-- building is slow; the artifact is not portable across GPUs
-- FP16 is the usual choice; INT8 requires calibration
-
-## Checks
+Pre-built TensorRT plan (recommended for fast startup):
 
 ```bash
-animalpose-cli infer --config infer.yaml
+animalpose-cli export --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --format engine --bits FP16 --workspace 4
+animalpose-cli infer --poser-weights engine/export/best.engine --source video.mp4
 ```
 
-The first frames report the engine and device in use; a mismatch between the artifact
-and the runtime fails there rather than mid-stream.
+You can also pass an `.onnx` file with `--engine tensorrt`; the backend compiles a TensorRT engine in memory during initialization.
+
+## Behavior and limits
+
+- **Hardware and version coupling**: `.engine` plans are tied to the GPU architecture, CUDA version, and TensorRT major/minor version used to build them. Rebuild plans when moving to another GPU generation.
+- **Dependencies**: requires both `tensorrt` and `cuda-python` (`from cuda import cuda, cudart`).
+- **Precision**: precision is baked into the `.engine` file during export; `--bits` is ignored when loading an existing plan.

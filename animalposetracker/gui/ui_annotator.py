@@ -343,7 +343,7 @@ class Ui_Annotator(object):
         self.actionExportCOCOFormat.setText(QCoreApplication.translate("Annotator", u"Export COCO Format", None))
         self.EditClasses.setText(QCoreApplication.translate("Annotator", u"Edit Classes", None))
         self.EditKeypoints.setText(QCoreApplication.translate("Annotator", u"Edit Keypoints", None))
-        self.EditSkeleton.setText(QCoreApplication.translate("Annotator", u"Edit Sekelton", None))
+        self.EditSkeleton.setText(QCoreApplication.translate("Annotator", u"Edit Skeleton", None))
         ___qtreewidgetitem = self.ConfigureDisplay.headerItem()
         ___qtreewidgetitem.setText(1, QCoreApplication.translate("Annotator", u"Keypoint Name", None));
         ___qtreewidgetitem.setText(0, QCoreApplication.translate("Annotator", u"Keypoint Number", None));

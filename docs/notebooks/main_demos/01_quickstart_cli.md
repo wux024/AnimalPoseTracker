@@ -1,83 +1,65 @@
-# Quickstart on the built-in Tri-Mouse dataset
+# Quickstart CLI
 
-The full 2D loop on a packaged dataset descriptor, from `create` to an exported artifact.
-Everything runs from a terminal; a GPU makes it a few minutes, a CPU longer.
+End-to-end single-stage `AnimalRTPose` walkthrough using the packaged `trimouse` descriptor (12 keypoints, 3 classes: `mus1`, `mus2`, `mus3`).
 
-## What you need
-
-- The package installed with the `training` extra ([installation](../../installation.md));
-- a local copy of the Tri-Mouse data. The packaged descriptor
-  (`animalposetracker/cfg/datasets/trimouse.yaml`) carries the keypoints, skeleton and class
-  names but not the images — point `--dataset-root` at your copy, or place the files under
-  `<project>/datasets/` after creation.
+`trimouse` defines the keypoint layout and split folders only. Supply the images and YOLO/COCO labels via `--dataset-root` or copy them into `datasets/` before running `train`.
 
 ## Steps
 
 ### 1. Create the project
 
 ```bash
-animalpose-cli create --dataset trimouse --dataset-root /path/to/trimouse \
-    --workspace projects --name demo --worker me \
-    --model AnimalRTPose --scale N --date demo
-cd projects/demo-me-AnimalRTPose-N-demo
+animalpose-cli create --dataset trimouse --workspace projects \
+    --name quick --worker me --model AnimalRTPose --scale N --date demo
+cd projects/quick-me-AnimalRTPose-N-demo
 ```
 
-The descriptor sets 12 keypoints and three classes (`mus1`, `mus2`, `mus3`). The project
-directory holds `project.yaml` plus `configs/{dataset,model,engine}.yaml`; the annotation
-format (COCO JSON or YOLO TXT) is detected from the dataset root.
+This creates `project.yaml`, `configs/{dataset,model,engine}.yaml`, and empty `datasets/` split folders.
 
-### 2. Check that the project sees the data
+### 2. Validate YAML files
 
 ```bash
 animalpose-cli load .
 ```
 
-`load` prints the keypoint count, the class list, the instances per split and the detected
-annotation format. A mismatch fails here, not during training.
+`load` checks `project.yaml` and `configs/{dataset,model,engine}.yaml`, reporting paths, class count, `kpt_shape`, and non-default overrides. It does not scan image or label files.
 
 ### 3. Train
 
+On CLI `train`, `AnimalRTPose` looks for a local checkpoint at `pretrained/animalrtpose-n.pt` (or an explicit `--pretrained <path>`). Pass `--no-pretrained` to train from scratch:
+
 ```bash
-animalpose-cli train --config configs/engine.yaml --epochs 50 --device 0
+animalpose-cli train --config configs/engine.yaml \
+    --epochs 50 --batch-size 8 --image-size 640 --device 0 --no-pretrained
 ```
 
-Watch `engine/train/training.jsonl` while it runs. Early stopping may end the run before
-`--epochs`; that is a normal completion. The best checkpoint lands in
-`engine/train/weights/best.pt`.
+Checkpoints are written to `engine/train/weights/{best,last}.pt`. Early stopping exits cleanly with code `0`.
 
 ### 4. Validate
 
 ```bash
-animalpose-cli val --config configs/engine.yaml --weights engine/train/weights/best.pt
+animalpose-cli val --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt
 ```
 
-`engine/val/metrics.json` holds AP, AR, PCK, AUC and EPE. The OKS sigmas come from the
-dataset descriptor, so numbers are comparable across runs on the same data.
+Results are saved to `engine/val/metrics.json`. Because `trimouse.yaml` does not define custom per-keypoint sigmas, `create` populates `configs/dataset.yaml` with uniform `1/12` `kpt_oks_sigmas` (edit them if you need custom tolerances).
 
-### 5. Predict on images or the test split
+### 5. Predict on the test split
 
 ```bash
-animalpose-cli predict --config configs/engine.yaml --split test --conf 0.25
-# or predict on an image file, folder, or glob:
-animalpose-cli predict --config configs/engine.yaml --source images/ --conf 0.25
+animalpose-cli predict --config configs/engine.yaml \
+    --weights engine/train/weights/best.pt --split test --conf 0.25
 ```
 
-`predict` loads `engine/train/weights/best.pt` and writes `engine/predict/coco.json` along with rendered drawings in `engine/predict/images/`. (Video prediction uses `pose2d` in `--analysis` projects or `infer` on an exported artifact.)
+Inspect `engine/predict/coco.json` and rendered images in `engine/predict/images/`.
 
-### 6. Export
+### 6. Export to ONNX
 
 ```bash
 animalpose-cli export --config configs/engine.yaml \
-    --weights engine/train/weights/best.pt --format onnx
+    --weights engine/train/weights/best.pt --format onnx --bits FP32 --opset 17
 ```
 
-The artifact and its sidecar (preprocessing metadata) land under `engine/export/`. The
-[export matrix walkthrough](../extra/01_export_matrix.md) goes through the other formats and
-what each one needs.
+Outputs `engine/export/best.onnx` and `engine/export/best.onnx.json`.
 
-## Where to go next
-
-- [User guide](../../main-workflows/user-guide.md) — every step above with the reasoning
-  spelled out.
-- [Tracking and filtering](04_tracking_and_filtering.md) — identities and smoothing on the
-  videos you just predicted.
+Related: [Top-down AnimalViTPose](02_topdown_vitpose.md) and [Export format matrix](../extra/01_export_matrix.md).

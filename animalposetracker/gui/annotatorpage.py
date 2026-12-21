@@ -937,13 +937,18 @@ class AnnotatorPage(QMainWindow, Ui_Annotator):
             # Duplicates used to multiply: the same connection appended again and again, and the
             # combo grew one entry per redraw.
             skeleton.append(list(value))
-        # Written atomically, like the labels.
+        # Written atomically, like the labels, and in the dataset.yaml spelling: the
+        # in-memory `classes_name` list is this page's editing view of the `names` map.
+        document = dict(self.project_config)
+        if "kpt_shape" in document:
+            document["names"] = dict(enumerate(document.get("classes_name") or []))
+            document.pop("classes_name", None)
         temporary = Path(self.config_path).with_suffix(
             Path(self.config_path).suffix + ".tmp"
         )
         with open(temporary, "w", encoding="utf-8") as stream:
             yaml.safe_dump(
-                self.project_config,
+                document,
                 stream,
                 indent=2,
                 sort_keys=False,

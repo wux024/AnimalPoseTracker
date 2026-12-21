@@ -24,10 +24,19 @@ def load(engine) -> None:
                 int(dimension) for dimension in multi_array.shape
             )
         input_type = description.input[0].type
-        if hasattr(input_type, "imageType"):
+        # A protobuf message answers hasattr() for every field it declares, so the image
+        # branch has to be chosen with HasField(); the multiArrayType export carries the
+        # input size in its shape instead.
+        engine._coreml_expects_image = bool(input_type.HasField("imageType"))
+        if engine._coreml_expects_image:
             shape = input_type.imageType
             engine._input_width = shape.width
             engine._input_height = shape.height
+        elif input_type.HasField("multiArrayType"):
+            dimensions = [int(value) for value in input_type.multiArrayType.shape]
+            if len(dimensions) >= 4:
+                engine._input_height = dimensions[-2]
+                engine._input_width = dimensions[-1]
     except ImportError:
         raise ImportError("Please install coremltools to use CoreML engine.")
 

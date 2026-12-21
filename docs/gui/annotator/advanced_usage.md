@@ -1,45 +1,36 @@
-# Annotator: classes, skeleton and multi-instance
+# Advanced usage
 
-## Class list
+## Editing classes, keypoints, and skeleton
 
-The class list is loaded from `configs/dataset.yaml` (`names`) or `project.yaml`. You can edit classes, keypoints, and skeleton edges in the sidebar (**Edit Classes** / **Save Classes**, **Edit Keypoints** / **Save Keypoints**, and **Edit Skeleton** / **Save Skeleton**, with right-click options to add or delete rows); saving writes the updated list back to the open YAML file so labels and configuration stay aligned (keypoints or skeleton edges already referenced by cached annotations cannot be deleted).
+The annotator provides **Edit Classes**, **Edit Keypoints**, and **Edit Skeleton** buttons to update project definitions directly inside the open YAML file. Changes apply immediately to the active session.
 
-A single-species project usually keeps one class and lets the instance box do the separating.
-Multiple classes are for genuinely different animals in the same recording.
+- Add new classes or keypoints at the end of the list to preserve existing numeric indices in saved labels.
+- Reordering or deleting existing entries shifts indices and invalidates previously saved annotations referencing those positions.
 
-## Skeleton editing
+## Building skeleton links
 
-The skeleton is a list of keypoint pairs in the dataset descriptor:
+After placing keypoints on a representative frame, click **BuildSkeleton** and click pairs of points to connect them. Duplicate edges are ignored, and the updated `skeleton` list is written atomically back to the open configuration file (`configs/dataset.yaml` uses the `names` mapping format).
 
-```yaml
-skeleton: [[0, 1], [0, 2], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11]]
-```
+## Adjusting display settings
 
-It defines the edges shared by every instance — use **DrawLine** to populate all configured connections on the active target, or **BuildSkeleton** to click two placed keypoints and append that edge to the open YAML file. If **DrawLine** connects the wrong joints, check the index pairs in the skeleton configuration rather than individual annotations.
+Use **Line Width** and **Radius** in the annotator panel to scale drawn skeleton lines and keypoint markers for high-resolution or small-subject footage.
 
-The keypoint **order** matters more than the names: the model learns position in the vector.
-Reordering `keypoint_names` without reordering the labels shifts every point.
+## Labeling overlapping instances
 
-## Multiple instances per frame
+In crowded frames:
 
-Every box is one instance with its own set of keypoints. Two rules keep this usable:
+1. Draw each bounding box tightly around a single animal so top-down crops include minimal background from neighboring animals.
+2. Assign keypoints sequentially per instance and double-check the selected instance row in **Label Information View** before clicking **SaveLabel**.
+3. If two animals are too heavily occluded to distinguish a limb, mark the keypoint **Occluded** (`v=1`) at its estimated location or **Invisible** (`v=0`) if completely absent from view.
 
-- **draw each box and select the active target** — creating a new box with **DrawBBox** makes that target active, and clicking any `Target <id>` entry in the **Label Information View** tree switches back to it before placing keypoints;
-- **do not share keypoints between boxes**; a landmark belongs to exactly one instance.
+## Visibility channel (`[x, y, v]`)
 
-For the one-stage family this is all the identity information there is. For the top-down family
-each box becomes one crop, so a box that contains two animals teaches the model a crop that
-contains two animals.
+Datasets with `kpt_shape: [K, 3]` store a visibility value `v` alongside each coordinate:
 
-## Visibility
+| Value | Label in GUI | Validation behavior |
+|---|---|---|
+| `0` | **Invisible** | Recorded as `[0, 0, 0]`; skipped during evaluation |
+| `1` | **Occluded** | Keeps placed `(x, y)` coordinates; included in evaluation |
+| `2` | **Visible** | Keeps placed `(x, y)` coordinates; included in evaluation |
 
-Some datasets carry a third keypoint channel (`kpt_shape: [K, 3]`). When it is present:
-
-| Dropdown choice (`v`) | Meaning |
-|---|---|
-| `Visible` (`2`) | the landmark is in the frame and clearly visible |
-| `Occluded` (`1`) | the animal is present, but the landmark is hidden |
-| `Invisible` (`0`) | the landmark is absent or outside the frame (records `[0, 0, 0]`) |
-
-Validation skips absent points rather than scoring them as misses, which is why marking an
-occluded point beats guessing one.
+Only `v=0` (**Invisible**) is excluded from scoring. Use **Invisible** for landmarks that are truly absent or out of frame, and **Occluded** only when you can reasonably estimate where the hidden joint is located.

@@ -1,18 +1,14 @@
 # Contributing to AnimalPoseTracker
 
-Bug reports, dataset descriptors, model profiles, documentation fixes, and code changes are all
-welcome. This page covers how to prepare a change so it is ready to merge.
+Bug reports, dataset descriptors, model profiles, documentation fixes, and code contributions are welcome.
 
 ## Ways to contribute
 
-- **Report a bug** — include the command, the configuration, and the traceback. Without the
-  configuration, issues are usually not reproducible.
-- **Add a dataset descriptor** — add a YAML file under `animalposetracker/cfg/datasets/` describing
-  keypoints, skeleton, OKS sigmas, and split folders. These are lightweight to add and immediately
-  useful.
-- **Add a model profile** — add a backbone or head that builds from the existing registry.
-- **Fix documentation** — inaccurate documentation is worse than missing documentation.
-- **Send code** — implement a new tracker, export format, metric, or pipeline stage.
+- **Report a bug**: include the command, the relevant configuration files, and the full traceback so the issue can be reproduced.
+- **Add a dataset descriptor**: add a YAML file under `animalposetracker/cfg/datasets/` defining keypoints, skeleton, OKS sigmas, and split directories.
+- **Add a model profile**: add a backbone or head module registered in `animalposetracker/engine/nn/registry.py`.
+- **Improve documentation**: keep CLI flags, config keys, and output paths synchronized with the code.
+- **Submit code**: implement a tracker, export target, metric, or analysis stage.
 
 ## Development setup
 
@@ -24,56 +20,52 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[training,gui]"
 ```
 
-For export or 3D work, add the extra you need (`.[export]`, `.[export-openvino]`,
-`.[pose3d-numba]`, …). The list is in [Installing AnimalPoseTracker](docs/installation.md).
+For export, inference, visualization, or 3D acceleration, install the matching extra (such as `.[export]`, `.[export-openvino]`, or `.[pose3d-numba]`). See the full extras table in [Installing AnimalPoseTracker](docs/installation.md).
 
 ## Running tests
 
+Install `pytest` if it is not already in your environment, then run:
+
 ```bash
+pip install pytest
 python -m pytest -q
 ```
 
-The suite is organized by package; see the test table in the
-[developer guide](docs/development/index.md). Every change should include or update the test file
-that covers it — for a CLI change, `tests/test_cli.py`; for a 3D change, the matching
-`tests/test_pose3d_*.py`.
+The test suite is organized by package (see the table in the [developer guide](docs/development/index.md)). Add or update the corresponding test module alongside your change (for example, `tests/test_cli.py` for CLI changes or `tests/test_pose3d_*.py` for 3D changes).
 
 ## Documentation
 
-The book lives in `docs/` and is built with Jupyter Book:
+The site source files are under `docs/` (with `README.md` as the landing page) and are built with Jupyter Book:
 
 ```bash
+pip install -r requirements-docs.txt
 jupyter-book build .
 ```
 
 `_config.yml` sets `only_build_toc_files: true`:
 
-- a page must be listed in `_toc.yml` to be built;
-- a `_toc.yml` entry pointing at a missing file fails the build.
+- A page must be listed in `_toc.yml` to be built.
+- A `_toc.yml` entry pointing to a missing file fails the build.
 
-So add the page first, then the entry. Links are relative to the page's own directory — after
-moving a file, update the links that pointed at it.
+Create the Markdown file before adding its entry to `_toc.yml`. Relative links resolve from the directory containing the source file, so update incoming links after moving a page.
 
 ## Pull requests
 
 1. Branch from `main`.
-2. Keep the change to one subject; a bug fix and a refactor in one PR are hard to review.
-3. Add or update tests, and run the suite.
-4. If behavior changes, update the page that documents it — documentation is part of the change,
-   not a follow-up.
-5. Describe what you ran: the command, the dataset, and the result.
+2. Keep each pull request focused on a single topic.
+3. Add or update tests and run the relevant test modules.
+4. Update the affected documentation in the same pull request when behavior changes.
+5. State the command, dataset, and result you verified.
 
 ## Reporting issues
 
 Include:
 
-- the `animalpose-cli` command or the GUI action;
-- the project's `configs/engine.yaml` and `configs/analysis.yaml` (redact paths if needed);
-- the traceback, or the console output around the failure;
-- the environment: `python -c "import torch; print(torch.__version__, torch.cuda.is_available())"`.
+- The `animalpose-cli` command or GUI action.
+- `configs/engine.yaml` and (if present) `configs/analysis.yaml` with local paths redacted if needed.
+- The traceback or console output around the failure.
+- Your PyTorch environment: `python -c "import torch; print(torch.__version__, torch.cuda.is_available())"`.
 
 ## Code style
 
-The repository follows the conventions already in the files: type annotations on public
-functions, docstrings that say what a function returns, and comments that explain a decision
-rather than restating the line. There is no formatter configured; match the surrounding code.
+Follow the conventions in the repository: English comments, docstrings, and messages; type annotations on public functions; concise docstrings describing return values; and comments explaining non-obvious design constraints. Match surrounding formatting (no auto-formatter is enforced).

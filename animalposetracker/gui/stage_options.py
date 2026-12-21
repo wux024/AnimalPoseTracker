@@ -119,7 +119,7 @@ class StageOptionsDialog(QDialog):
             if name == "clips":
                 flags.extend(["--clips", *text.split()])
             elif name == "which":
-                continue  # 交给调用方按选择拼命令
+                continue  # Handled by the caller when assembling the render subcommand
             else:
                 flags.extend([f"--{name}", text])
         return flags

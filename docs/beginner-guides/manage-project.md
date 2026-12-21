@@ -1,53 +1,40 @@
 # Managing a project
 
-The **Manage Configure** and **Extract and Label Frames** tabs cover everything between creating a project and training on it: the
-files, the frames, the splits, and the configuration.
+## Project configuration files
 
-## Project files
+Every project directory holds:
 
-| File | What it holds |
-|---|---|
-| `project.yaml` | identity: name, worker, model, scale, date, flags (`analysis`, `public_dataset`) |
-| `configs/dataset.yaml` | keypoints, classes, skeleton, OKS sigmas, split folders |
-| `configs/model.yaml` | backbone, head, scale, preprocessing |
-| `configs/engine.yaml` | engine parameters (`common`, `train`, `metrics`, `export`) |
-| `configs/analysis.yaml` | offline analysis parameters (`pose2d`, `calibrate`, `pose3d`, `filter_*`, `angles`, `render`, `pipeline`; analysis projects only) |
-| `configs/cameras.yaml` | multi-camera calibration, analysis projects only |
+- `project.yaml`: name, worker, model family, scale, date, `sources`, `analysis`, and `public_dataset`.
+- `configs/dataset.yaml`: `names`, `kpt_shape`, `keypoint_names`, `skeleton`, `flip_idx`, `kpt_oks_sigmas`, `path`, and split folders.
+- `configs/model.yaml`: model graph, scaling parameters, and preprocessing defaults.
+- `configs/engine.yaml`: `common.device`, `train`, `metrics`, and `export`.
+- `configs/analysis.yaml` (analysis projects): `common.filtered_2d`, `common.filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, and `pipeline`.
+- `configs/cameras.yaml` (analysis projects): camera calibration written by `calibrate`.
 
-On **Manage Configure**, browse and load any of the project YAML files to inspect or edit values in the tree, then click **Save**; editing a file outside the window works as well when reloaded.
+On the **Manage Configure** tab, browse and open any of these YAML files (`project`, `dataset`, `model`, `engine`, `analysis`, or `cameras`) to edit values in the tree view, then click **Save**. Saving `engine.yaml` or `analysis.yaml` updates only that file and reloads the merged in-memory runtime view.
 
-## Sources and frame extraction
+## Extracting frames (analysis projects)
 
-In an analysis project, **Extract and Label Frames** extracts keyframes from videos or image folders added under `sources/`:
+On **Extract and Label Frames**, select videos from `sources/videos/` and choose an extraction method:
 
-- **auto** — pick an algorithm (`kmeans`, `uniform`, or `None`), a cluster step, and a sample interval: `kmeans` clusters frames by appearance and keeps one
-  representative per cluster so a long static recording does not flood the dataset with
-  near-duplicates; `uniform` samples evenly spaced frames instead; **all** extracts frames across the selected interval without clustering.
-- **manual** — prompts you to open `Start Label Frames` to curate frames directly.
+- **auto**: samples representative frames using `adaptive_kmeans`, `hierarchical`, `dbscan`, `kmeans`, or `uniform`.
+- **manual**: lets you pick specific frames interactively.
+- **all**: exports every frame from the selected videos.
 
-The extraction backend (`animalposetracker.utils.extract_frame.KeyframeExtractor`) also offers `adaptive_kmeans`, `hierarchical`, and `dbscan`
-when called from Python.
+Click **Start Extract** to write images into `sources/extracted/`.
 
-Extracted frames land in `sources/extracted/` with the source name in the filename, so each frame
-can be traced back to the video it came from.
+## Building dataset splits
 
-## Dataset splits
+After labeling frames in `animalpose-annotator`:
 
-Once frames in `sources/extracted/` are labeled, **Start Create Datasets** converts the annotations (`Save YOLO Format` is always enabled; check `Save COCO Format` to generate COCO JSONs as well), prompts for `train` / `val` / `test` split ratios (default `0.8` / `0.1` / `0.1`), and populates `datasets/images/{train,val,test}`, `datasets/labels/{train,val,test}`, and optional `datasets/annotations/{train,val,test}.json`. **Check Datasets** verifies that every split image has a non-empty label file.
+1. Set the train / val / test split ratios (default `0.8 / 0.1 / 0.1`).
+2. **Save YOLO Format** is enabled by default; optionally check **Save COCO Format** to also write `datasets/annotations/{train,val,test}.json`.
+3. Click **Start Create Datasets** to populate `datasets/images/<split>/`, `datasets/labels/<split>/`, and (if enabled) `datasets/annotations/`.
+4. Click **Check Datasets** to verify YOLO `.txt` label files against split images.
 
-| Split | Used for |
-|---|---|
-| `train` | training epochs |
-| `val` | per-epoch validation metric and early stopping |
-| `test` | final evaluation, and `predict --split test` |
+Handling of images without labels differs by model family:
 
-A frame without a label is skipped during training rather than treated as background. If image and label counts
-disagree, fix the labels before starting a run.
+- **AnimalRTPose** (one-stage): keeps unlabeled images as negative/background samples with empty targets.
+- **AnimalViTPose** (top-down): skips images with no bounding boxes during training.
 
-## Editing configuration
-
-Each workflow tab (**Training Configure**, **Evaluate Model**, **Inference Source**, **Export Model**) exposes its registered parameters directly in an editable tree (click **Edit … parameters**, adjust values, and click **Save … Parameters**). Anything marked advanced or hidden can also be edited directly in `configs/engine.yaml` or `configs/analysis.yaml`.
-
-The full key list, with types and defaults, is the
-[configuration reference](../pytorch/pytorch_config.md) — generated from the schema, so it
-cannot drift from what the code accepts.
+For a complete list of configuration keys, see [Configuration reference](../pytorch/pytorch_config.md).

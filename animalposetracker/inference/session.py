@@ -37,6 +37,7 @@ FORMAT_TO_ENGINE = {
     "engine": "tensorrt",
     "coreml": "coreml",
     "openvino": "openvino",
+    "om": "cann",
 }
 
 
@@ -424,6 +425,7 @@ def build_inference_session(
             "kpt_shape is unknown: pass a config yaml with kpt_shape (or a project yaml with "
             "keypoint_names), or use an artifact exported with sidecar metadata"
         )
+    has_explicit_size = bool(metadata.get("input_size")) or int(imgsz) != 640
     input_size = tuple(map(int, metadata.get("input_size") or (imgsz, imgsz)))
 
     device = resolve_device(ENGINE_NAMES[engine_key], device)
@@ -438,6 +440,7 @@ def build_inference_session(
         conf=conf,
         iou=iou,
         output_names=tuple(metadata.get("outputs") or ()),
+        input_size_explicit=has_explicit_size,
     )
     engine_instance.model_init()
 

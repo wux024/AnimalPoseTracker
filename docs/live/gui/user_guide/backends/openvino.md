@@ -1,32 +1,25 @@
-# OpenVINO engine
+# OpenVINO backend
 
-Runs `.xml + .bin` artifacts through the OpenVINO runtime.
+- **Artifact**: OpenVINO IR `.xml` (with matching `.bin` in the same folder) or `.onnx`
+- **Install**: `pip install -e ".[export-openvino]"` (installs `openvino>=2024.0.0`)
 
-## Artifact
+## Usage
 
-| Property | Value |
-|---|---|
-| Format | `.xml + .bin` |
-| Install | `pip install openvino>=2024.0.0` |
-| Devices | Intel CPU, GPU, NPU |
-
-## When to use it
-
-Pick this engine when the deployment machine is Intel hardware (CPU, integrated/discrete GPU, or NPU) and the
-artifact was exported for OpenVINO. The engine is implied by the artifact's extension;
-`--engine openvino` overrides the choice when a format has several runtimes.
-
-## Limits
-
-- the IR pair (`.xml` + `.bin`) is written by the OpenVINO exporter
-- the device name selects `Intel CPU`, `Intel GPU`, or `Intel NPU`
-- FP16 is common on GPU/NPU; INT8 requires a calibrated artifact
-
-## Checks
+`animalpose-cli export --format openvino` produces a directory named `<stem>_openvino_model/`. Pass the `.xml` file inside that directory (not the directory itself):
 
 ```bash
-animalpose-cli infer --config infer.yaml
+animalpose-cli infer --poser-weights engine/export/best_openvino_model/best.xml \
+    --source video.mp4 --device "Intel CPU"
 ```
 
-The first frames report the engine and device in use; a mismatch between the artifact
-and the runtime fails there rather than mid-stream.
+OpenVINO can also load an `.onnx` file directly:
+
+```bash
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --engine openvino --source video.mp4 --device "Intel GPU"
+```
+
+## Behavior and limits
+
+- **Platform mapping**: `ENGINEtoDEVICE["OpenVINO"]` defines Intel device keys (`Intel CPU`, `Intel GPU`, `Intel NPU`). Omitting `--device` on AMD or ARM hosts raises a device error.
+- **Precision**: compiled precision (`FP32`, `FP16`, `INT8`) is fixed inside the exported IR; `--bits` is ignored at inference time.

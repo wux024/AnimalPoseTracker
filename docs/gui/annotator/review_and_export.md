@@ -1,47 +1,41 @@
-# Reviewing and exporting labels
+# Review and export
 
-## The review loop
+## Iterative refinement
 
-Label a few frames, train briefly, predict on the same frames, and inspect the difference. The
-frames where the skeleton is visibly off are worth relabeling — that loop raises
-accuracy faster than labeling more easy frames.
+After training an initial model (even on 20 to 40 diverse frames), run `predict` or `pose2d` on unseen footage and review rendered overlays. Prioritize correcting frames with large localization errors, swapped limbs, or missed instances before labeling additional easy frames.
 
-The practical order:
+## Reviewing and fixing labels
 
-1. label 20–40 frames across the behaviors you care about;
-2. train 50 epochs and run `val`;
-3. predict on the labeled frames and inspect the rendered drawings;
-4. relabel the frames where the prediction disagrees with the animal;
-5. retrain with `--pretrained engine/train/weights/best.pt` and `--freeze N` to freeze the early layers.
+1. Open the image folder in `animalpose-annotator` and navigate to problematic frames.
+2. Select an incorrect instance in **Label Information View** and right-click **Delete** (or use **DeleteLabel**) to remove it.
+3. Redraw boxes or adjust keypoints, then click **SaveLabel** to overwrite `<stem>.json` atomically.
+4. Keep the validation and test splits unchanged when comparing models across refinement rounds.
 
-## Correcting labels
+## Exporting labels
 
-Open the same image in the annotator. In **Label Information View**, right-click an individual keypoint, skeleton connection, or target and choose **Delete**, then place the corrected keypoint with **DrawPoint** (or redraw the target with **DrawBBox**) and click **SaveLabel**. Saving overwrites that
-image's `<stem>.json` annotation list, so there is no undo history across saves.
+From `animalpose-annotator`:
 
-When a box is wrong rather than a single keypoint, delete the target and draw it again: a misaligned box leaves keypoints outside the crop boundary that top-down training uses.
+- **Export → Export YOLO Format**: writes per-image `yolo_format/<stem>.txt` files.
+- **Export → Export COCO Format**: writes `coco_format/coco_format.json`.
 
-## YOLO export
+To build train/val/test splits directly inside a project's `datasets/` directory, open `animalposetracker` and click **Start Create Datasets** (default split ratio `0.8 / 0.1 / 0.1`, writing `datasets/labels/<split>/` and optionally `datasets/annotations/{train,val,test}.json`).
 
-**Export → Export YOLO Format** converts the saved `<stem>.json` files in the current folder into `yolo_format/<stem>.txt` — one line per instance, 0-based class ID followed by the
-normalized `[cx, cy, w, h]` box and keypoint coordinates (boxless annotations are skipped). In `animalposetracker`, **Start Create Datasets** runs this conversion automatically (when `Save YOLO Format` is active) and splits the files into `datasets/labels/<split>/`.
+## Fine-tuning after adding labels
 
-## COCO export
+Retrain from the previous checkpoint into a separate run directory so prior metrics remain intact:
 
-**Export → Export COCO Format** merges all `<stem>.json` files in the current folder into `coco_format/coco_format.json` (with **Start Create Datasets** in `animalposetracker` writing per-split files under `datasets/annotations/{train,val,test}.json` when `Save COCO Format` is checked). Instances are written with pixel coordinates and 1-based category IDs. Each image's `file_name` is the bare
-filename, which the trainer joins onto the split's image folder; a relative subpath is
-resolved against the dataset root instead.
+```bash
+animalpose-cli train --config configs/engine.yaml \
+    --pretrained engine/train/weights/best.pt --freeze 10 \
+    --epochs 60 --output-dir engine/train_round2
+```
 
-Both formats are read directly by the trainer.
+For `AnimalViTPose` (2 graph layers), use `--freeze 1` instead of `--freeze 10`.
 
 ## Consistency checks
 
-Before a long run, check the three things that break training:
-
-| Check | How |
-|---|---|
-| keypoint count | `animalpose-cli load .` checks `kpt_shape` against the labels |
-| split pairing | **Check Datasets** on the **Extract and Label Frames** tab verifies every split image has a non-empty label file, and `animalpose-cli load .` reports counts per split |
-| class IDs | a label referencing a class outside the descriptor fails at `load` |
-
-The window and the CLI read the same files, so a problem found in one is visible in the other.
+| Check | Command or button | What it verifies |
+|---|---|---|
+| YAML config check | `animalpose-cli load .` | Validates `project.yaml` and `configs/{dataset,model,engine}.yaml`; prints paths, class count, `kpt_shape`, and non-default overrides (does not scan images or label files) |
+| YOLO split pairing | **Check Datasets** (in `animalposetracker`) | Verifies YOLO `.txt` label files under `datasets/labels/{train,val,test}/` against split images (does not validate COCO-only datasets) |
+| Visual overlay check | `animalpose-cli predict --split val` | Draws model predictions onto validation images in `engine/predict/images/` |

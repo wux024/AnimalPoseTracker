@@ -1,89 +1,55 @@
 # Pretrained weights and public benchmark datasets
 
-This page is about what ships as weights and what ships as data descriptors. It is **not** a
-model zoo: there is no hosted collection of task-specific models, and no SuperAnimal-style
-generalist checkpoint.
-
-## What this page is
-
-Two things are packaged:
-
-1. **Pretrained checkpoints** for the model profiles, downloaded on first use into the project's
-   `pretrained/` directory;
-2. **Dataset descriptors** for public benchmarks, which supply keypoints, skeleton, OKS sigmas
-   and split folders — not the images.
+AnimalPoseTracker packages two resources: pretrained initialization checkpoints (fetched into `<project>/pretrained/`) and 27 public benchmark dataset descriptors (schema YAMLs without images). It does not host datasets or a collection of species-specific trained checkpoints.
 
 ## Pretrained checkpoints
 
-`animalposetracker/cfg/models/animalrtpose.yaml` carries one URL per scale:
+- **`animalposetracker/cfg/models/animalrtpose.yaml`**: `pretrained_urls` lists one full pose checkpoint URL per scale (`n`, `s`, `m`, `l`, `x`). Expected local filename: `pretrained/animalrtpose-<scale>.pt`.
+- **`animalposetracker/cfg/models/animalvitpose.yaml`**: `model_variants` lists MAE ViT backbone initialization URLs for `small`, `base`, `large`, and `huge`. Expected local filename: `pretrained/mae_pretrain_vit_<variant>_20230913.pth`.
 
-| Scale | Weights |
-|---|---|
-| N / S / M / L / X | full pose-model checkpoints, one per scale |
+### Download behavior
 
-`animalposetracker/cfg/models/animalvitpose.yaml` carries the MAE backbone initialization for
-each variant (Small / Base / Large / Huge), which is pretraining for the backbone, not a pose
-model — the head is trained on your data.
+Nothing is downloaded during `pip install` or `animalpose-cli create`:
 
-### Download timing
-
-Nothing downloads at install time. A checkpoint is fetched the first time a run needs it, into
-`<project>/pretrained/`, and reused after that. An offline machine can pre-place the files there
-with the expected names, or point `--pretrained` at a local file instead.
+- **AnimalViTPose**: both CLI `train` and GUI/`project.train()` automatically download the MAE backbone checkpoint into `<project>/pretrained/` on first use.
+- **AnimalRTPose**: GUI and `project.train()` automatically download `animalrtpose-<scale>.pt` into `<project>/pretrained/` on first use. On CLI `train`, place the checkpoint at `<project>/pretrained/animalrtpose-<scale>.pt`, pass `--pretrained /path/to/checkpoint.pt`, or pass `--no-pretrained` to train from scratch.
 
 ## Public benchmark descriptors
 
-`animalposetracker/cfg/datasets/` holds 27 YAML files, all registered by name — `create
---dataset <name>` resolves any of them. Every descriptor opens with the dataset's source and
-download link, and its license where explicit.
+`animalposetracker/cfg/datasets/` contains 27 registered YAML descriptors resolved by `create --dataset <name>`. Each descriptor begins with the dataset source URL and license note where available.
 
-| Kind | Examples |
+| Category | Examples |
 |---|---|
-| Animal pose benchmarks | `animalpose`, `ap10k`, `apt36k`, `atrw`, `horse10` |
-| Single-species sets | `trimouse`, `topviewmouse`, `fish`, `fly`, `locust` |
+| Multi-species benchmarks | `animalpose`, `ap10k`, `apt36k`, `atrw`, `horse10` |
+| Single-species datasets | `trimouse`, `topviewmouse`, `fish`, `fly`, `locust` |
 | Human pose | `coco-pose`, `lsp` |
 
-Each descriptor carries the data's shape, not the data: nothing is downloaded, the split
-folders point at wherever your copy lives.
+Descriptors contain keypoint layouts, skeletons, OKS sigmas (where published), and split folder names. They do not include images or annotations.
 
-### Training on a benchmark
+### Training on a benchmark descriptor
 
 ```bash
 animalpose-cli create --dataset ap10k --workspace projects --name ap10k --worker me \
     --model AnimalRTPose --scale S --date run1
-animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml
+# Place AP10K images and annotations in datasets/ (or update path: in configs/dataset.yaml)
+animalpose-cli train --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml \
+    --no-pretrained
 animalpose-cli val --config projects/ap10k-me-AnimalRTPose-S-run1/configs/engine.yaml \
     --weights projects/ap10k-me-AnimalRTPose-S-run1/engine/train/weights/best.pt
 ```
 
-The metric is comparable with the README's table only if the split and the OKS sigmas match;
-both come from the descriptor, so use the same one.
+To fine-tune from a local checkpoint instead of training from scratch, pass `--pretrained pretrained/best.pt --freeze 10` for `AnimalRTPose` (or `--freeze 1` for `AnimalViTPose`). See [Fine-tuning](recipes/fine_tuning.md).
 
-## Fine-tuning
+## Scope limits
 
-Starting from a checkpoint rather than from scratch is one flag:
+- No task-specific or species-specific model zoo is hosted by this repository.
+- No multi-species generalist checkpoint is bundled.
+- No dataset files are mirrored; download datasets from their original hosts.
 
-```bash
-animalpose-cli train --config configs/engine.yaml \
-    --pretrained pretrained/best.pt --freeze 10 --epochs 60
-```
+## Common issues
 
-`--freeze 10` freezes the first ten graph layers for the run, keeping early backbone features fixed while adapting the remaining layers and head
-to a new keypoint layout. The full recipe is in [Fine-tuning](recipes/fine_tuning.md).
-
-## What is not here
-
-- **No task-specific model collection.** The checkpoints are the published model families; a
-  model trained on your species is yours to keep and share.
-- **No generalist multi-species checkpoint.** The descriptors let you train on a benchmark, but
-  each project is one dataset with one keypoint set.
-- **No dataset hosting.** Descriptors carry URLs where the license allows; the files stay with
-  their original hosts.
-
-## Failure modes
-
-| Symptom | Cause |
+| Symptom | Cause and fix |
 |---|---|
-| `create` cannot resolve a dataset name | the name is not one of the packaged descriptors — pass a path to your own YAML, or drop `--dataset` and give `--keypoints`/`--classes` |
-| download stalls on the first run | the descriptor's host is unreachable; pre-place the file in `pretrained/` |
-| AP several points below the table | different split, or missing `kpt_oks_sigmas` |
+| `create` cannot resolve a dataset name | Not one of the 27 packaged descriptors; pass a YAML path or inline `--keypoints`/`--classes` |
+| Download stalls during training | Checkpoint host unreachable; download manually into `<project>/pretrained/` or pass `--no-pretrained` |
+| AP far below published tables | Different split, resolution, `oks_area_mode`, or missing `kpt_oks_sigmas` |

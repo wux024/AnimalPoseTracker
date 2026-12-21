@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Union
+from typing import Optional, List, Dict, Any, Union, Mapping
 import os
 import yaml
 
@@ -165,6 +165,52 @@ class ProjectConfigurationMixin:
         except IOError as e:
             raise RuntimeError(f"Failed to save {config_type} config: {e}")
 
+    # Documents the GUI Manage Configure page can open as raw files. engine.yaml and
+    # analysis.yaml are the two halves of the runtime configuration; cameras.yaml is the
+    # calibration template. They are edited as documents, not as one config object.
+    _DOCUMENT_FILES = {
+        "project": "project.yaml",
+        "dataset": "configs/dataset.yaml",
+        "model": "configs/model.yaml",
+        "engine": "configs/engine.yaml",
+        "analysis": "configs/analysis.yaml",
+        "cameras": "configs/cameras.yaml",
+    }
+
+    def config_document_path(self, config_type: str):
+        """The YAML file a configuration type lives in."""
+        relative = self._DOCUMENT_FILES.get(str(config_type).lower())
+        if relative is None:
+            raise ValueError(
+                f"Unknown configuration type {config_type!r}; expected one of "
+                f"{', '.join(sorted(self._DOCUMENT_FILES))}"
+            )
+        return self._project_path / relative
+
+    def read_config_document(self, config_type: str) -> Dict[str, Any]:
+        """Read one configuration file as a plain mapping, without touching the caches."""
+        path = self.config_document_path(config_type)
+        if not path.is_file():
+            raise FileNotFoundError(f"Config file not found: {path}")
+        with open(path, "r", encoding="utf-8") as stream:
+            document = yaml.safe_load(stream) or {}
+        if not isinstance(document, dict):
+            raise ValueError(f"{path} does not hold a YAML mapping")
+        return document
+
+    def write_config_document(self, config_type: str, document: Mapping[str, Any]) -> Path:
+        """Write one configuration file and refresh the in-memory configuration."""
+        path = self.config_document_path(config_type)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as stream:
+            yaml.safe_dump(dict(document), stream, indent=2, sort_keys=False,
+                           default_flow_style=False)
+        if str(config_type).lower() in ("engine", "analysis"):
+            # The runtime tree is the merge of both files; reloading keeps the GUI and
+            # the next command on the same view of it.
+            self.load_config_file()
+        return path
+
     def _save_runtime_config(self) -> None:
         """Write the two configuration files the scopes belong to.
 
@@ -259,6 +305,7 @@ class ProjectConfigurationMixin:
             "common": default_subtree("common"),
             # Already flattened onto the chosen model: the project never carries a `models` menu.
             "train": default_subtree("train", self.project_config.get("model_type")),
+            "metrics": default_subtree("metrics"),
             "export": default_subtree("export"),
         }
         # The analysis scopes only exist in an analysis project; a model-only one must not

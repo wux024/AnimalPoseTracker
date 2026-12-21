@@ -5,8 +5,8 @@ rewrites each one as ``configs/engine.yaml`` (common / train / metrics / export)
 ``configs/analysis.yaml`` (the analysis scopes), keeping every value it recognises and
 printing the ones it does not, so they can be checked by hand.
 
-    python tools/migrate_legacy_configs.py --root /root/wux024/projects --dry-run
-    python tools/migrate_legacy_configs.py --root /root/wux024/projects
+    python tools/migrate_legacy_configs.py --root /path/to/projects --dry-run
+    python tools/migrate_legacy_configs.py --root /path/to/projects
 
 The old file is left in place as ``runtime.yaml.bak`` (numbered if that name is taken).
 Running the script twice does nothing the second time: a project that already has

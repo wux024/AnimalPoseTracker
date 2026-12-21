@@ -1,24 +1,17 @@
 # Batch and multi-camera runs
 
-## One run, every camera
+Most commands accept directories or multiple recordings directly without writing shell loops:
 
-- `pose2d` walks `sources/videos/` recursively and writes one table per file
-- the filename carries clip and camera (`analysis/pose2d/unfiltered/<clip>_<cam>.csv`), and `pose3d`
-  groups the tables by clip automatically
-- `--clips hand_0 hand_1` narrows a run to the named recordings
-- `--render-2d` adds a drawn video per clip under `analysis/pose2d/videos/`
-- in Python, `reconstruct_project(..., views={camera: path})` overrides individual camera tables
+- **Image directories and splits (`predict`)**: pass `--source path/to/images/` or `--split test`. Outputs are saved to `engine/predict/coco.json` and `engine/predict/images/`.
+- **Project videos (`pose2d`)**: processes every video in `sources/videos/` (or a subset via `--clips clip_a clip_b`) using `--video-batch N` frames per forward pass. Adding `--render-2d` writes one overlay video per camera video under `analysis/pose2d/videos/` (whereas standalone `render-2d` writes under `analysis/pose2d/<state>/videos/`).
+- **Multi-camera 3D (`pose3d`)**: groups camera tables in `analysis/pose2d/<state>/` by clip stem automatically. In Python, call:
 
-## Throughput
+```python
+from animalposetracker.analysis.pose3d import reconstruct_project
 
-- `--video-batch N` predicts N frames per forward pass (default 8; `1` disables it)
-- decoding runs on a reader thread, so the next frames are ready while the GPU works;
-  raising N helps until GPU or host memory saturates
-- the flag is also a project setting (`pose2d.video_batch`), persisted in `configs/analysis.yaml`
+report = reconstruct_project("projects/rig-me-AnimalRTPose-N-demo")
+```
 
-## Where the paths come from
+- **Full offline chain (`pipeline`)**: runs `pose2d`, optional `filter-2d`, `pose3d`, optional `filter-3d`, optional `angles`, and (unless `--no-vis` is set) `render-2d`, `render-3d`, and `render-combined` in order.
 
-- `pose2d` deliberately takes no `--source`: the project owns its videos under `sources/videos/`
-- `predict` accepts loose paths (`--source`), a directory, a glob, or a dataset split (`--split`) — for images
-- exported artifacts (ONNX and friends) belong to neither: they run in the inference
-  runtime (`animalpose-cli infer` / `animalpose-inferencer`), which needs no PyTorch
+For streaming inference across exported models (`.onnx`, `.engine`, `.mlpackage`, etc.), run `animalpose-cli infer` once per source or video file.

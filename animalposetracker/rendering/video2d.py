@@ -43,10 +43,19 @@ def load_skeleton(project_dir: Path | str) -> List[Tuple[int, int]]:
 
 
 def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, int]] = (),
-              max_width: int = 0) -> Path:
+              max_width: int = 0, *,
+              show_boxes: bool = True, show_labels: bool = False,
+              show_confidence: bool = False, show_keypoints: bool = True,
+              show_skeletons: bool = True, line_width: int = 2,
+              point_radius: int = 4, keypoint_confidence: float = 0.0) -> Path:
     """Draw the 2D keypoints back onto the video they were measured from.
 
     Read a pose2d table, replay its source video, draw. Anipose's ``label_2d`` does the same.
+
+    The keyword options are the same switches the live inferencer draws with
+    (``show_boxes`` / ``show_labels`` / ``show_confidence`` / ``show_keypoints`` /
+    ``show_skeletons`` / ``line_width`` / ``point_radius``); a keypoint below
+    ``keypoint_confidence`` is left undrawn like a rejected one.
     """
     import cv2
 
@@ -111,21 +120,36 @@ def render_2d(table_path: Path, output_dir: Path, skeleton: Sequence[Tuple[int, 
                 points = []
                 for point in keypoints:
                     x, y = float(point[0]) * scale_x, float(point[1]) * scale_y
+                    confidence = float(point[2]) if len(point) > 2 else 1.0
                     # A rejected keypoint has no pixel; park it off-canvas so the skeleton
                     # keeps its indices and the edge is simply drawn out of frame.
-                    if np.isfinite(x) and np.isfinite(y):
+                    if (
+                        np.isfinite(x) and np.isfinite(y)
+                        and not (keypoint_confidence and confidence < keypoint_confidence)
+                    ):
                         points.append((int(round(x)), int(round(y))))
                     else:
                         points.append((-1, -1))
+                label = None
+                if show_confidence:
+                    score = prediction.get("score")
+                    if score is not None:
+                        label = f"{float(score):.2f}"
+                elif show_labels:
+                    label = prediction.get("class_name")
                 draw_instance(
                     frame,
                     box_pixels,
-                    None,
+                    label,
                     points,
                     skeleton,
                     style=PREDICTION_STYLE,
-                    show_box=bool(box),
-                    show_label=False,
+                    show_box=bool(box) and bool(show_boxes),
+                    show_label=bool(label),
+                    show_keypoints=bool(show_keypoints),
+                    show_skeleton=bool(show_skeletons),
+                    line_width=int(line_width),
+                    point_radius=int(point_radius),
                 )
         writer.write(frame)
         frame_index += 1

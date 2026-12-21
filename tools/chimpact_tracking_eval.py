@@ -15,11 +15,11 @@ so the numbers are optimistic. ``tracking_metrics.json`` records that.
 
 Usage:
     python tools/chimpact_tracking_eval.py \
-        --weights results/onnx/l/best.onnx \
+        --weights engine/export/best.onnx \
         --config projects/<project>/configs/dataset.yaml \
-        --labels /root/wux024/datasets/ChimpACT_release_v1/labels \
-        --videos /root/wux024/datasets/ChimpACT_release_v1/videos_full \
-        --tracker bytetrack --output results/tracking_eval/bytetrack
+        --labels /path/to/ChimpACT/labels \
+        --videos /path/to/ChimpACT/videos_full \
+        --tracker bytetrack --output engine/tracking_eval/bytetrack
 """
 
 from __future__ import annotations
@@ -371,8 +371,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     parser.add_argument("--weights", help="exported ONNX artifact of the pose model")
     parser.add_argument("--config", help="dataset.yaml (names / kpt_shape / skeleton)")
-    parser.add_argument("--labels", default="/root/wux024/datasets/ChimpACT_release_v1/labels")
-    parser.add_argument("--videos", default="/root/wux024/datasets/ChimpACT_release_v1/videos_full")
+    parser.add_argument("--labels", help="directory of the ChimpACT label JSON files")
+    parser.add_argument("--videos", help="directory of the ChimpACT videos")
     parser.add_argument("--tracker", default="bytetrack")
     parser.add_argument("--iou", type=float, default=0.5)
     parser.add_argument("--device", default="NVIDIA GPU")
@@ -384,8 +384,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.self_check:
         return _self_check()
-    if not args.weights or not args.config or not args.output:
-        parser.error("--weights, --config and --output are required unless --self-check is used")
+    if not args.weights or not args.config or not args.output or not args.labels or not args.videos:
+        parser.error(
+            "--weights, --config, --labels, --videos and --output are required "
+            "unless --self-check is used"
+        )
 
     labels_dir = Path(args.labels).expanduser()
     videos_dir = Path(args.videos).expanduser()

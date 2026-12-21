@@ -1,73 +1,36 @@
-# Technical and hardware considerations
+# Hardware and environment tips
 
-A quick summary of what each stage asks of the machine, and where the bottleneck moves as the
-project grows.
+Practical guidance for choosing compute resources, avoiding memory issues, and profiling runs.
 
-## Quick summary
+## Sizing for training vs. inference
 
-| Stage | Bottleneck | Practical minimum |
-|---|---|---|
-| labeling | human time | any machine with a display |
-| training | GPU compute and video memory | one CUDA GPU, 8 GB+ |
-| validation | GPU compute | the training device |
-| prediction on a split | GPU compute | the training device |
-| live inference | the slowest engine in the chain | CPU is enough for one stream |
+- **Training**: GPU throughput dominates wall-clock time. A CUDA GPU with 8+ GB VRAM handles `AnimalRTPose-N`/`S` comfortably at `640 x 640`; larger scales and `AnimalViTPose-L`/`H` benefit from 16 to 24+ GB VRAM or `--amp`.
+- **Inference**: exported artifacts run efficiently across CPUs, integrated GPUs, NPUs, discrete GPUs, and edge devices depending on the runtime backend.
 
-## Computer
+## Avoiding out-of-memory errors
 
-The toolbox runs on Linux, Windows and macOS. The desktop applications need a display and the
-`gui` extra; the CLI runs headless, which is how servers and containers use it.
+- Reduce `--batch-size` (global batch size across GPUs) or use `--batch-size auto` on CUDA.
+- Reduce `--image-size` for `AnimalRTPose`.
+- Enable mixed precision with `--amp true` (probes `fp16` / `bf16` / `fp32`).
+- Use `--cache disk` instead of `--cache true` (RAM) on memory-constrained hosts with large datasets.
 
-### Computer hardware
+## Camera enumeration on desktop
 
-Training scales with the GPU; inference is far more forgiving.
+- **Windows**: uses `PyCameraList` (installed with the `gui` extra).
+- **Linux**: scans `/dev/video*`.
+- **macOS**: probes sequential camera indices.
 
-| Workload | Recommendation |
-|---|---|
-| Label a few hundred frames | any laptop |
-| Train an N/S model on a small dataset | one 8 GB CUDA GPU |
-| Train an L/X model at 640 px | 16 GB+ CUDA GPU |
-| Validate and predict | the same GPU, or a CPU for small runs |
-| Live inference, one camera | CPU or an edge device |
-| Live inference, several cameras | one GPU, or one device per camera |
+## OpenCV dependency
 
-Video memory is the binding constraint: batch size times input size times the model's activation
-memory. When a run runs out, lower `--batch-size` first, then `--image-size`.
+`pyproject.toml` installs `opencv-contrib-python>=4.10,<5` (required for `cv2.aruco` ChArUco calibration). On headless Linux servers or containers, ensure `libgl1` and `libglib2.0-0` are installed. See [Installing AnimalPoseTracker](../installation.md) for the full extras table.
 
-### Camera hardware
+## Quick profiling commands
 
-Nothing about the camera is prescribed: color, monochrome, USB, CSI, industrial, or phone
-footage all work, as long as you can see the landmarks. Two practical points:
-
-- **resolution** — the keypoints need to be visible, not the whole animal; a tight crop at
-  640 px beats a wide shot at 4K;
-- **frame rate** — for behavior, the frame rate matters more than the resolution; a 30 fps
-  clip with motion blur is worse than a 60 fps clip with less detail.
-
-In `animalpose-inferencer`, camera enumeration uses `PyCameraList` on Windows, `/dev/video*` on Linux, and index probing on macOS; `animalpose-cli infer --source` accepts a camera index, video file, or stream URL on any platform.
-
-## Software
-
-| Component | Why it matters |
-|---|---|
-| PyTorch build | must match the driver's CUDA version |
-| engine runtime | only the one you deploy with is required |
-| Qt libraries | needed by the desktop applications on Linux |
-| OpenCV | comes with the package; the GUI backend affects camera support |
-
-The version matrix and the extras are in [Installing AnimalPoseTracker](../installation.md).
-
-## Measuring your own machine
-
-Two numbers worth knowing before a long run:
+Measure inference stage averages (requires an exported model and a video file):
 
 ```bash
-# one forward pass, on a short clip
-animalpose-cli infer --config infer.yaml
-
-# epoch duration, on your data
-tail -1 engine/train/training.jsonl
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --source path/to/video.mp4 --max-frames 100
 ```
 
-The first tells you whether live inference keeps up; the second tells you whether a training run
-finishes tonight.
+Log per-epoch training duration by passing `--profile` to `animalpose-cli train`, then inspect `train_profile/epoch_ms` events inside `engine/train/training.jsonl` (note that the final line of `training.jsonl` is the `finished` event).

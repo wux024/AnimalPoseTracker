@@ -1,25 +1,16 @@
-# Additional feature walkthroughs
+# Extra walkthroughs
 
-Four walkthroughs that go past the 2D loop: deployment, live inference, 3D, and the Python
-API.
+Focused guides covering export formats, live streaming, multi-camera 3D pipelines, and the Python API.
 
-## What is here
-
-| Walkthrough | Covers |
+| Guide | Covers |
 |---|---|
-| [Export matrix in practice](extra/01_export_matrix.md) | several formats from one checkpoint, and the sidecar |
-| [Live inference](extra/02_live_stream.md) | a camera or stream, with records |
-| [Full 3D pipeline](extra/03_three_d_pipeline.md) | calibration, association, triangulation |
-| [Driving the pipeline from Python](extra/04_python_api.md) | project, tracking and pose3d APIs |
+| [Export format matrix](extra/01_export_matrix.md) | Exporting checkpoints, sidecar metadata, precision flags, and runtime validation |
+| [Live stream inference](extra/02_live_stream.md) | Running exported models on cameras, files, and RTSP/HTTP streams without PyTorch |
+| [Three-D pipeline](extra/03_three_d_pipeline.md) | End-to-end ChArUco calibration, triangulation, filtering, and rendering |
+| [Python API](extra/04_python_api.md) | Driving projects and offline analysis stages directly from Python |
 
 ## Before you start
 
-- The export walkthrough needs the extra for each format it reaches — the matrix page lists
-  them.
-- The live walkthrough needs an artifact and a camera or a video file.
-- The 3D walkthrough needs at least two synchronized cameras and a printed ChArUco board.
-
-## Order
-
-They are independent. If you are deploying, read the export walkthrough first; it produces the
-artifact the live one consumes.
+- Verify `animalpose-cli --version` works in your active environment.
+- Install the optional extra matching your target format or runtime (see [Installing AnimalPoseTracker](../installation.md)).
+- For live inference (`02_live_stream.md`), PyTorch is not required.

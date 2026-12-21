@@ -41,7 +41,7 @@ def load(engine) -> None:
         engine._input_width = input_layer_shape[2]
         engine._input_height = input_layer_shape[3]
     except ImportError:
-        raise ImportError("Please install tensorrt and pycuda to use TensorRT engine.")
+        raise ImportError("Please install tensorrt and cuda-python to use TensorRT engine.")
     except FileNotFoundError:
         raise FileNotFoundError(f"Model file {engine._weights_path} not found.")
     except Exception as error:
@@ -92,7 +92,7 @@ def _build_from_onnx(engine, logger):
             plan = builder.build_serialized_network(network, config)
             return runtime.deserialize_cuda_engine(plan)
     except ImportError:
-        raise ImportError("Please install tensorrt and pycuda to use TensorRT engine.")
+        raise ImportError("Please install tensorrt and cuda-python to use TensorRT engine.")
     except FileNotFoundError:
         raise FileNotFoundError(f"Model file {engine._weights_path} not found.")
     except Exception as error:
@@ -107,7 +107,7 @@ def _load_plan(engine, logger):
         with open(engine._weights_path, "rb") as stream, trt.Runtime(logger) as runtime:
             return runtime.deserialize_cuda_engine(stream.read())
     except ImportError:
-        raise ImportError("Please install tensorrt and pycuda to use TensorRT engine.")
+        raise ImportError("Please install tensorrt and cuda-python to use TensorRT engine.")
     except FileNotFoundError:
         raise FileNotFoundError(f"Model file {engine._weights_path} not found.")
     except Exception as error:

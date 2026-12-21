@@ -15,7 +15,7 @@ Output layout::
 Example:
 
     python tools/convert_coco_to_yolo_det.py \
-        --dataset /root/wux024/datasets/HandPose --out /root/wux024/datasets/HandPose_det
+        --dataset /path/to/datasets/HandPose --out /path/to/datasets/HandPose_det
 """
 
 from __future__ import annotations

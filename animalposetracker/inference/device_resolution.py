@@ -53,12 +53,15 @@ def default_device_for(engine: str, platform: Optional[str] = None) -> Optional[
 def resolve_device(engine: str, device: Optional[str] = None) -> str:
     """Resolve a device choice to the name the backend tables use.
 
-    ``None`` becomes the engine's first device on the detected platform (an engine with
-    none there reports it, instead of failing later with a KeyError). The generic
-    ``"CPU"`` becomes the platform-keyed spelling when the engine has no plain ``"CPU"``
-    key. Anything else passes through unchanged.
+    ``None`` and ``"auto"`` become the engine's first device on the detected platform
+    (an engine with none there reports it, instead of failing later with a KeyError).
+    ``"cpu"`` (any case) becomes the platform-keyed CPU key the engine lists;
+    ``"cuda"`` / ``"cuda:<n>"`` / ``"gpu"`` become ``"NVIDIA GPU"`` when the engine has
+    one. Anything else passes through unchanged.
     """
-    if device is None:
+    table = ENGINEtoBackend.get(engine, {})
+
+    def first_device() -> str:
         resolved = default_device_for(engine)
         if resolved is None:
             platform = detect_platform()
@@ -67,12 +70,25 @@ def resolve_device(engine: str, device: Optional[str] = None) -> str:
                 "choose an engine that supports this machine"
             )
         return resolved
-    table = ENGINEtoBackend.get(engine, {})
-    if device == "CPU" and "CPU" not in table:
-        platform_spelling = f"{detect_platform()} CPU"
-        if platform_spelling in table:
-            return platform_spelling
-    return device
+
+    if device is None:
+        return first_device()
+    raw = str(device).strip()
+    lowered = raw.lower()
+    if lowered in ("auto", ""):
+        return first_device()
+    if lowered == "cpu":
+        if "CPU" in table:
+            return "CPU"
+        platform = detect_platform()
+        for candidate in (f"{platform} CPU", "Intel CPU", "ARM CPU", "AMD CPU"):
+            if candidate in table:
+                return candidate
+        return first_device()
+    if lowered in ("cuda", "gpu") or lowered.startswith(("cuda:", "gpu:")):
+        if "NVIDIA GPU" in table:
+            return "NVIDIA GPU"
+    return raw
 
 
 __all__ = ["detect_platform", "default_device_for", "resolve_device"]

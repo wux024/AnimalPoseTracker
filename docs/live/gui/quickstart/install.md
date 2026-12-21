@@ -1,38 +1,23 @@
 # Installing the inferencer
 
-The inferencer is part of the package; what you install on top is the engine runtime for the
-artifact you ship.
-
-## Extras
+The inferencer GUI requires the `gui` extra plus at least one runtime backend. PyTorch is not required.
 
 ```bash
-pip install -v -e ".[gui]"              # the window
-pip install onnxruntime                 # ONNX, CPU
-pip install onnxruntime-gpu             # ONNX, CUDA (uninstall the CPU wheel first)
-pip install openvino                    # Intel CPU/GPU/NPU
+pip install -e ".[gui,onnx-cpu]"      # CPU-only ONNX Runtime
+pip install -e ".[gui,onnx-gpu]"      # CUDA ONNX Runtime (mutually exclusive with onnx-cpu)
 ```
 
-TensorRT, CoreML and CANN come from their vendor toolchains rather than from a Python extra; the
-[engine matrix](../user_guide/backends/engine_support.md) lists what each needs.
+Optional runtime extras from `pyproject.toml`:
 
-## Artifact preparation
+- OpenVINO: `pip install -e ".[export-openvino]"`
+- CoreML (macOS): `pip install -e ".[export-coreml]"`
 
-The inferencer reads exported artifacts only:
+Vendor-only runtimes (TensorRT with `cuda-python`, Ascend CANN with `ais_bench`) are installed from their vendor toolchains. OpenCV DNN is included through the core `opencv-contrib-python` dependency.
 
-```bash
-animalpose-cli export --config configs/engine.yaml \
-    --weights engine/train/weights/best.pt --format onnx --dynamic --opset 17
-```
-
-Export writes the artifact and its `.json` sidecar. Keep them together: the sidecar carries the
-preprocessing and the class/keypoint contract, and the window refuses an artifact whose sidecar
-disagrees with the configuration.
-
-## Launch
+## Verify
 
 ```bash
 animalpose-inferencer
 ```
 
-Pick the configuration file (**Select Configure**) and poser weights (**Select Poser**); the engine and device lists populate from what
-the runtime supports. For a SimCC artifact (`AnimalViTPose`), toggle **Mode: Two-stage** and also pick an ONNX detector via **Select Detector** (or use `animalpose-cli infer --detector-weights` from the terminal).
+Load an exported artifact together with `configs/dataset.yaml` (or an inference YAML specifying `names`, `kpt_shape`, and `skeleton`). If sidecar `kpt_shape` disagrees with the selected config file, the inferencer prints a warning and uses the config file.

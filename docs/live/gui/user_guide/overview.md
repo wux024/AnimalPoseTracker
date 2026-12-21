@@ -1,48 +1,22 @@
 # Inferencer overview
 
-The window has one job: take an artifact and a source, and keep them running while writing what
-it sees.
+## Load a model and configuration
 
-## Select config and weights
+1. Open `animalpose-inferencer`.
+2. Select a configuration YAML containing `names`, `kpt_shape`, and `skeleton` (use `configs/dataset.yaml` or a custom inference YAML; current `project.yaml` files omit those fields).
+3. Select an exported artifact (`.onnx`, `.engine`, `.mlpackage`, OpenVINO `.xml`, or CANN `.om`). If sidecar metadata is present next to the artifact, `input_size` and output schema are loaded automatically; if `kpt_shape` differs from the config YAML, a warning is logged and the config file takes precedence.
 
-The configuration file describes the classes and keypoints — either a project YAML
-(`classes_name` / `keypoint_names` / `skeleton`) or a dataset YAML (`names` / `kpt_shape` /
-`skeleton`). The counts are not labels only: they tell the decoder how the output tensor is laid
-out, so a configuration that disagrees with the artifact decodes nonsense.
+## Select engine, device, and precision
 
-The weights are the exported artifact. The window reads its sidecar and reports a mismatch before
-the run starts.
+- **Engine**: selectable runtimes compatible with the artifact suffix (for example, `.onnx` allows ONNX, OpenVINO, TensorRT, and OpenCV).
+- **Device**: populated by probing host hardware (`nvidia-smi`, OS GPU/NPU info, `/dev/accel/accel0`, `npu-smi`, macOS), and checking `import tensorrt` for TensorRT.
+- **Model Bits**: always displays `FP32`, `FP16`, and `INT8`. Note that `Model Bits` does not quantize weights at runtime; only OpenCV OpenCL checks `FP16`, while other runtimes execute whatever precision was compiled into the artifact.
 
-## Engine and device
+## Select input source and run
 
-The engine follows the artifact's format; the device list comes from the runtime. A CPU-only
-runtime shows one device, a CUDA build shows the GPUs, OpenVINO shows CPU/GPU/NPU.
+Choose either a local camera index (enumerated via `PyCameraList` on Windows, `/dev/video*` on Linux, or index probing on macOS) or a video file. For RTSP/HTTP stream URLs, use `animalpose-cli infer --source <url>`.
 
-Precision is a property of the artifact: exporting FP32 and passing `--bits INT8` (or picking `INT8` in **Model Bits**) does not
-quantize the model, and the window will not pretend it does.
+Adjust visualization toggles (`show_bbox`, `show_keypoints`, `show_skeletons`, line width, radius, thresholds) and click start. When recording is enabled, outputs are written relative to the current working directory to:
 
-## Start and tune
-
-| Control | What it changes |
-|---|---|
-| **Mode: One-stage / Two-stage** | switches between one-stage inference and two-stage detector + SimCC inference |
-| **Poser Conf** / **Detector Conf** | drops detections below the confidence threshold |
-| **NMS IoU** | overlap threshold for one-stage non-maximum suppression |
-| **Track** / **ReID** | enables multi-object tracking and optional ONNX ReID |
-| visualization toggles | boxes, keypoints, skeleton, class labels, background mode, and timing overlays |
-
-## Outputs
-
-| Path | Contents |
-|---|---|
-| `engine/inference/records.json` | JSON-lines (`{"frame": ..., "predictions": [...]}` per line), with `track_id` when tracking is enabled |
-| `engine/inference/output.avi` | the rendered video, when **Save Video** is checked |
-
-There is no switch for the records: they are always written when frames run. The records file can be replayed with
-another tracker later through `animalposetracker.inference.workflows.track_frame_predictions` without re-running the network.
-
-## Where to go next
-
-- [Device and precision](device_config.md)
-- [Inference engines](backends/engine_support.md)
-- [Records format](misc/records_format.md)
+- `engine/inference/records.json` (JSON Lines format)
+- `engine/inference/output.avi`

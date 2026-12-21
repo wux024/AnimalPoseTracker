@@ -47,12 +47,12 @@ def _build_project(root: Path) -> Path:
     subprocess.run(
         [sys.executable, "-m", "animalposetracker.cli", "create",
          "--dataset", str(dataset), "--workspace", str(root / "projects"),
-         "--name", "mouse-3cam", "--worker", "wux024",
+         "--name", "mouse-3cam", "--worker", "user",
          "--model", "AnimalRTPose", "--scale", "N", "--date", "20261018",
-         "--epochs", "300", "--batch-size", "8", "--image-size", "640", "--pose3d"],
+         "--analysis"],
         check=True, capture_output=True, cwd=str(_ROOT),
     )
-    project = root / "projects" / "mouse-3cam-wux024-AnimalRTPose-N-20261018"
+    project = root / "projects" / "mouse-3cam-user-AnimalRTPose-N-20261018"
     (project / "configs" / "cameras.yaml").write_text(
         yaml.safe_dump({"world_unit": "mm", "cameras": {}}, sort_keys=False), encoding="utf-8")
     return project
@@ -95,7 +95,7 @@ def main() -> int:
             page._appendCameraRow(
                 camera,
                 f"data/calibration/{camera}",
-                f"results/predict/{camera}/predictions.json",
+                f"analysis/pose2d/unfiltered/koipose0_{camera}.csv",
             )
         page.Pose3DLog.setPlainText(
             "=== Calibration ===\n"

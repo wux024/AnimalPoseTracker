@@ -1,20 +1,24 @@
 # 3D association and rendering
 
-## Index vs epipolar
+## Instance association across views
 
-- `index` pairs the n-th instance across cameras; correct only for one animal
-- `epipolar` matches by the Sampson distance, capped by `--max-sampson`
-- epipolar needs a calibrated rig; a bad calibration fails every match
+`animalpose-cli pose3d --association` controls how detections from multiple cameras are matched before triangulation:
 
-## Rendering commands and state selection
+- **`index` (default)**: pairs the *n*-th detection in each camera. Safe only for single-animal recordings.
+- **`epipolar`**: matches detections using Sampson epipolar distance capped by `--max-sampson` (default `25.0` px). Requires an accurate rig calibration in `configs/cameras.yaml`.
 
-- `render-2d` draws 2D skeletons onto each camera video (`analysis/pose2d/<state>/videos/<clip>_<cam>.mp4`)
-- `render-3d` renders the 3D view (`analysis/pose3d/2d-<state>/3d-<state>/videos/<clip>.mp4`; pass `--revolve` to rotate the camera or `--plot <path.png>` for a trajectory plot)
-- `render-combined` stacks the rendered 2D camera row above the 3D view (`<clip>-combined.mp4`)
-- `common.filtered_2d` and `common.filtered_3d` in `configs/analysis.yaml` choose whether unfiltered or filtered tables are read
+```bash
+animalpose-cli pose3d --config configs/analysis.yaml --association epipolar --max-sampson 25
+```
 
-## Reading the report
+## Rendering outputs
 
-- `<clip>-report.json` records per-frame match counts under `association_stats`
-- `view_indices` in the `reconstruct_project()` result payload shows which camera detection was chosen per instance
-- a falling average view count indicates that cross-camera association is failing
+Output paths repeat the active `common.filtered_2d` and `common.filtered_3d` state from `configs/analysis.yaml`:
+
+- `render-2d`: `analysis/pose2d/<2d_state>/videos/<clip>_<cam>.mp4`
+- `render-3d`: `analysis/pose3d/2d-<2d_state>/3d-<3d_state>/videos/<clip>.mp4`
+- `render-combined`: `analysis/pose3d/2d-<2d_state>/3d-<3d_state>/videos/<clip>-combined.mp4` (stacks camera views above the 3D view)
+
+## Report fields
+
+`reconstruct_project()` returns the `report` dictionary (without per-frame `view_indices`) and writes it to `analysis/pose3d/2d-<2d_state>/3d-<3d_state>/<clip>-report.json`. Under `association_stats`, `index` mode stores `null`, and `epipolar` mode stores clip-wide `max_sampson_px`, `matched_instances`, and `unmatched_instances`. Aggregate error metrics and `instances_per_camera` are recorded under `summary`.

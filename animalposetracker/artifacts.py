@@ -12,7 +12,7 @@ EXPORT_FORMATS = (
 
 ARTIFACT_FORMATS = (
     "pt", "torchscript", "onnx", "openvino", "engine", "coreml", "saved_model",
-    "pb", "tflite", "edgetpu", "paddle", "mnn", "ncnn", "imx", "rknn", "triton",
+    "pb", "tflite", "edgetpu", "paddle", "mnn", "ncnn", "imx", "rknn", "om", "triton",
 )
 
 
@@ -79,6 +79,8 @@ def detect_artifact_format(model_path, metadata: Optional[Dict[str, Any]] = None
         return "mnn"
     if suffix == ".rknn":
         return "rknn"
+    if suffix == ".om":
+        return "om"
     if model_path.is_dir():
         name = model_path.name.lower()
         if name.endswith("_saved_model") or (model_path / "saved_model.pb").is_file():

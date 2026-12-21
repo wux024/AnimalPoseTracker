@@ -1,9 +1,8 @@
-# Driving the pipeline from Python
+# Python API
 
-The command line is a thin shell over functions you can call directly. Every subcommand
-takes its flags as a list, so anything that works in the terminal works here.
+Call project management and offline analysis functions directly from Python scripts.
 
-## Opening a project
+## Load an existing project
 
 ```python
 from animalposetracker.project.api import AnimalPoseTrackerProject
@@ -11,78 +10,78 @@ from animalposetracker.project.api import AnimalPoseTrackerProject
 project = AnimalPoseTrackerProject()
 project.load_project_config("projects/demo-user-AnimalRTPose-N-20261203/project.yaml")
 project.print_project_info()
+print(project.local_path)
 ```
 
-`load_project_config` reads `project.yaml` and its `configs/` companions (`dataset.yaml`, `model.yaml`, `engine.yaml`, and `analysis.yaml` when present); the object
-then carries the dataset description, the model family, and the runtime settings.
+## Create a new project
 
-## Creating one
+Pass project metadata and keypoint definitions explicitly:
 
 ```python
-project = AnimalPoseTrackerProject()
-project.local_path = "projects"
-project.create_model_only_project()   # or project.create_analysis_project()
-project.enable_analysis()             # upgrades a custom model-only project in place
+project = AnimalPoseTrackerProject(
+    project_name="mice",
+    worker="user",
+    model_type="AnimalRTPose",
+    model_scale="N",
+    keypoints=12,
+    classes=1,
+    classes_name=["mouse"],
+    workspace="projects",
+)
+project.create_analysis_project()  # or project.create_model_only_project()
 ```
 
-`create_model_only_project` writes `project.yaml` and `configs/{dataset,model,engine}.yaml`;
-`enable_analysis` (or calling `create_analysis_project` directly) adds `configs/analysis.yaml`, an empty `configs/cameras.yaml`, `sources/`, and `analysis/`.
+An existing custom model-only project can enable analysis later via `project.enable_analysis()`.
 
-## Training and validating
+## Run training, evaluation, and prediction
+
+These methods spawn subprocesses; wait for completion via `project.process.wait()`:
 
 ```python
 project.train()
-project.process.wait()        # launches a subprocess; writes engine/train/
+project.process.wait()
 
 project.evaluate()
-project.process.wait()        # writes engine/val/metrics.json
+project.process.wait()
 
-project.resume("engine/train/weights/last.pt")
+project.resume("engine/train/weights/last.pt")  # resolved relative to project_path
+project.process.wait()
+
+project.predict(split="test")
 project.process.wait()
 ```
 
-These launch the same worker commands the CLI drives, so the console output and the files
-under `engine/` are identical.
+## Run offline analysis commands
 
-## Predicting on images or splits
-
-```python
-output = project.predict(source="datasets/images/test")   # or split="test"
-project.process.wait()
-```
-
-Returns `engine/predict`, holding `coco.json` and rendered drawings in `images/`. For project videos (`analysis/pose2d/`), call the `pose2d` stage below.
-
-## Any stage, directly
-
-Each subcommand is a function that takes its flags as a list:
+Each CLI command module exposes a `run()` function accepting an argument list. Use paths anchored to `project.project_path` if your script runs outside the project folder:
 
 ```python
-from animalposetracker.analysis.commands.pose2d import run as pose2d
-from animalposetracker.analysis.commands.filter import run as filters
-from animalposetracker.analysis.commands.pose3d import run as pose3d
-from animalposetracker.analysis.pose3d.angles_cli import run as angles
-from animalposetracker.analysis.commands.render import run as render
+from animalposetracker.analysis.commands import pose2d, filter as filtering, pose3d, render
+from animalposetracker.analysis.pose3d import angles_cli
 
-pose2d(["--config", "configs/analysis.yaml", "--clips", "hand_0", "--render-2d"])
-filters("2d", ["--config", "configs/analysis.yaml", "--method", "savgol", "--window", "5"])
-pose3d(["--config", "configs/analysis.yaml", "--render-3d"])   # smoothed input follows common.filtered_2d
-angles(["--config", "configs/analysis.yaml"])
-render("3d", ["--config", "configs/analysis.yaml", "--clips", "hand_0"])
+analysis_cfg = str(project.project_path / "configs" / "analysis.yaml")
+pose2d.run(["--config", analysis_cfg])
+filtering.run("2d", ["--config", analysis_cfg])
+pose3d.run(["--config", analysis_cfg])
+filtering.run("3d", ["--config", analysis_cfg])
+angles_cli.run(["--config", analysis_cfg])
+render.run("3d", ["--config", analysis_cfg])
 ```
 
-## Triangulating in memory
+## Direct in-memory triangulation
 
-For a one-off check that does not need the project layout:
+`project.triangulate()` wraps `animalposetracker.analysis.pose3d.bridge.triangulate_multiview_predictions` and operates on JSON record files or frame-record lists (not CSV paths):
 
 ```python
 from animalposetracker.analysis.pose3d.bridge import triangulate_multiview_predictions
 
-result = triangulate_multiview_predictions(
-    predictions_by_camera={"left": left_records, "right": right_records},
-    cameras={"left": left_calibration, "right": right_calibration},
+results_3d = triangulate_multiview_predictions(
+    predictions_by_camera={
+        "camA": cam_a_records,
+        "camB": cam_b_records,
+    },
+    cameras=camera_rig_dict,
 )
 ```
 
-This is the bridge helper wrapped by `project.triangulate(...)`; it takes already-loaded records and
-calibrations rather than paths.
+For CSV tables produced by `pose2d`, use `animalposetracker.analysis.pose3d.reconstruct_project`. Full symbol index: [Public API map](../../recipes/HelperFunctions.md).

@@ -1,44 +1,45 @@
-# Annotator: basic usage
+# Basic usage
 
-## Launch and load
+## Open a project and image folder
 
 ```bash
+conda activate animalposetracker
 animalpose-annotator
 ```
 
-Use **Open Configure File** to select the project's `configs/dataset.yaml` (or `project.yaml`) and **Open File Folder** to choose the images directory.
-The window lists every image in the folder and loads any `<image_stem>.json` annotations already saved alongside them.
+1. Click **Open Configure File** and select `configs/dataset.yaml` (or `project.yaml`).
+2. Click **Open File Folder** and select the directory containing images to label (such as `sources/extracted/`).
+3. Move between frames using **NextFrame** and **PreviousFrame**. The status bar displays `Displaying: <filename>` for the active image.
 
-https://github.com/user-attachments/assets/7d820fbe-390e-4387-9678-ac229e930cda
+<video controls width="100%" src="https://github.com/user-attachments/assets/49587bc3-4689-424c-bb52-415d030be3fd"><a href="https://github.com/user-attachments/assets/49587bc3-4689-424c-bb52-415d030be3fd">Watch demo video: Annotator setup and loading</a></video>
 
-## Navigate images
+## Drawing controls
 
 | Action | Control |
 |---|---|
-| next / previous image | **NextFrame** / **PreviousFrame** toolbar buttons |
-| zoom | scroll wheel (`0.1×`–`10.0×`, centered on cursor) |
-| cancel active box or skeleton edge | `Esc` |
-| return to selection / view mode | **NoLabel** toolbar button |
+| Next / previous image | **NextFrame** / **PreviousFrame** |
+| Mark image with no animals | **NoLabel** |
+| Draw bounding box | **DrawBBox** |
+| Place keypoint | **DrawPoint** |
+| Draw skeleton edge | **DrawLine** |
+| Add skeleton links from labeled points | **BuildSkeleton** |
+| Save current image labels | **SaveLabel** |
+| Delete selected instance | **DeleteLabel** (or right-click **Delete** in **Label Information View**) |
+| Zoom canvas | Mouse wheel (`0.1x` to `10.0x`) |
+| Cancel active drawing operation | `Esc` |
 
-The frame counter and file name are shown in the window, making it easy to confirm which image is currently open.
+## Boxes, keypoints, and visibility
 
-## Draw a box
+1. Select the class, click **DrawBBox**, and drag a tight box around the animal (training applies padding automatically). Boxes with both `|dx| <= 5` and `|dy| <= 5` pixels are ignored to filter accidental clicks.
+2. Select the keypoint name, click **DrawPoint**, and click the landmark.
+3. Choose the landmark visibility from the **Visible** dropdown:
+   - **Visible** (`v=2`): clearly visible landmark.
+   - **Occluded** (`v=1`): landmark present but hidden behind an object or another animal; place your best coordinate estimate.
+   - **Invisible** (`v=0`): landmark absent or out of frame; automatically recorded as `[0, 0, 0]` so no coordinate needs to be guessed.
+4. Click **SaveLabel** to write `<stem>.json` next to the image (or click **NoLabel** for empty frames). Closing the window with unsaved edits displays a prompt.
 
-1. Pick the **DrawBBox** tool on the left toolbar and select the target class in the sidebar (single-class projects can leave the default).
-2. Click one corner of the animal, move the cursor to preview the rectangle, and click the opposite corner to finish (boxes `5 px` or smaller are ignored, and `Esc` cancels). Keep the box tight: padding is added
-   by the trainer, not by the label.
+<video controls width="100%" src="https://github.com/user-attachments/assets/b385a351-67f0-4a8e-a4a8-8b2f8d0475c8"><a href="https://github.com/user-attachments/assets/b385a351-67f0-4a8e-a4a8-8b2f8d0475c8">Watch demo video: Annotating boxes and keypoints</a></video>
 
-## Place keypoints
+## Export annotations
 
-1. Pick the **DrawPoint** tool.
-2. Click each landmark in sequence. The active keypoint selector in the sidebar advances automatically after every click.
-3. For an occluded or out-of-frame landmark, set the **Visible** dropdown (`Visible`, `Occluded`, or `Invisible`) before placing — selecting `Invisible` records `[0, 0, 0]` immediately and advances to the next keypoint rather than forcing a guessed coordinate.
-4. Click **DrawLine** to connect placed keypoints using the configured skeleton, or **BuildSkeleton** to click two placed keypoints and add a new edge to the skeleton configuration.
-
-https://github.com/user-attachments/assets/a22b28df-4b12-48b0-a087-4ab07f6ea17f
-
-## Save
-
-Click **SaveLabel** to write `<image_stem>.json` next to the current image (**DeleteLabel** clears the current image's annotations). When the folder is finished, use **Export → Export YOLO Format** (`yolo_format/<stem>.txt`) or **Export → Export COCO Format** (`coco_format/coco_format.json`), or click **Start Create Datasets** in `animalposetracker` to convert and split the folder directly into `datasets/`.
-
-Saving is per image, so an interrupted session affects only unsaved edits on the currently open frame (closing the window prompts to save if unsaved changes are detected).
+Select **Export → Export YOLO Format** or **Export → Export COCO Format** to write annotations into `yolo_format/<stem>.txt` or `coco_format/coco_format.json`. To split labeled frames directly into `datasets/`, use **Start Create Datasets** in the `animalposetracker` workspace GUI.

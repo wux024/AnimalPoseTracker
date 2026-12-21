@@ -798,7 +798,7 @@ class SimCCTrainingTests(unittest.TestCase):
             self.assertNotIn("keypoints", project_metadata)
             self.assertNotIn("classes_name", project_metadata)
             # A model-only project's build file is the package defaults for the model side.
-            self.assertEqual(set(runtime_config.keys()), {"common", "train", "export"})
+            self.assertEqual(set(runtime_config.keys()), {"common", "train", "metrics", "export"})
             profile = runtime_config["train"]
             self.assertNotIn("active_model", profile)
             self.assertNotIn("model_scale", profile)
@@ -954,7 +954,7 @@ class SimCCTrainingTests(unittest.TestCase):
         from animalposetracker.artifacts import EXPORT_FORMATS, ARTIFACT_FORMATS, detect_artifact_format
 
         self.assertEqual(len(EXPORT_FORMATS), 15)
-        self.assertEqual(len(ARTIFACT_FORMATS), 16)
+        self.assertEqual(len(ARTIFACT_FORMATS), 17)
         self.assertIn("onnx", EXPORT_FORMATS)
         self.assertIn("rknn", EXPORT_FORMATS)
         self.assertIn("saved_model", ARTIFACT_FORMATS)

@@ -20,6 +20,11 @@ def _require(module_name: str, pip_name: str = None):
         ) from exc
 
 
+def _precision(values: Dict[str, Any]) -> str:
+    """The export precision the CLI resolved (fp32 / fp16 / int8)."""
+    return str(values.get("bits") or "fp32").lower()
+
+
 def _save_metadata(path: Path, metadata: Dict[str, Any]):
     path = Path(path)
     if path.is_dir() and path.suffix.lower() != ".mlpackage":
@@ -106,7 +111,7 @@ def _export_tensorrt(onnx_path: Path, output_path: Path, metadata, values, dummy
         config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, workspace_bytes)
     else:
         config.max_workspace_size = workspace_bytes
-    if str(values.get("bits") or "fp32").lower() == "fp16" and builder.platform_has_fast_fp16:
+    if _precision(values) == "fp16" and builder.platform_has_fast_fp16:
         config.set_flag(trt.BuilderFlag.FP16)
     if int8:
         if not builder.platform_has_fast_int8:
@@ -260,8 +265,8 @@ def _export_tensorflow(onnx_path: Path, output_path: Path, export_format: str, m
             return output_path
 
         if export_format in {"tflite", "edgetpu"}:
-            int8 = bool(values.get("int8", False)) or export_format == "edgetpu"
-            if export_format == "edgetpu" and bool(values.get("half", False)):
+            int8 = _precision(values) == "int8" or export_format == "edgetpu"
+            if export_format == "edgetpu" and _precision(values) == "fp16":
                 raise ValueError("Edge TPU does not accept FP16 export")
             converter = tf.lite.TFLiteConverter.from_saved_model(str(saved_model_dir))
             if int8:
@@ -272,7 +277,7 @@ def _export_tensorflow(onnx_path: Path, output_path: Path, export_format: str, m
                 converter.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
                 converter.inference_input_type = tf.uint8
                 converter.inference_output_type = tf.uint8
-            elif bool(values.get("half", False)):
+            elif _precision(values) == "fp16":
                 converter.optimizations = [tf.lite.Optimize.DEFAULT]
                 converter.target_spec.supported_types = [tf.float16]
             converted = converter.convert()
@@ -307,7 +312,7 @@ def _export_tensorflow(onnx_path: Path, output_path: Path, export_format: str, m
             if converter_path is None:
                 raise FileNotFoundError("TensorFlow.js export requires `tensorflowjs_converter` on PATH")
             command = [converter_path, "--input_format=tf_saved_model"]
-            if bool(values.get("half", False)):
+            if _precision(values) == "fp16":
                 command.append("--quantize_float16")
             command.extend((str(saved_model_dir), str(output_path)))
             subprocess.run(command, check=True)
@@ -334,9 +339,9 @@ def _export_mnn(onnx_path: Path, output_path: Path, metadata, values):
         "", "-f", "ONNX", "--modelFile", str(onnx_path), "--MNNModel", str(output_path),
         "--bizCode", json.dumps(metadata),
     ]
-    if bool(values.get("int8", False)):
+    if _precision(values) == "int8":
         arguments.extend(("--weightQuantBits", "8"))
-    if bool(values.get("half", False)):
+    if _precision(values) == "fp16":
         arguments.append("--fp16")
     mnnconvert.convert(arguments)
     _save_metadata(output_path, metadata)
@@ -353,7 +358,7 @@ def _export_ncnn(torchscript_path: Path, output_path: Path, metadata, dummy, val
         f"ncnnparam={prefix}.ncnn.param",
         f"ncnnbin={prefix}.ncnn.bin",
         f"inputshape={[int(dummy.shape[0]), 3, int(dummy.shape[-2]), int(dummy.shape[-1])]}" ,
-        f"fp16={int(bool(values.get('half', False)))}",
+        f"fp16={int(_precision(values) == 'fp16')}",
     ]
     subprocess.run(command, check=True)
     _require("ncnn")
@@ -468,7 +473,7 @@ def export_with_backend(
     context: Dict[str, Any],
 ):
     """Export a portable native graph through an optional platform-specific converter."""
-    int8_format = export_format in {"openvino", "engine"} and bool(values.get("int8", False))
+    int8_format = export_format in {"openvino", "engine"} and _precision(values) == "int8"
     calibration = None
     image_size = None
     if int8_format:
@@ -480,7 +485,7 @@ def export_with_backend(
 
     if export_format == "openvino":
         return _export_openvino(
-            onnx_path, output_path, metadata, values.get("half", False),
+            onnx_path, output_path, metadata, _precision(values) == "fp16",
             int8=int8_format, calibration=calibration, image_size=image_size,
         )
     if export_format == "engine":
@@ -489,7 +494,7 @@ def export_with_backend(
             int8=int8_format, calibration=calibration, image_size=image_size,
         )
     if export_format == "coreml":
-        return _export_coreml(adapter, dummy, output_path, metadata, values.get("half", False))
+        return _export_coreml(adapter, dummy, output_path, metadata, _precision(values) == "fp16")
     if export_format in {"saved_model", "pb", "tflite", "edgetpu", "tfjs"}:
         return _export_tensorflow(onnx_path, output_path, export_format, metadata, values, context)
     if export_format == "paddle":

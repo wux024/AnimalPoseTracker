@@ -1,21 +1,22 @@
 # Annotator GUI
 
-`animalpose-annotator` is the labeling window: it draws boxes, assigns classes, places
-keypoints, and builds or applies the skeleton, saving per-image annotations and exporting YOLO-Pose or COCO datasets.
+`animalpose-annotator` is the standalone labeling window for AnimalPoseTracker. It opens a project configuration (`configs/dataset.yaml` or `project.yaml`) and an image folder, writes per-image JSON labels alongside the images, and exports YOLO-Pose TXT or COCO Keypoints JSON.
 
-## What the window is for
+Start with roughly 20 to 40 diverse frames spanning the behaviors and viewpoints you want to track, train an initial model, then add more labels around failure cases.
 
-- Label a handful of frames per behavior — the one-stage family needs less data than most
-  people expect.
-- Fix individual frames the model gets wrong, without leaving the project.
-- Export the same set of labeled frames to YOLO-Pose TXT, COCO JSON, or both.
-
-It does not train, predict, or export models; the workspace and the CLI handle those stages.
-
-## Table of contents
+## Guides
 
 | Page | Covers |
 |---|---|
-| [Basic usage](annotator/basic_usage.md) | launch, load images, draw a box, place keypoints, save |
-| [Classes, skeleton and multi-instance](annotator/advanced_usage.md) | class list, skeleton editing, several animals per frame |
-| [Reviewing and exporting labels](annotator/review_and_export.md) | the review loop, corrections, YOLO and COCO export |
+| [Basic usage](annotator/basic_usage.md) | Loading data, drawing boxes and keypoints, visibility flags, saving |
+| [Advanced usage](annotator/advanced_usage.md) | Skeleton editing, overlapping instances, third keypoint channel |
+| [Review and export](annotator/review_and_export.md) | Reviewing predictions, deleting bad labels, YOLO/COCO export, dataset checks |
+
+## Launch
+
+```bash
+conda activate animalposetracker
+animalpose-annotator
+```
+
+The annotator works on any image folder paired with `configs/dataset.yaml` (or a `project.yaml` defining classes, keypoints, and skeleton).

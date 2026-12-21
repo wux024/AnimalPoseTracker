@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Any, List, Mapping, Optional, Tuple
 
-from animalposetracker.config.defaults import default_subtree
+from animalposetracker.config.defaults import default_subtree, training_defaults
 from animalposetracker.config.schema import FIELDS, SCOPES, Field
 
 __all__ = ["render_reference", "write_reference", "BEGIN_MARKER", "END_MARKER"]
@@ -51,10 +51,12 @@ def _render_value(value: Any) -> str:
     return str(value)
 
 
-def _default_cell(field: Field, defaults) -> str:
+def _default_cell(field: Field, defaults, raw_train=None) -> str:
     if field.scope == "train" and field.group in ("training", "loss", "augmentation"):
         section = field.group
-        models = defaults.get("models") or {}
+        # The rendered `defaults` tree is already flattened onto one model, so the two
+        # per-model columns come from the untouched `train` section of the defaults file.
+        models = (raw_train if raw_train is not None else defaults).get("models") or {}
         cells = [
             _render_value(
                 _lookup(models.get(model) or {}, tuple(section.split(".")) + (field.key,))
@@ -71,7 +73,7 @@ def render_reference() -> str:
     lines: List[str] = [
         "This reference is generated from the key registry "
         "(`animalposetracker/config/schema.py`) and the defaults files "
-        "(`cfg/training.yaml`, `cfg/runtime_defaults.yaml`). Do not edit it by "
+        "(`cfg/defaults/engine.yaml`, `cfg/defaults/analysis.yaml`). Do not edit it by "
         "hand -- run `python -m animalposetracker.config.docs --write "
         "docs/pytorch/pytorch_config.md` after changing the registry.",
         "",
@@ -81,6 +83,7 @@ def render_reference() -> str:
         if not scope_fields:
             continue
         defaults = default_subtree(scope)
+        raw_train = training_defaults() if scope == "train" else None
         lines.append(f"### Scope `{scope}`")
         lines.append("")
         seen_groups: List[str] = []
@@ -97,7 +100,7 @@ def render_reference() -> str:
                 if field.group != group:
                     continue
                 lines.append(
-                    f"| `{field.key}` | {_type_name(field)} | {_default_cell(field, defaults)} "
+                    f"| `{field.key}` | {_type_name(field)} | {_default_cell(field, defaults, raw_train)} "
                     f"| {field.apply} | {field.visibility} | {field.note} |"
                 )
             lines.append("")

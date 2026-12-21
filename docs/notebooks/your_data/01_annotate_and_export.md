@@ -1,60 +1,45 @@
-# 1. Annotate a few frames and export labels
+# 1. Annotate and export
 
-Label a short clip with the annotator and leave the result where training will find it. A
-minute of footage is enough to see whether the labels are right — the one-stage family needs
-less data than most people expect.
+Label an initial set of 20 to 40 diverse frames in `animalpose-annotator`, then export annotations into the project's `datasets/` directory.
 
-This page assumes the project exists already; [Create the project
-first](#create-the-project-first) is the one command that makes it, and the
-place to record the keypoint count the annotator will show you.
+If you have not created the project yet, follow [Create the project first](../your_data.md#create-the-project-first).
 
-## Picking the frames worth labeling
-
-Frames go into `datasets/images/<split>/` of your project (`train` to learn from, `val` to
-score against), or start in `sources/extracted/` if extracted from video in `animalposetracker`. Uniform sampling is fine for a first pass; after that, label what the model
-gets wrong, not what it already does well. Ten frames that cover the pose variety beat a
-hundred frames of one posture.
-
-## Boxes, classes, and keypoints
+## Launch the annotator
 
 ```bash
 animalpose-annotator
 ```
 
-Use **Open Configure File** to pick `configs/dataset.yaml` (or `project.yaml`) and **Open File Folder** to pick the images directory. Per animal:
+1. Click **Open Configure File** and open `projects/mice-me-AnimalRTPose-N-demo/configs/dataset.yaml`.
+2. Click **Open File Folder** and select your extracted frames folder (`sources/extracted/`).
 
-1. **Box** — select **DrawBBox**, click one corner, then click the opposite corner for a tight rectangle. Padding is added by the trainer, not by you.
-2. **Class** — pick from the list the dataset descriptor defines (editable in the sidebar if needed).
-3. **Keypoints** — select **DrawPoint** and place landmarks in the order the sidebar shows (use the **Visible** dropdown for `Visible`, `Occluded`, or `Invisible`). Click **DrawLine** to draw the skeleton from `configs/dataset.yaml`, then **SaveLabel** to save `<image_stem>.json` beside the image.
+Select frames spanning varied postures, lighting, and viewpoints. Diverse examples improve early model generalization more than repetitive frames of a single pose.
 
-The full window walkthrough is in [Annotator GUI](../../gui/annotator_GUI.md); this page focuses on
-where the output lands.
+## Draw instances
 
-## The YOLO and COCO layouts
+1. Click **DrawBBox** and drag a tight bounding box around each animal (training applies padding automatically).
+2. Click **DrawPoint** and place each keypoint in order.
+3. Set visibility in the **Visible** dropdown:
+   - **Visible** (`v=2`): clearly visible.
+   - **Occluded** (`v=1`): present but obscured; place an estimated coordinate (still scored).
+   - **Invisible** (`v=0`): absent or out of frame; automatically recorded as `[0, 0, 0]` and excluded from scoring.
+4. Click **SaveLabel** to write `<stem>.json` next to the image (or **NoLabel** for empty frames).
 
-From the saved `<image_stem>.json` files, use **Export → Export YOLO Format** or **Export → Export COCO Format** in the annotator (or **Start Create Datasets** in `animalposetracker` to split into `datasets/`):
+Add skeleton edges with **BuildSkeleton** once keypoints are placed on a representative frame.
 
-| Format | Layout |
-|---|---|
-| YOLO-Pose | one `.txt` per image under `datasets/labels/<split>/` |
-| COCO | one `annotations/<split>.json` per split; a bare `file_name` joins the split's image folder, while a name with folder parts is relative to the dataset root |
+## Export and split
 
-`create` detects the format from the dataset root (`annotations/*.json` resolves to COCO),
-or you can pin it with `--annotation-format`. Both describe the same annotations; COCO is easier to
-diff, while YOLO is easier to move around.
+Option A (split directly inside the project): open `animalposetracker`, load `project.yaml`, set the train/val/test ratios (default `0.8 / 0.1 / 0.1`), and click **Start Create Datasets** (writes `datasets/labels/<split>/`, and optionally `datasets/annotations/{train,val,test}.json` if **Save COCO Format** is checked).
 
-## Checking the labels
+Option B (export beside the images): in `animalpose-annotator`, use **Export → Export YOLO Format** or **Export → Export COCO Format**.
+
+## Verify
 
 ```bash
+cd projects/mice-me-AnimalRTPose-N-demo
 animalpose-cli load .
 ```
 
-`load` re-reads the project and reports the keypoint count, the class list, the instances
-per split, and the detected annotation format. A label file whose keypoint count disagrees
-with `kpt_shape` fails here rather than mid-training — run this after every labeling
-session, not just the first.
+`load` checks `project.yaml` and `configs/{dataset,model,engine}.yaml` and reports paths, class count, `kpt_shape`, and non-default overrides. It does not inspect individual image or label files. For YOLO splits, click **Check Datasets** in `animalposetracker` to confirm every image/label pair under `datasets/labels/`.
 
-## Where to go next
-
-- [2. Train and validate from Python](02_train_and_validate.md) — run a short training pass on the labels you just created.
-- [Labeling guide](../../beginner-guides/labeling.md) — labeling practices in more detail.
+Next: [2. Train and validate](02_train_and_validate.md).

@@ -116,6 +116,8 @@ def _to_coco(images, drawings, class_names, keypoint_names, conf):
         coco["images"].append({
             "id": image_id,
             "file_name": Path(image_path).name,
+            # Folder-aware consumers (benchmark exports) need the path, not just the name.
+            "source": str(image_path),
             "width": int(width),
             "height": int(height),
         })

@@ -756,7 +756,7 @@ def run(argv: Optional[Sequence[str]] = None) -> int:
                         choices=["mm", "cm", "m"])
     parser.add_argument("--sync", default=configured("sync", "hardware"),
                         choices=["hardware", "software", "unknown"])
-    parser.add_argument("--report", help="optional JSON report path")
+    parser.add_argument("--report", help="optional CSV report path")
     parser.add_argument("--force", action="store_true", help="overwrite an existing cameras.yaml")
     args = parser.parse_args(list(argv) if argv is not None else None)
     if not args.skip_joint:

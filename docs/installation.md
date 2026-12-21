@@ -1,28 +1,23 @@
 # Installing AnimalPoseTracker
 
-AnimalPoseTracker installs from source: clone the repository and install it in editable mode
-with the extras you need. There is no compiled step, and nothing outside PyPI is required
-except PyTorch, which comes from its own index.
+AnimalPoseTracker installs from source in editable mode with optional dependency groups (`extras`) for training, desktop GUIs, 3D rendering, export, and deployment runtimes. Python 3.10 or newer is required.
 
 ## Using Conda
 
-### 🚨 Before you start...
+### Prerequisites
 
-- **Python 3.10 or newer.** The package targets 3.10+ and the CI runs 3.10.
-- **A few GB of free disk** for the environment and checkpoints; datasets add on top.
-- **A CUDA GPU is optional.** Training runs on the CPU, slowly; inference on an exported
-  artifact needs no PyTorch at all.
-- **Pick the extras you need now.** They are independent and can be installed later, but
-  installing them up front avoids a second resolution pass.
+- **Python 3.10 or newer**.
+- **Disk space**: several gigabytes for Python packages and checkpoints, plus space for datasets and videos.
+- **CUDA GPU (optional)**: recommended for training; CPU-only machines can run small jobs and inference. Exported-artifact inference (`animalpose-cli infer`) does not require PyTorch.
 
-### Step 1: create the environment
+### Step 1: create an environment
 
 ```bash
 conda create -n animalposetracker python=3.10
 conda activate animalposetracker
 ```
 
-`venv` works the same way if you prefer it:
+Or with `venv`:
 
 ```bash
 python -m venv .venv
@@ -31,47 +26,43 @@ source .venv/bin/activate      # Windows: .venv\Scripts\activate
 
 ### Step 2: install PyTorch
 
-Pick the line that matches the machine (the full matrix is at
-<https://pytorch.org/get-started/locally/>):
+Skip this step if you only run exported artifacts with `animalpose-cli infer`. Choose the wheel matching your CUDA version (see <https://pytorch.org/get-started/locally/> for other platforms and newer releases; `pyproject.toml` requires `torch>=2.0.0`):
 
 ```bash
 # CUDA 11.8
-pip install torch==2.5.0 torchvision==0.20.0 torchaudio==2.5.0 \
+pip install torch==2.5.0 torchvision==0.20.0 \
     --index-url https://download.pytorch.org/whl/cu118
 
 # CUDA 12.4
-pip install torch==2.5.0 torchvision==0.20.0 torchaudio==2.5.0 \
+pip install torch==2.5.0 torchvision==0.20.0 \
     --index-url https://download.pytorch.org/whl/cu124
 
 # CPU only
-pip install torch==2.5.0 torchvision==0.20.0 torchaudio==2.5.0 \
+pip install torch==2.5.0 torchvision==0.20.0 \
     --index-url https://download.pytorch.org/whl/cpu
 ```
-
-Skip this step if you only run exported artifacts — `animalpose-cli infer` needs no PyTorch.
 
 ### Step 3: install the package
 
 ```bash
 git clone https://github.com/wux024/AnimalPoseTracker.git
 cd AnimalPoseTracker
-pip install -v -e ".[training,gui]"    # desktop: GUI + built-in training
-pip install -v -e ".[training]"        # headless server: CLI + built-in training
+pip install -v -e ".[training,gui]"          # desktop: GUI + training
+pip install -v -e ".[training]"              # headless server: CLI + training
+pip install -v -e ".[onnx-cpu]"              # inference-only (CPU)
+pip install -v -e ".[onnx-gpu]"              # inference-only (CUDA)
 ```
 
-Add `viz` when the 3D view is needed — `render-3d` (and `render-combined`, which pairs it with `render-2d`) draws
-through VTK (`pyvista`), which is about 90 MB and unnecessary on a machine that only triangulates or renders 2D overlays:
+Add `viz` for 3D video rendering (`render-3d` and `render-combined`), which uses VTK via `pyvista` (~90 MB):
 
 ```bash
-pip install -v -e ".[training,viz]"         # server that also renders
-pip install -v -e ".[training,gui,viz]"     # desktop that also renders
+pip install -v -e ".[training,viz]"          # server with 3D rendering
+pip install -v -e ".[training,gui,viz]"      # desktop with 3D rendering
 ```
 
-The `-e` (editable) install points the environment at the checkout, so source edits take
-effect without reinstalling. `-v` prints the dependency resolution, which is useful the
-first time.
+The editable install (`-e`) links the environment directly to the checkout, so code updates apply without reinstalling.
 
-### Step 4: check the install
+### Step 4: verify the installation
 
 ```bash
 animalpose-cli --version
@@ -79,30 +70,46 @@ animalpose-cli --help
 python -c "import torch; print(torch.cuda.is_available())"
 ```
 
-The last line prints `True` when the PyTorch build can see a CUDA device. `False` is
-expected on a CPU-only machine; training then falls back to the CPU, and `--device cpu` says
-so explicitly.
+The last command prints `True` when PyTorch detects a CUDA GPU (`False` on CPU-only machines, where training runs on CPU).
 
-### Conda environment management tips
+### Environment management tips
 
 ```bash
-conda env export > environment.yml     # record the exact set
-conda env remove -n animalposetracker  # start over
+conda env export > environment.yml     # record installed packages
+conda env remove -n animalposetracker  # remove the environment
 ```
 
-Two projects can share one environment; the package is installed once and every project
-directory is data, not code.
+Multiple projects share a single environment because project directories hold data and configuration files only.
+
+## Optional extras
+
+All extras defined in `pyproject.toml`:
+
+| Extra | Packages installed | Purpose |
+|---|---|---|
+| `training` | `torch>=2.0.0`, `pycocotools>=2.0.7` | Training, validation, prediction, TorchScript export |
+| `gui` | `PySide6>=6.2.4`, `PyCameraList>=1.0.0` (Windows) | Desktop workspace, annotator, and inferencer GUIs |
+| `viz` | `pyvista>=0.43` | 3D rendering (`render-3d`, `render-combined`) |
+| `onnx-cpu` | `onnxruntime>=1.10.0` | ONNX Runtime CPU inference (mutually exclusive with `onnx-gpu`) |
+| `onnx-gpu` | `onnxruntime-gpu>=1.10.0` | ONNX Runtime GPU inference (mutually exclusive with `onnx-cpu`) |
+| `export` | `onnx>=1.14.0`, `onnxsim>=0.4.0` | ONNX export and simplification |
+| `export-openvino` | `openvino>=2024.0.0` | OpenVINO export and runtime (add `nncf` separately for INT8) |
+| `export-coreml` | `coremltools>=8.0` | CoreML export and runtime (macOS) |
+| `export-tensorflow` | `tensorflow>=2.0.0`, `onnx2tf>=1.26.3`, `tensorflowjs` | SavedModel, PB, TFLite, Edge TPU, and TF.js export |
+| `export-paddle` | `paddlepaddle>=3.0.0`, `x2paddle` | PaddlePaddle export |
+| `export-mnn` | `MNN>=2.9.6` | MNN export |
+| `export-ncnn` | `ncnn` | NCNN export (also requires `pnnx` on `PATH`) |
+| `predict-triton` | `tritonclient[http,grpc]` | Client dependency for external Triton scripts |
+| `pose3d-numba` | `numba>=0.62` | Optional Numba backend for `pose3d` |
+| `pose3d-jax` | `jax[cuda12]>=0.4.30` | Optional JAX GPU backend for `pose3d` |
+
+Vendor-only toolchains such as TensorRT (with `cuda-python`), Edge TPU compiler, IMX500, RKNN, and Ascend CANN (`ais_bench`) are installed separately from their vendors. See [Deployment formats](recipes/DeploymentFormats.md) and [Inference engine support](live/gui/user_guide/backends/engine_support.md) for the full compatibility matrix.
 
 ## Other ways to install
 
-### git clone
+### `uv` (from a git clone)
 
-The four steps above are the git-clone route: clone, then `pip install -e` with the extras
-you need.
-
-### `uv` (recommended for developers)
-
-`uv` resolves the same extras from `pyproject.toml` and is faster for development:
+`uv` resolves the extras from `pyproject.toml` directly inside the cloned repository:
 
 ```bash
 git clone https://github.com/wux024/AnimalPoseTracker.git
@@ -111,31 +118,9 @@ uv sync --extra training --extra gui
 uv run animalpose-cli --version
 ```
 
-### `pip`
+### Containers
 
-```bash
-pip install "animalposetracker[training,gui]"
-pip install "animalposetracker[training]"      # headless
-```
-
-### Docker
-
-```bash
-docker build -t animalposetracker .
-docker run --gpus all -it --rm -v "$PWD:/work" animalposetracker
-```
-
-The repository does not ship a Dockerfile yet; [Running in containers](docker.md) has a
-recipe you can paste into one.
-
-### Creating your own environment
-
-Any environment that meets the requirements works; conda is a convenience, not a
-dependency. What matters is the Python version and, for training, a PyTorch build that
-matches the machine.
-
-The `uv`, `pip` and Docker routes assume the PyPI release and a repository Dockerfile; the
-git-clone route above is the one that works today.
+The repository does not publish a prebuilt Docker image or PyPI package yet. See [Running in containers](docker.md) for a Dockerfile recipe.
 
 ## Updating
 
@@ -144,89 +129,58 @@ git pull
 pip install -v -e ".[training,gui]"
 ```
 
-An editable install picks up source changes on its own. Re-run the install when
-`pyproject.toml` changes, so new dependencies are pulled in — a new extra, a raised pin, or
-a new entry point.
+Re-run `pip install -e` whenever `pyproject.toml` changes so new dependencies or entry points are installed.
 
-### Data compatibility
+### Project compatibility
 
-Configuration keys and the project layout are versioned together with the package. A project
-created by an older release may carry keys that no longer exist, or miss keys the new
-release expects; the resolver reports the mismatch by name rather than guessing.
+Project configuration keys and directory layout are versioned with the package. If an older project directory fails schema validation, either recreate it with `animalpose-cli create` or check the migration helpers in [tools/ reference](utils/tools.md). Checkpoints (`best.pt` / `last.pt`) remain loadable across minor versions; `tools/convert_legacy_checkpoint.py` handles older serialized checkpoints.
 
-In that case, run `tools/migrate_legacy_configs.py` (for projects carrying a single `configs/runtime.yaml`) or recreate the project with the current `create` and copy the dataset paths and
-labels across. Checkpoints (`best.pt` / `last.pt`) stay loadable across minor versions, and
-`tools/convert_legacy_checkpoint.py` converts the older formats.
+## GPU support
 
-## GPU Support
-
-### General GPU support
-
-Training and TensorRT export want an NVIDIA GPU with a CUDA build that matches the driver.
-`nvidia-smi` reports the driver's CUDA version; install a PyTorch wheel at or below it.
+Training and TensorRT export require an NVIDIA GPU with a driver compatible with your installed CUDA version. Check both versions with:
 
 ```bash
-nvidia-smi                      # driver and the CUDA version it supports
+nvidia-smi
 python -c "import torch; print(torch.version.cuda)"
 ```
 
-Inference is more forgiving: ONNX Runtime, OpenVINO, CoreML, CANN and OpenCV each run on
-their own hardware, and only the engine you deploy with has to be installed.
+Inference supports multiple runtimes: ONNX Runtime, OpenVINO, TensorRT, CoreML, CANN, and OpenCV DNN. Install only the runtime you plan to use.
 
-### Notes
+Notes:
 
-- A CPU-only install trains and predicts correctly, just slower; nothing in the data path
-  requires a GPU.
-- Mixed precision (`--amp`) is a training flag, not an install step; it probes fp16 → bf16 →
-  fp32 at startup and falls back cleanly when a precision does not hold.
-- Multi-GPU training uses `--device 0,1` and needs no extra package beyond PyTorch.
+- CPU-only environments can train, evaluate, and predict on small datasets without code changes.
+- Mixed precision (`--amp`) probes `fp16`, `bf16`, and `fp32` at startup and falls back when a lower precision produces non-finite values.
+- Multi-GPU training uses `--device 0,1` through PyTorch DDP and requires no extra package.
 
 ## Troubleshooting
 
 ### PyTorch
 
-**`torch.cuda.is_available()` is False.** The wheel does not match the driver. Check
-`nvidia-smi` for the CUDA version the driver supports, then reinstall from the matching index
-URL above. CPU-only training still works with `--device cpu`.
+**`torch.cuda.is_available()` returns `False`.** Reinstall PyTorch from the index URL matching your driver's CUDA version reported by `nvidia-smi`, or pass `--device cpu` explicitly.
 
-**`CUDA out of memory` during training.** Lower `--batch-size`, lower `--image-size`, or
-enable `--amp`. The error names the tensor shape that failed, which tells you which of the
-three helped.
+**`CUDA out of memory` during training.** Reduce `--batch-size` or `--image-size`, or enable `--amp`.
 
 ### Qt
 
-**The GUI will not start on Linux.** Qt needs the system's X/Wayland libraries; install the
-distribution packages for Qt 6 if the PySide6 wheel reports a missing `.so`.
+**The GUI fails to start on Linux.** Install the system X11/Wayland and Qt 6 runtime libraries required by PySide6.
 
-**The GUI starts, but the camera list is empty.** On Windows, camera enumeration uses `PyCameraList` (installed with the `gui` extra); on Linux it scans `/dev/video*`, and on macOS it probes camera indices. Verify device permissions or pass a video file instead (for network streams, use `animalpose-cli infer --source <url>`).
+**Empty camera list.** On Windows, camera enumeration uses `PyCameraList` (included in the `gui` extra); on Linux it scans `/dev/video*`; on macOS it probes numeric indices. Verify device permissions or open a video file directly (for network streams, use `animalpose-cli infer --source <url>`).
 
 ### AnimalPoseTracker
 
-**`animalpose-cli: command not found`.** The environment is not active, or the install
-finished in a different one. `pip show animalposetracker` prints where it landed.
+**`animalpose-cli: command not found`.** Activate the environment where the package was installed. Run `pip show animalposetracker` to confirm its location.
 
-**Imports fail after `git pull`.** A dependency changed. Re-run the `pip install -e` line for
-the extras you use.
+**Import errors after `git pull`.** Re-run `pip install -e ".[training,gui]"` (plus any other extras you use).
 
-**`create` cannot resolve a dataset name.** The error lists the packaged names; pass one of
-those, a path to your own YAML, or describe the layout with `--keypoints` and `--classes`.
+**`create` cannot resolve a dataset name.** Pass one of the 27 packaged names under `animalposetracker/cfg/datasets/`, a path to your own YAML file, or inline `--keypoints` and `--classes` flags.
 
-## System-wide installation considerations
+## System-wide installation
 
-A system-wide install (`pip install` outside a virtual environment) works, but the package
-pulls PyTorch, PySide6 and the export toolchain — installing those into the system Python
-tends to break other tools.
-
-Prefer one environment per project family, and keep the environment outside the project
-directory: the project holds data and configuration, not the interpreter. On shared
-machines, install as the user who runs the jobs, so the GUI and the CLI see the same
-environment.
+Avoid installing PyTorch, PySide6, and export dependencies into the system Python. Use a dedicated Conda or `venv` environment located outside project directories. On shared machines, install under the user account running the jobs so the CLI and GUI see the same interpreter.
 
 ## Hardware considerations
 
-The package runs wherever Python and PyTorch run. The numbers below are inference latency
-measured on the machines in the README; they are a guide to the order of magnitude, not a
-benchmark of your data.
+Cross-platform AnimalRTPose inference latency measured on a 640 x 480 mouse video (edge rows are inference-only; desktop and workstation rows reflect host-specific runtimes and are intended as order-of-magnitude context):
 
 | Machine | Compute unit | Inference |
 |---|---|---|
@@ -242,6 +196,4 @@ benchmark of your data.
 | Jetson AGX Orin | Ampere GPU | 4.2 ms |
 | Atlas 200I DK A2 | DAVINCI V300 | 15.6 ms |
 
-For training, the GPU matters much more than for inference: a full run on a CPU is possible
-but slow, and the one-stage models are the practical choice there. For deployment, an edge
-device plus an exported artifact covers the cases where a workstation is not an option.
+For training, GPU throughput dominates run time; for deployment on workstations without a discrete GPU or on edge hardware, export to an accelerated format suited to the target device. See [Performance benchmarks](benchmark.md) for details.

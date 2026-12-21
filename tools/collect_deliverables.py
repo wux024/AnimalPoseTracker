@@ -6,8 +6,8 @@ pipeline and awkward for looking at results. This builds a flat, human tree unde
 and points each entry at the original file with a symlink -- the videos are not copied, so
 the tree costs no space and never drifts from the source.
 
-    python tools/collect_deliverables.py --out /root/wux024/deliverables \
-        --projects /root/wux024/projects/KoiPose-* ...
+    python tools/collect_deliverables.py --out /path/to/deliverables \
+        --projects /path/to/projects/KoiPose-* ...
 
 ``--prune`` removes entries whose target disappeared (a re-render deletes the old file
 before writing the new one), so the tree can be refreshed after a render without hand
@@ -81,7 +81,7 @@ def prune(out: Path) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", default="/root/wux024/deliverables")
+    parser.add_argument("--out", required=True, help="directory where the links are collected")
     parser.add_argument("--projects", nargs="+", required=True)
     parser.add_argument("--prune", action="store_true", help="drop links whose target is gone")
     args = parser.parse_args(argv)

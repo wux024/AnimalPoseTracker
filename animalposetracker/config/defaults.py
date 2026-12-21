@@ -1,7 +1,7 @@
 """Default values: the read side of the defaults files.
 
-One file per scope under ``cfg/defaults/``: ``train.yaml``, ``common.yaml``,
-``predict.yaml``, ``export.yaml``. This module is the one access point --
+Two files under ``cfg/defaults/``: ``engine.yaml`` (common, train, metrics,
+export) and ``analysis.yaml`` (the analysis scopes). This module is the one access point --
 callers ask it for a scope's default subtree instead of reading the YAML
 themselves, so "where does the default come from" has a single answer.
 
@@ -119,7 +119,7 @@ def default_subtree(scope: str, model_type: Any = None) -> Dict[str, Any]:
     """A deep copy of one scope's default subtree.
 
     ``train`` returns the whole training.yaml tree; the runtime scopes return
-    their section of runtime_defaults.yaml (empty mapping when absent).
+    their section of the bundled defaults (empty mapping when absent).
     """
     if scope not in SCOPES:
         raise ValueError(f"Unknown scope {scope!r}; expected one of {SCOPES}")

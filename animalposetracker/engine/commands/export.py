@@ -63,15 +63,14 @@ def _make_argument_parser():
     parser.add_argument("--opset", type=int, help="ONNX opset version")
     parser.add_argument("--workspace", type=float, help="TensorRT workspace size in GiB")
     parser.add_argument("--rknn-target", dest="rknn_target", help="Rockchip NPU target (for example rk3588)")
-    # Precision is one choice, not two switches. The project stores it as a half/int8
-    # pair, which is why the pair is translated below instead of being exposed directly:
-    # two booleans cannot express "exactly one of them", and the project default for half
-    # is already true, so asking for INT8 through a second switch collided with it.
+    # Precision is one choice: fp32, fp16 or int8. Every target declares the precisions
+    # it can actually produce; an unsupported choice is rejected instead of silently
+    # falling back to fp32.
     parser.add_argument(
         "--bits",
         choices=["FP32", "FP16", "INT8"],
         default=None,
-        help="Export precision; overrides the project's half/int8 pair",
+        help="Export precision: fp32, fp16 or int8 (default: the project's export.bits)",
     )
     for option in ("dynamic", "simplify", "optimize", "nms", "keras"):
         dest = option.replace("-", "_")
@@ -262,14 +261,33 @@ def run(argv=None) -> int:
         "pb": {"opset", "simplify"},
         "tflite": {"bits", "opset", "simplify"},
         "edgetpu": {"opset", "simplify", "bits"},
-        "tfjs": {"half", "opset", "simplify"},
+        "tfjs": {"bits", "opset", "simplify"},
         "paddle": set(),
-        "mnn": {"half", "int8", "opset", "simplify"},
-        "ncnn": {"half"},
-        "imx": {"int8", "opset", "simplify"},
+        "mnn": {"bits", "opset", "simplify"},
+        "ncnn": {"bits"},
+        "imx": {"bits", "opset", "simplify"},
         "rknn": {"opset", "simplify"},
     }
-    for option in ("half", "int8", "dynamic", "optimize"):
+    # The precisions each target can really produce. fp32 is always accepted; anything
+    # else outside the set would be a silent no-op downstream, so it is refused here.
+    format_precisions = {
+        "torchscript": {"fp32"},
+        "onnx": {"fp32", "fp16", "int8"},
+        "openvino": {"fp32", "fp16", "int8"},
+        "engine": {"fp32", "fp16", "int8"},
+        "coreml": {"fp32", "fp16"},
+        "saved_model": {"fp32"},
+        "pb": {"fp32"},
+        "tflite": {"fp32", "fp16", "int8"},
+        "edgetpu": {"fp32", "int8"},
+        "tfjs": {"fp32", "fp16"},
+        "paddle": {"fp32"},
+        "mnn": {"fp32", "fp16", "int8"},
+        "ncnn": {"fp32", "fp16"},
+        "imx": {"fp32", "int8"},
+        "rknn": {"fp32"},
+    }
+    for option in ("dynamic", "optimize"):
         if bool(values.get(option, False)) and option not in format_options[export_format]:
             raise ValueError(f"{option} is not supported for {export_format} export")
     if bool(values.get("keras", False)):
@@ -368,6 +386,12 @@ def run(argv=None) -> int:
     bits_value = str(values.get("bits") or "fp32").lower()
     if bits_value not in {"fp32", "fp16", "int8"}:
         raise ValueError(f"unknown export precision {bits_value!r}; expected fp32, fp16 or int8")
+    if bits_value not in format_precisions[export_format]:
+        supported = ", ".join(sorted(format_precisions[export_format]))
+        raise ValueError(
+            f"{export_format} export does not support precision {bits_value!r}; "
+            f"supported: {supported}"
+        )
     half = bits_value == "fp16"
     int8 = bits_value == "int8"
     if export_format == "imx" and half:
@@ -444,7 +468,7 @@ def run(argv=None) -> int:
         )
     elif export_format == "onnx":
         _export_onnx(adapter, dummy, output_path, context, values)
-        if bool(values.get("int8", False)):
+        if int8:
             from animalposetracker.engine.export.calibration import calibration_images
 
             calibration = calibration_images(config.data, limit=200)

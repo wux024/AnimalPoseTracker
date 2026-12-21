@@ -1,23 +1,19 @@
 # Performance benchmarks
 
-Latency and accuracy are separate measurements. This page is about the first: what was
-measured, on which hardware, and how to reproduce a row.
+This page reports inference latency measurements and reproduction steps. Accuracy tables are in the README and [Benchmarking and evaluation](pytorch/benchmarking.md).
 
-## What can be measured
+## Measurement types
 
-| Measurement | Tool | What it tells you |
+| Measurement | Tool | Notes |
 |---|---|---|
-| inference latency | `infer` on a recorded clip | how fast one forward pass is on your device |
-| training throughput | `training.jsonl` (`epoch` duration) | how long a run will take |
-| accuracy | `val` | whether the model is good enough |
-| end-to-end throughput | `infer` with a camera | whether the pipeline keeps up with the frame rate |
-
-Only latency is listed below. Accuracy is in the README's model tables and in
-[Benchmarking and evaluation](pytorch/benchmarking.md).
+| Inference latency | `animalpose-cli infer` on a video clip | Per-stage averages printed at exit |
+| Training epoch time | `training.jsonl` (`train_profile/epoch_ms`) | Recorded only when `--profile` is enabled |
+| Pose accuracy | `animalpose-cli val` | Written to `engine/val/metrics.json` |
+| Stream throughput | `animalpose-cli infer` with a live camera | Includes camera I/O and decoding |
 
 ## Published latency
 
-AnimalRTPose on NVIDIA GPUs, milliseconds:
+`AnimalRTPose` on NVIDIA GPUs (ms, from Wu et al., 2025):
 
 | Model | RTX 2080 Ti | RTX 3090 | A800 |
 |---|---|---|---|
@@ -27,7 +23,7 @@ AnimalRTPose on NVIDIA GPUs, milliseconds:
 | L | 11.3 | 7.5 | 3.7 |
 | X | 17.1 | 11.9 | 5.6 |
 
-On edge devices:
+`AnimalRTPose` on edge devices (ms, from Wu et al., 2025):
 
 | Model | Jetson AGX Orin | Raspberry Pi 5 + AI HAT+ | Atlas 200I |
 |---|---|---|---|
@@ -37,7 +33,7 @@ On edge devices:
 | L | 7.5 | 49.3 | 105.7 |
 | X | 9.1 | 74.1 | 162.6 |
 
-On the workstations the toolbox was developed on (same video, same box):
+Cross-platform `AnimalRTPose` workstation measurements on a 640 x 480 mouse video (host-specific runtimes, provided as order-of-magnitude context):
 
 | Machine | Compute unit | Inference |
 |---|---|---|
@@ -48,27 +44,18 @@ On the workstations the toolbox was developed on (same video, same box):
 | Workstation 2 | RTX 4080 | 2.6 ms |
 | Workstation 2 | CPU only | 14.2 ms |
 
-The full machine list, including the laptops and the Mac Mini, is in
-[Hardware considerations](installation.md) (end of the page).
+The full cross-platform list (including laptops, Mac Mini, Jetson AGX Orin, and Atlas 200I DK A2) is in [Hardware considerations](installation.md#hardware-considerations).
 
-## Reproducing a row
+## Reproducing measurements
 
-Latency depends on the artifact, the engine, the input size and the precision. To reproduce a
-row:
+1. Export the desired model scale with an explicit input resolution and precision (`--bits`).
+2. Run `animalpose-cli infer` on a clip long enough to amortize startup warmup (the pipeline runs one un-timed warmup pass before collecting stage averages).
+3. Compare the printed `Stage averages: preprocess | inference | postprocess | total` summary.
 
-1. export the same scale at the same input size and precision;
-2. run `infer` on a recorded clip long enough to average out start-up;
-3. read the per-frame time from the run's output.
+Expect variance across drivers, power limits, and thermal conditions.
 
-Expect differences from the table in the tens of percent: driver versions, clock behavior, and
-thermal state all affect the measurement. The table is an order-of-magnitude guide, not a contract.
+## Limitations
 
-## What the numbers do not cover
-
-- **Pre/post-processing.** The tables measure the forward pass; decoding, drawing and writing
-  add time, and on a CPU device they can dominate.
-- **Multi-camera throughput.** Each camera is an independent stream; the per-frame number does
-  not divide by the camera count without accounting for scheduling.
-- **Training.** A training run is bounded by data loading and augmentation as much as by the
-  GPU; `training.jsonl` reports the epoch duration on your machine, which is the only number
-  that matters for your data.
+- **Preprocessing and postprocessing**: GPU/edge tables report network forward latency; host preprocessing, decoding, and video encoding add overhead (and often dominate on CPU).
+- **Multi-camera throughput**: each stream incurs independent decode and inference cost.
+- **Training speed**: depends heavily on disk I/O, caching (`--cache`), and CPU augmentation workers; enable `--profile` to log `train_profile/epoch_ms` in `training.jsonl`.

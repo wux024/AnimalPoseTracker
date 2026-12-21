@@ -3,8 +3,7 @@ author: Xin Wu
 copyright: "2026, Xin Wu. Released under AGPL-3.0-or-later."
 logo: docs/assets/logo-mark.png
 
-# Only the files named in _toc.yml become pages; anything else in the repository is
-# ignored even if it is markdown. Mirrors DeepLabCut's setting.
+# Only files listed in _toc.yml are built as pages; other markdown files are ignored.
 only_build_toc_files: true
 
 execute:
@@ -18,7 +17,11 @@ exclude_patterns:
   - build
   - _build
   - site
+  - .git
+  - .idea
+  - .venv
   - .pytest_cache
+  - docs/project_config_example
   - "*.egg-info"
   - "**/*.egg-info"
 
@@ -39,12 +42,12 @@ html:
 
 sphinx:
   config:
+    # Heading anchors so in-page and cross-page `#section` links resolve as references.
+    myst_heading_anchors: 3
     html_theme_options:
       show_toc_level: 2
       use_download_button: true
       use_fullscreen_button: true
-      use_repository_button: true
-      use_issues_button: true
       home_page_in_toc: true
       repository_url: https://github.com/wux024/AnimalPoseTracker
     html_css_files:

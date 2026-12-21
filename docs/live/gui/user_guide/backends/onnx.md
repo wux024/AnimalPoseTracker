@@ -1,31 +1,22 @@
-# ONNX engine
+# ONNX Runtime backend
 
-Runs `.onnx` artifacts through ONNX Runtime.
+- **Artifact**: `.onnx` (optional `<stem>.onnx.json` sidecar)
+- **Install**: `pip install -e ".[onnx-cpu]"` or `pip install -e ".[onnx-gpu]"` (do not install both in the same environment)
 
-## Artifact
+## Usage
 
-| Property | Value |
-|---|---|
-| Format | `.onnx` |
-| Install | `pip install -e ".[onnx-cpu]"` (`onnxruntime`) or `pip install -e ".[onnx-gpu]"` (`onnxruntime-gpu`) |
-| Devices | CPU, CUDA GPU, TensorRT EP, Intel/AMD GPU, Metal, Ascend NPU (provider-dependent) |
-
-## When to use it
-
-Pick this engine when deploying broadly across CPUs or GPUs with an `.onnx` artifact. The engine is implied by the artifact's extension;
-`--engine onnx` overrides the choice when a format has several runtimes.
-
-## Limits
-
-- providers are filtered from `onnxruntime.get_available_providers()` for the selected device (e.g., `CPUExecutionProvider`, `CUDAExecutionProvider`, `TensorrtExecutionProvider`)
-- dynamic shapes follow the exported axes
-- INT8 requires a quantized artifact, not just the runtime
-
-## Checks
+ONNX Runtime is the default backend for `.onnx` files:
 
 ```bash
-animalpose-cli infer --config infer.yaml
+animalpose-cli infer --poser-weights engine/export/best.onnx \
+    --source video.mp4 --device "NVIDIA GPU"
 ```
 
-The first frames report the engine and device in use; a mismatch between the artifact
-and the runtime fails there rather than mid-stream.
+Pass `--engine openvino`, `--engine tensorrt`, or `--engine opencv` to run the same `.onnx` file on another runtime.
+
+## Behavior and limits
+
+- **Provider fallback**: every device mapping in `ENGINEtoBackend["ONNX"]` appends `CPUExecutionProvider`. If a requested GPU provider (such as `CUDAExecutionProvider`) is absent in your build, ONNX Runtime silently falls back to CPU.
+- **Active provider log**: startup prints `ONNX session successfully initialized with provider: <provider>`. Check this line to confirm GPU execution.
+- **Dynamic shapes**: `infer` sends batch size `1` and resolves dynamic spatial axes from the sidecar `input_size` or `--imgsz`.
+- **Precision**: `--bits` does not modify or re-quantize the ONNX graph at runtime; export quantized models with `animalpose-cli export --bits INT8` (or `FP16`).

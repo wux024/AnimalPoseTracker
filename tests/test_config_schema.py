@@ -41,15 +41,15 @@ class RegistryShapeTests(unittest.TestCase):
             seen.add(address)
 
     def test_the_registry_covers_the_audited_key_set(self):
-        # 80 train + 3 common + 18 pose2d + 10 export + 5 metrics + 1 pipeline
+        # 80 train + 3 common + 15 pose2d + 10 export + 8 metrics + 1 pipeline
         # + 7 pose3d + 12 calibrate + 9 render + 4 filter_2d + 4 filter_3d
         # + 1 angles = 154.
         self.assertEqual(len(FIELDS), 154)
         self.assertEqual(len(fields(scope="train")), 80)
         self.assertEqual(len(fields(scope="common")), 3)
-        self.assertEqual(len(fields(scope="pose2d")), 18)
+        self.assertEqual(len(fields(scope="pose2d")), 15)
         self.assertEqual(len(fields(scope="export")), 10)
-        self.assertEqual(len(fields(scope="metrics")), 5)
+        self.assertEqual(len(fields(scope="metrics")), 8)
 
     def test_field_lookup_and_cli_spelling(self):
         field = field_for("batch_size", "train", "training")

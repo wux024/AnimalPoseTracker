@@ -1,55 +1,36 @@
 # Configuration file reference
 
-AnimalPoseTracker reads configuration from three layers. Every value has one
-home, and the layers only decide "default vs project vs this command":
+AnimalPoseTracker resolves configuration across three layers:
 
-1. **Package defaults** — shipped with the package and not edited in normal use:
-   `animalposetracker/cfg/defaults/engine.yaml` (`common.device`, `train`, `metrics`, `export`) and
-   `animalposetracker/cfg/defaults/analysis.yaml` (`common.filtered_2d`/`filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, `pipeline`).
-2. **The project's files** — carried by each project and edited freely:
-   - `project.yaml` — identity (`project_name`, `worker`, `model_type`, `model_scale`, `date`, `sources`, `analysis`, `public_dataset`).
-   - `configs/dataset.yaml` — the data and its shape (classes, keypoints,
-     skeleton, flip table, OKS sigmas). The shape's single home.
-   - `configs/model.yaml` — the model's architecture graph.
-   - `configs/engine.yaml` — the project's engine parameters, sectioned by
-     flow (`common`, `train`, `metrics`, `export`). Starts as a flattened snapshot of the
-     selected model profile plus every explicit override a run has recorded, so
-     the file always reflects what the project actually used.
-   - `configs/analysis.yaml` — offline analysis parameters (present in analysis projects only: `common.filtered_2d`/`filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, `pipeline`).
-   - `configs/cameras.yaml` — calibrated multi-camera rig (present in analysis projects only).
-3. **This run** — command-line flags (or the GUI's own controls) override
-   everything and are recorded back into `configs/engine.yaml` (or `configs/analysis.yaml` for analysis scopes); the same key
-   name is used at every layer. Run-level keys (`--project`, `--name`,
-   `--no-overwrite`, `--device`) describe the run, not the project, and are never
-   written back.
+1. **Package defaults** (read-only): `animalposetracker/cfg/defaults/engine.yaml` (`common.device`, `train`, `metrics`, `export`) and `animalposetracker/cfg/defaults/analysis.yaml` (`common.filtered_2d`, `common.filtered_3d`, `pose2d`, `pose3d`, `calibrate`, `render`, `filter_2d`, `filter_3d`, `angles`, `pipeline`).
+2. **Project files** (editable):
+   - `project.yaml`: identity and flags (`project_name`, `worker`, `model_type`, `model_scale`, `date`, `sources`, `analysis`, `public_dataset`).
+   - `configs/dataset.yaml`: classes, keypoints, skeleton, `flip_idx`, `kpt_oks_sigmas`, and split folders.
+   - `configs/model.yaml`: architecture graph and preprocessing defaults.
+   - `configs/engine.yaml`: model-side settings (`common`, `train`, `metrics`, `export`), initialized from the chosen model profile and updated with explicit CLI overrides.
+   - `configs/analysis.yaml`: offline analysis settings (analysis projects only).
+   - `configs/cameras.yaml`: calibrated multi-camera rig (analysis projects only).
+3. **Command-line overrides**: override project and default values for the current run and persist registered keys back to `configs/engine.yaml` (or `configs/analysis.yaml`). Run-level options (`--project`, `--name`, `--no-overwrite`, `--device`) apply only to the current invocation and are never persisted.
 
-The `infer` pipeline is deliberately independent: it reads no project files,
-only command-line arguments and the artifact's sidecar metadata, so an
-exported model can be taken to any machine as-is.
+`animalpose-cli infer` does not read project configuration files. It relies only on command-line options, an optional standalone `infer.yaml`, and the artifact sidecar metadata.
 
-Resolution and its rules live in `animalposetracker/config/` (registry,
-defaults, resolver, writer); nothing else reads or writes the project YAMLs.
+Schema definitions, defaults resolution, and writers are implemented in `animalposetracker/config/` (`schema.py`, `defaults.py`, `resolver.py`, `writer.py`, `docs.py`) and `animalposetracker/project/configuration.py`.
 
 ## Adding or changing a key
 
-1. Register it in `animalposetracker/config/schema.py` (name, scope, group,
-   type, apply level, GUI visibility, one-line note) and list the configure
-   forms it belongs to in `views` (`train` / `evaluate` / `infer` / `export`)
-   -- the GUI's parameter trees are generated from that annotation, so a key
-   with `views` shows up on those forms with no other change.
-2. Give it a default in `animalposetracker/cfg/defaults/engine.yaml` or `animalposetracker/cfg/defaults/analysis.yaml`.
-3. Run the tests (`tests/test_config_schema.py` checks the two stay aligned)
-   and refresh this document:
-   `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md`.
+1. Register the field in `animalposetracker/config/schema.py` (name, scope, group, type, apply level, GUI visibility, note, and `views` list for GUI forms).
+2. Add its default value to `animalposetracker/cfg/defaults/engine.yaml` or `animalposetracker/cfg/defaults/analysis.yaml`.
+3. Run `python -m pytest tests/test_config_schema.py` to verify schema/default alignment, then regenerate this page:
 
-New projects receive the key automatically; existing test-stage projects are
-rebuilt rather than migrated (see the refactor plan, 2026-10-14).
+```bash
+python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md
+```
 
 ## Reference
 
 <!-- BEGIN GENERATED REFERENCE -->
 
-This reference mirrors the key registry (`animalposetracker/config/schema.py`) and the defaults files (`animalposetracker/cfg/defaults/engine.yaml`, `animalposetracker/cfg/defaults/analysis.yaml`). Run `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md` after changing the registry.
+This reference is generated from the key registry (`animalposetracker/config/schema.py`) and the defaults files (`cfg/defaults/engine.yaml`, `cfg/defaults/analysis.yaml`). Do not edit it by hand -- run `python -m animalposetracker.config.docs --write docs/pytorch/pytorch_config.md` after changing the registry.
 
 ### Scope `train`
 
@@ -100,12 +81,12 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 | `warmup_start_factor` | float | — / 0.001 (RTPose / ViTPose) | build | advanced | Warmup start learning-rate factor |
 | `warmup_momentum` | float | 0.8 / — (RTPose / ViTPose) | build | advanced | Warmup start momentum |
 | `warmup_bias_lr` | float | 0.1 / — (RTPose / ViTPose) | build | advanced | Warmup learning rate for the bias group |
-| `nominal_batch_size` | int | 64 / — (RTPose / ViTPose) | build | advanced | Nominal batch size (used to scale the learning rate) |
+| `nominal_batch_size` | int | 64 / — (RTPose / ViTPose) | build | advanced | Nominal batch size; scales gradient accumulation and weight decay |
 | `cosine_schedule` | bool | False / — (RTPose / ViTPose) | build | form | Cosine learning-rate schedule |
 | `amp` | bool / str | True / False (RTPose / ViTPose) | build | form | Mixed-precision training: false, true, or a precision name (fp16/bf16/fp32). 'true' probes fp16 -> bf16 -> fp32 with a synthetic forward at startup and takes the first that stays finite; falling back to fp32 halves the batch and doubles the gradient accumulation |
 | `ema` | bool | True / False (RTPose / ViTPose) | build | form | Exponential moving average |
 | `close_mosaic` | int | 10 / — (RTPose / ViTPose) | build | form | Disable mosaic for the last N epochs |
-| `layer_decay_rate` | float | `null` / per-scale (`0.8`/`0.75`/`0.8`/`0.85`) (RTPose / ViTPose) | build | advanced | ViT layer decay rate (`layer_decay_rate_by_scale` in defaults) |
+| `layer_decay_rate` | float | `null` / — (RTPose / ViTPose) | build | advanced | ViT layer decay rate (ViTPose defaults by scale: small 0.8, base 0.75, large 0.8, huge 0.85 via layer_decay_rate_by_scale) |
 
 **`train.schedule`**
 
@@ -174,9 +155,6 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 
 | key | type | default | apply | visibility | notes |
 |---|---|---|---|---|---|
-| `oks_nms_threshold` | float | 0.9 | build | advanced | OKS-NMS threshold for pose NMS |
-| `keypoint_score_threshold` | float | 0.2 | build | advanced | AnimalViTPose validation keypoint filter threshold |
-| `flip_tta` | bool | False | build | advanced | AnimalViTPose validation flip TTA |
 | `source` | str | `null` | build | form | Default input source (image / video / directory / glob) |
 | `split` | str | `auto` | build | advanced | Dataset split used when no source is given: auto / train / val / test |
 | `confidence` | float | 0.25 | live | form | Prediction confidence threshold |
@@ -202,7 +180,7 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 | `format` | str | `null` | build | form | Export format (onnx / engine / rknn / ...) |
 | `bits` | str | `fp32` | build | form | Export precision: fp32 / fp16 / int8 |
 | `dynamic` | bool | False | build | advanced | Dynamic axes / dynamic batch |
-| `simplify` | bool | True | build | advanced | ONNX graph simplification (onnxslim) |
+| `simplify` | bool | True | build | advanced | ONNX graph simplification (onnxsim) |
 | `opset` | int | 17 | build | advanced | ONNX opset version |
 | `workspace` | float | 4.0 | build | advanced | TensorRT workspace (GiB) |
 | `rknn_target` | str | `rk3588` | build | advanced | Rockchip NPU target (e.g. rk3588) |
@@ -221,6 +199,9 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 | `auc_norm_factor` | float | 30.0 | build | advanced | AUC normalization factor |
 | `auc_thresholds` | int | 20 | build | advanced | AUC threshold sample count |
 | `coco_max_detections` | int | 20 | build | advanced | COCO evaluation max detections per image |
+| `oks_nms_threshold` | float | 0.9 | build | advanced | OKS-NMS threshold for pose NMS |
+| `keypoint_score_threshold` | float | 0.2 | build | advanced | AnimalViTPose validation keypoint filter threshold |
+| `flip_tta` | bool | False | build | advanced | AnimalViTPose validation flip TTA |
 
 ### Scope `pipeline`
 
@@ -288,7 +269,7 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 | `method` | str | `savgol` | build | form | Smoothing method: median or savgol |
 | `window` | int | 5 | build | form | Smoothing window length |
 | `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
-| `workers` | int | 0 | build | form | Worker processes (`0` = one per table capped at CPU count; `1` = single process) |
+| `workers` | int | 0 | build | form | Worker processes; 0 = one per table up to the CPU count, 1 = single process |
 
 ### Scope `filter_3d`
 
@@ -299,7 +280,7 @@ This reference mirrors the key registry (`animalposetracker/config/schema.py`) a
 | `method` | str | `savgol` | build | form | Smoothing method: median or savgol |
 | `window` | int | 5 | build | form | Smoothing window length |
 | `polyorder` | int | 2 | build | form | Savitzky-Golay polynomial order |
-| `workers` | int | 0 | build | form | Worker processes (`0` = one per table capped at CPU count; `1` = single process) |
+| `workers` | int | 0 | build | form | Worker processes; 0 = one per table up to the CPU count, 1 = single process |
 
 ### Scope `angles`
 

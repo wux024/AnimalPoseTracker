@@ -1,9 +1,6 @@
 # Project workspace GUI
 
-`animalposetracker` is the desktop workspace that drives the full project workflow: create or load a
-project, extract frames, train, evaluate, predict, export, and — for analysis projects — calibrate,
-triangulate, and render in 3D. It reads and writes the exact same files as the CLI, so a run started here can be
-continued in a terminal and vice versa.
+`animalposetracker` is the desktop workspace for the full project workflow: creating and loading projects, extracting frames, training, evaluating, predicting, exporting, and (for analysis projects) calibrating, triangulating, and rendering in 3D. It reads and writes the same files as the CLI, so workflows can move freely between the GUI and terminal.
 
 ## Getting started
 
@@ -12,51 +9,49 @@ conda activate animalposetracker
 animalposetracker
 ```
 
-The window opens on the welcome screen (`File → Open Recent` also lists your five most recent projects). From there:
+The window opens on the welcome screen (`File → Open Recent` lists up to five recent projects):
 
-- **Create Analysis Project** starts a full video/multi-camera project (`analysis: true`), while **Create Model-Only Project** builds a benchmark or pre-split dataset project (`analysis: false`);
-- **Load Project** opens an existing project from its `project.yaml` (or `configs/engine.yaml` / `configs/analysis.yaml`);
-- the tabs then follow the workflow: **Manage Configure**, **Extract and Label Frames** (analysis projects), **Training Configure**, **Evaluate Model**, **Inference Source**,
-  **Export Model**, and **Pose Analysis Pipeline** (analysis projects; custom model-only projects can unlock it later via **Tools → Enable pose analysis for this project**).
+- **Create Analysis Project**: creates a video and multi-camera project (`analysis: true`).
+- **Create Model-Only Project**: creates a benchmark or pre-split dataset project (`analysis: false`).
+- **Load Project**: opens an existing project from `project.yaml`, `configs/engine.yaml`, or `configs/analysis.yaml`.
 
-The status bar at the bottom reports active job status and live training metrics polled from `engine/train/training.jsonl`.
+Project tabs follow the workflow order: **Manage Configure**, **Extract and Label Frames** (analysis projects), **Training Configure**, **Evaluate Model**, **Inference Source**, **Export Model**, and **Pose Analysis Pipeline** (analysis projects; custom model-only projects can enable it via **Tools → Enable pose analysis for this project**).
+
+The status bar reports job state and polls live metrics from `engine/train/training.jsonl` (or `engine/val/training.jsonl` during evaluation).
 
 ## User guide
 
-Each stage has its own page, in the order you meet it:
-
 | Page | Covers |
 |---|---|
-| [Setting up a new project](../beginner-guides/beginners-guide.md) | first launch, create vs load, what the form asks for |
-| [Managing a project](../beginner-guides/manage-project.md) | project files, frame extraction, splits, configuration edits |
-| [Labeling poses](../beginner-guides/labeling.md) | the annotator window, boxes, keypoints, saving |
-| [Training and evaluation](../beginner-guides/Training-Evaluation.md) | the training form, curves, validation metrics |
-| [Video analysis and export](../beginner-guides/video-analysis.md) | predict, export, the inferencer, the 3D tab |
+| [Setting up a new project](../beginner-guides/beginners-guide.md) | First launch, create vs. load, form fields |
+| [Managing a project](../beginner-guides/manage-project.md) | Project files, frame extraction, splits, config edits |
+| [Labeling poses](../beginner-guides/labeling.md) | Annotator window, boxes, keypoints, saving |
+| [Training and evaluation](../beginner-guides/Training-Evaluation.md) | Training form, curves, validation metrics |
+| [Video analysis and export](../beginner-guides/video-analysis.md) | Prediction, export, inferencer, 3D analysis tab |
 
-Two other windows have their own pages:
+Companion desktop windows:
 
-- [Annotator GUI](annotator_GUI.md) — boxes, classes, keypoints, skeleton, and label export.
-- [Inferencer](../live/gui/index.md) — running an exported artifact on a camera or video file.
+- [Annotator GUI](annotator_GUI.md): bounding boxes, classes, keypoints, skeleton editing, and label export.
+- [Inferencer](../live/gui/index.md): running exported artifacts on cameras or video files.
 
 ## Video demos
 
-Short recordings of the same steps, on the built-in datasets:
+Short recordings demonstrating the desktop workflow:
 
-### How to launch and run the Project Manager GUI
+### Launching and running the Project Manager GUI
 
-https://github.com/user-attachments/assets/156b6e16-5660-4c81-b14b-73120b67417a
+<video controls width="100%" src="https://github.com/user-attachments/assets/156b6e16-5660-4c81-b14b-73120b67417a"><a href="https://github.com/user-attachments/assets/156b6e16-5660-4c81-b14b-73120b67417a">Watch demo video: Launch and run Project Manager GUI</a></video>
 
-### Creating a project, extracting frames and labeling
+### Creating a project, extracting frames, and labeling
 
-https://github.com/user-attachments/assets/c48b6511-7979-4a84-ac59-b9ba4d6edebe
+<video controls width="100%" src="https://github.com/user-attachments/assets/c48b6511-7979-4a84-ac59-b9ba4d6edebe"><a href="https://github.com/user-attachments/assets/c48b6511-7979-4a84-ac59-b9ba4d6edebe">Watch demo video: Create project, extract frames, and label</a></video>
 
-### Training, evaluating and predicting
+### Training, evaluating, and predicting
 
-https://github.com/user-attachments/assets/79636a6e-3813-40f1-8595-06040e2fe178
+<video controls width="100%" src="https://github.com/user-attachments/assets/79636a6e-3813-40f1-8595-06040e2fe178"><a href="https://github.com/user-attachments/assets/79636a6e-3813-40f1-8595-06040e2fe178">Watch demo video: Train, evaluate, and predict</a></video>
 
 ### Running an exported model in the inferencer
 
-https://github.com/user-attachments/assets/db726dd8-a092-40e3-94ea-e3d423973a03
+<video controls width="100%" src="https://github.com/user-attachments/assets/db726dd8-a092-40e3-94ea-e3d423973a03"><a href="https://github.com/user-attachments/assets/db726dd8-a092-40e3-94ea-e3d423973a03">Watch demo video: Run exported model in inferencer</a></video>
 
-Each clip is a demonstration, not a tutorial; the five pages above describe the same steps
-with the settings that matter.
+Refer to the five pages linked above for step-by-step instructions and parameter descriptions.

@@ -1,31 +1,21 @@
 # PyTorch guides
 
-AnimalPoseTracker is a PyTorch project end to end: both model families are defined as YAML
-graphs, built by the same registry, trained by the same loop. These pages cover that layer for
-people who want to change the model rather than just run it.
-
-## What is here
+Technical documentation for the training, configuration, architecture, and evaluation stack built on PyTorch. Intended for developers modifying models, loss functions, or training recipes.
 
 | Page | Covers |
 |---|---|
-| [Training with PyTorch](user_guide.md) | the trainer, optimizers, EMA and AMP, freezing, resuming, distributed runs |
-| [Configuration file reference](pytorch_config.md) | every registered key, generated from the schema |
-| [Model architectures](architectures.md) | AnimalRTPose, AnimalViTPose, and the YAML graph language |
-| [Benchmarking and evaluation](benchmarking.md) | what the metrics mean and how to reproduce a row |
+| [Training and evaluation guide](user_guide.md) | Training loop, optimizer selection, EMA, AMP, DDP, outputs |
+| [Configuration reference](pytorch_config.md) | Full key registry generated from `animalposetracker/config/schema.py` |
+| [Model architectures](architectures.md) | YAML graph format, `AnimalRTPose`, `AnimalViTPose`, module registry |
+| [Benchmarking and evaluation](benchmarking.md) | Metrics (`YOLO/AP`, `COCO/AP`, `PCK`, `AUC`, `EPE`, `RMSE`), OKS sigmas |
 
-## The two families
+## Design overview
 
-- **AnimalRTPose** — a CSPNeXt backbone with a one-stage pose head; boxes and keypoints come
-  out of one forward pass.
-- **AnimalViTPose** — a ViT backbone with a SimCC head, run on a crop supplied by a box.
+Two model families share a single training loop, CLI, evaluator, and export pipeline:
 
-Both are described in `configs/model.yaml` and both are built by
-`animalposetracker.engine.nn.builder`, so adding a backbone or a head is a YAML change plus a
-registry entry, not a new training stack.
+- **AnimalRTPose**: single-stage CSPNeXt backbone with a multi-scale `YOLOPoseHead`.
+- **AnimalViTPose**: top-down `ViT` backbone with a `SimCCHead`.
 
-## Reading order
+Adding a model variant involves registering modules in `animalposetracker/engine/nn/registry.py` and defining the graph in a model YAML file.
 
-Start with [Model architectures](architectures.md) if you want to swap a backbone. Start with
-[Training with PyTorch](user_guide.md) if you want to change how the model is trained. The
-[configuration reference](pytorch_config.md) is for looking up a key, not for reading end to
-end.
+For day-to-day CLI usage, start with the [User guide](../main-workflows/user-guide.md) and use [Configuration reference](pytorch_config.md) for key lookups.

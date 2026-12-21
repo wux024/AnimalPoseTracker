@@ -406,11 +406,30 @@ class _FakeMlOutput:
         self.type = types.SimpleNamespace(multiArrayType=_FakeMlMultiArray(shape))
 
 
+class _FakeFeatureType:
+    """Mimics the protobuf FeatureType: HasField decides which oneof is populated."""
+
+    def __init__(self, image=None, shape=None):
+        self._has_image = image is not None
+        self._has_shape = shape is not None
+        self.imageType = image if image is not None else types.SimpleNamespace(width=0, height=0)
+        self.multiArrayType = (
+            _FakeMlMultiArray(shape) if shape is not None else types.SimpleNamespace(shape=[])
+        )
+
+    def HasField(self, name):
+        if name == "imageType":
+            return self._has_image
+        if name == "multiArrayType":
+            return self._has_shape
+        raise ValueError(name)
+
+
 class _FakeMlInput:
-    def __init__(self, name):
+    def __init__(self, name, image=None, shape=None):
         self.name = name
-        # No imageType: the engine must then keep its configured input size.
-        self.type = types.SimpleNamespace()
+        # Neither field set by default: the engine must then keep its configured size.
+        self.type = _FakeFeatureType(image=image, shape=shape)
 
 
 class _FakeMlModel:

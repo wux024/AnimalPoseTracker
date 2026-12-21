@@ -148,13 +148,13 @@ def train_scope_prefixes(model_type: Optional[str]) -> Tuple[Tuple[str, str], ..
     Shared settings first, then the active model's profile; ``metrics`` keys
     ride along at the end so the evaluator reads them from the same mapping.
     """
-    model = "AnimalViTPose" if str(model_type or "").casefold() == "animalvitpose" else "AnimalRTPose"
     return (
         ("run", "train.run."),
         ("schedule", "train.schedule."),
         ("training", "train.training."),
         ("loss", "train.loss."),
         ("augmentation", "train.augmentation."),
+        ("metrics", "metrics."),
     )
 
 
